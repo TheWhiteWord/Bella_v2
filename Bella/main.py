@@ -156,7 +156,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
     """Main loop for capturing speech, generating responses, and playing audio.
     
     Args:
-        model (str, optional): Model nickname for Ollama. If None, uses default from config
+        model (str, optional): Model nickname for Llama.cpp. If None, uses default from config
         sink_name (str, optional): Name of PulseAudio sink to use for output
         visualizer_proc (subprocess.Popen, optional): Handle to the visualizer process
     """
@@ -289,10 +289,10 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     role = "user" if i % 2 == 0 else "assistant"
                     formatted_history.append({"role": role, "content": entry})
 
-                # Generate response using local Ollama model
+                # Generate response using Llama.cpp
                 print(f"\nThinking... (using {model})")
                 
-                # Simple generation without tools or memory
+                # Simple generation
                 response = await generate_chat_response(
                     user_input=transcribed_text,
                     history_context="\n".join(conversation_history[-10:]), # Pass recent history string

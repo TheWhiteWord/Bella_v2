@@ -69,7 +69,7 @@ async def generate_chat_response(
     model: str = None, 
     timeout: float = 20.0
 ) -> str:
-    """Generate a chat response using local Ollama model.
+    """Generate a chat response using Llama.cpp.
     
     Args:
         user_input (str): User's input text
@@ -82,9 +82,9 @@ async def generate_chat_response(
     """
     import os
     try:
-        # Always use QWEN_L from .env if model is not specified
+        # Resolve model name if not specified
         if model is None:
-            model = ModelConfig().resolve_model_name("LEXI")
+            model = ModelConfig().get_default_model()
         prompt_config = PromptConfig()
         system_prompt = prompt_config.get_system_prompt()
         print(f"Attempting to use model: {model}")  # Debug line
@@ -101,7 +101,7 @@ async def generate_chat_response(
             model_info = model_config.get_model_config(model)
             if not model_info:
                 return f"Model '{model}' not found in configuration. Please check models.yaml."
-            return "I apologize, but I'm having trouble generating a response. Please make sure Ollama is running."
+            return "I apologize, but I'm having trouble generating a response. Please make sure the Llama.cpp server is running."
         
         return response
         
@@ -115,8 +115,7 @@ async def generate_chat_response_with_tools(
     model: str = None,
     timeout: float = 20.0,
     max_tool_iterations: int = 3,
-    verbose: bool = False,
-    self_awareness_summary: Optional[str] = None
+    verbose: bool = False
 ) -> Tuple[str, List[Dict[str, Any]]]:
     """Generate a chat response with potential tool usage.
     
@@ -133,32 +132,26 @@ async def generate_chat_response_with_tools(
     """
     import os
     try:
-        # Always use QWEN_L from .env if model is not specified
+        # Resolve model name if not specified
         if model is None:
-            model = ModelConfig().resolve_model_name("LEXI")
+            model = ModelConfig().get_default_model()
         prompt_config = PromptConfig()
-        base_system_prompt = prompt_config.get_system_prompt()
-        # Inject self-awareness summary at the top if provided
-        if self_awareness_summary:
-            system_prompt = f"[BELLA SELF-AWARENESS]\n{self_awareness_summary}\n\n{base_system_prompt}"
-        else:
-            system_prompt = base_system_prompt
+        system_prompt = prompt_config.get_system_prompt()
+
         # Dynamically generate tool instructions from the registry
         available_tools = tools_registry.get_available_tools()
+        available_functions = tools_registry.get_all_functions()
+        
         tool_descriptions = "\n".join(
             f"- {tool['function']['name']}: {tool['function']['description']}"
             for tool in available_tools
         )
         tool_instructions = (
-            "You have access to the following tools to help you manage your memory and perform tasks:\n"
+            "You have access to the following tools to perform tasks:\n"
             f"{tool_descriptions}\n"
             "IMPORTANT: After using any tools, you MUST provide a conversational response to the user - never return an empty response."
         )
         system_prompt = f"{system_prompt}\n\n{tool_instructions}"
-        
-        # Get available tools
-        available_tools = tools_registry.get_available_tools()
-        available_functions = tools_registry.get_all_functions()
         
         if verbose:
             print(f"Available tools: {len(available_tools)}")

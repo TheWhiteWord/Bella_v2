@@ -66,8 +66,8 @@ class ModelConfig:
         """
         return self.resolve_model_name("LEXI")
     
-    def resolve_model_name(self, key: str = "XS") -> str:
-        """Resolve the actual model name for a given logical key/size.
+    def resolve_model_name(self, key: str = "LEXI") -> str:
+        """Resolve the actual model name for a given logical key.
         Strictly uses models.yaml configuration.
         """
         key = key.upper()
@@ -77,11 +77,11 @@ class ModelConfig:
         if model_info and 'name' in model_info:
             return model_info['name']
             
-        print(f"Warning: Model key '{key}' not found in configuration. Defaulting to Lexi if available.")
+        print(f"Warning: Model key '{key}' not found in configuration. Defaulting to Lexi.")
         # Fallback to LEXI if possible, otherwise return the key itself (might be a direct name)
         lexi_info = self.config['models'].get("LEXI")
         if lexi_info:
-            return lexi_info['name']
+            return lexi_info.get('name', key)
             
         return key
 

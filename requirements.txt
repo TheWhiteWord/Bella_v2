@@ -1,8 +1,6 @@
 faster_whisper==1.1.1
-kokoro==0.9.4
 loguru==0.7.3
 numpy==2.2.4
-ollama==0.4.7
 pytest==8.3.5
 PyYAML==6.0.2
 trafilatura==2.0.0
@@ -15,15 +13,9 @@ python-dotenv>=1.1.0       # Environment variables
 asyncio>=3.4.3             # Async support
 pytest-asyncio>=0.26.0     # Async testing support
 webrtcvad>=2.0.10         # Voice activity detection
-misaki[en,zh]>=0.9.3   # G2P for multiple languages support
-#from misaki import en, zh, espeak
-#fallback = espeak.EspeakFallback(lang="ja")
-# Use fallback for Japanese text
 phonemizer-fork
 pyQt5
 torch>=2.0.0  # PyTorch for TTS/STT and ML models
-chromadb           # Vector database for embeddings
-matplotlib           # For visualization of embeddings
 aiofiles>=23.2.1           # Async file operations
 aiohttp>=3.9.5            # Async HTTP client
 openai>=1.0.0              # Llama.cpp client compatibility

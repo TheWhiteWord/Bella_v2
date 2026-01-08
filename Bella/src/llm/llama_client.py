@@ -34,9 +34,7 @@ async def generate(
     model: str = None,
     system_prompt: str = "",
     verbose: bool = False,
-    timeout: float = 60.0,
-    qwen_size: str = "XS", # Kept for signature compatibility
-    thinking_mode: bool = False # Kept for signature compatibility
+    timeout: float = 60.0
 ) -> str:
     """Generate text using Llama.cpp server.
     
@@ -89,8 +87,6 @@ async def generate(
             print(f"Response received from {model}")
 
         # Strip <think> tags if present in output (common in thinking models)
-        # We might want to KEEP them for internal logs but strip for user?
-        # ollama_client stripped them, so we will too.
         content = re.sub(r'<think>.*?</think>', '', content, flags=re.DOTALL).strip()
         
         return content
@@ -109,9 +105,7 @@ async def generate_with_tools(
     model: str = None,
     system_prompt: str = "",
     verbose: bool = False,
-    timeout: float = 60.0,
-    qwen_size: str = "XS",
-    thinking_mode: bool = False
+    timeout: float = 60.0
 ) -> Dict[str, Any]:
     """Generate text using Llama.cpp model with tool calling support.
     
@@ -195,10 +189,7 @@ async def generate_with_tools(
         logging.error(f"Error in generate_with_tools: {str(e)}")
         return {"message": {"content": f"Error: {str(e)}"}}
 
-# Re-export execute_tool_calls from ollama_client or generic location?
-# Actually it was defined IN ollama_client. We should copy it here or move it to a shared utility.
-# For now, I will include it here to make this a drop-in replacement.
-
+# Execute tool calls locally and return results in OpenAI-compatible format
 async def execute_tool_calls(
     tool_calls: List[Dict[str, Any]], 
     available_functions: Dict[str, callable]

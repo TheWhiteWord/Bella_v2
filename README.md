@@ -4,42 +4,30 @@ Hey there! Welcome to Bella, a voice assistant that actually gets you. Think of 
 
 ## ✨ What Makes Bella Special
 
-**🧠 Smart Memory System**  
-Bella remembers your conversations using both a ChromaDB vector database and markdown files. She learns about you, your preferences, and your projects over time, making each interaction more meaningful.
-
 **🎨 Beautiful Voice Visualizer**  
 Watch Bella come alive with a custom-built waveform visualizer that dances to her voice. It's not just eye candy - it's a real-time representation of her speech with customizable colors, effects, and transparency.
 
 **🤖 Local LLM Power**  
-Powered by Ollama, Bella runs models like Qwen, Gemma, and others right on your hardware. No internet required once set up, and your conversations stay completely private.
+Powered by Llama.cpp, Bella runs a hardware-optimized model right on your machine. No internet required once set up, and your conversations stay completely private.
 
 **🎵 High-Quality Speech**  
-Using Kokoro TTS for natural-sounding speech and Whisper for accurate speech recognition, conversations feel smooth and natural.
+Using Chatterbox-Turbo TTS for natural-sounding speech with zero-shot voice cloning and Whisper for accurate speech recognition, conversations feel smooth and natural.
 
 ## 🌟 Features That'll Make You Smile
 
-- **Memory that Matters**: Bella builds a personal knowledge base about you and your interests
 - **Visual Flair**: A floating voice visualizer with customizable colors and effects
-- **Tool Integration**: Connect with various tools and services through her extensible system
+- **Tool Integration Backbone**: Extensible system for future tool connections
 - **Dual Interfaces**: Choose between a sleek GUI or efficient command-line experience
 - **Privacy First**: Everything runs locally - your data never leaves your machine
-
-## 🎯 What Bella Can Do
-
-- Have natural conversations and remember context across sessions
-- Help with coding, writing, and creative projects
-- Manage and recall information from your personal knowledge base
-- Provide visual feedback through her gorgeous waveform display
-- Work with various AI models depending on your hardware capabilities
 
 ## 🚀 The Tech Behind the Magic
 
 - **Python 3.11+** with modern async/await patterns
-- **ChromaDB** for intelligent memory storage and retrieval
-- **Ollama** integration for local LLM inference
+- **Llama.cpp** integration for efficient local LLM inference
 - **PyQt5** for the slick visualizer interface
 - **Whisper** for speech-to-text accuracy
-- **Kokoro TTS** for natural voice synthesis
+- **Chatterbox-Turbo TTS** for high-quality natural voice synthesis with cloning capabilities
+- **PulseAudio/PipeWire** for native Linux audio integration
 
 ## 🎨 Eye Candy
 

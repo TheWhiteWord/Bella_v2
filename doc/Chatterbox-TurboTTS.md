@@ -22,8 +22,9 @@ Chatterbox-Turbo leverages a transformer backbone (inspired by the Llama 3 archi
 
 One of the most distinctive features of the Turbo variant is its native support for paralinguistic tags . These tags allow users to insert non-verbal vocalizations directly into the text, which the model performs naturally in the cloned voice :
 
-* **Supported Tags:** \[laugh\], \[cough\], \[chuckle\], \[sigh\], \[gasp\], and \[pause:Xs\] for precise timing control .  
+* **Supported Tags:** [laugh], [cough], [chuckle], [sigh], [gasp], and [pause:Xs] for precise timing control .  
 * **Exaggeration Parameter:** A first in open-source TTS, this parameter allows users to adjust the emotional intensity of the output from a monotone/neutral delivery (0.0) to a highly dramatic performance (1.0+) .
+Standard usage typically centers around a value of 0.5 for balanced expressiveness .
 
 ## **Local Implementation on Linux (NVIDIA)**
 

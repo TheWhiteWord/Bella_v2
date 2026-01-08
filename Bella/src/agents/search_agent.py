@@ -9,7 +9,7 @@ from llm.llama_client import generate
 from functools import lru_cache
 
 class SearchAgent:
-    """Autonomous agent for web search and content summarization using Ollama."""
+    """Autonomous agent for web search and content summarization using Llama.cpp."""
     
     def __init__(self, 
                  max_depth: int = 2, 
@@ -36,7 +36,7 @@ class SearchAgent:
 
     async def summarize_text(self, text: str, max_length: int = 150) -> str:
         """
-        Summarize text using Ollama model.
+        Summarize text using Llama.cpp model.
         
         Args:
             text: Text to summarize

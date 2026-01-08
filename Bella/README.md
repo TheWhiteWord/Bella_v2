@@ -1,6 +1,6 @@
 # Bella - Voice Assistant with GUI
 
-A modern voice assistant that features both a graphical user interface and command-line interface. Bella uses local LLMs via Ollama, high-quality Chatterbox-Turbo TTS for speech synthesis with zero-shot voice cloning, and Whisper for speech recognition.
+A modern voice assistant that features both a graphical user interface and command-line interface. Bella uses local LLMs via Llama.cpp, high-quality Chatterbox-Turbo TTS for speech synthesis with zero-shot voice cloning, and Whisper for speech recognition.
 
 ## Features
 
@@ -9,7 +9,6 @@ A modern voice assistant that features both a graphical user interface and comma
 - **High-Quality TTS:** Chatterbox-Turbo TTS provides natural-sounding speech with native paralinguistic support
 - **Zero-Shot Voice Cloning:** Clone target voices using short audio references
 - **Accurate Speech Recognition:** Whisper-based STT with voice activity detection
-- **Context-Aware Interactions:** Add context to enhance assistant responses
 - **Waveform Visualization:** Real-time audio visualization during playback
 - **PulseAudio/PipeWire Integration:** Uses native Linux audio subsystem for I/O
 
@@ -19,7 +18,7 @@ A modern voice assistant that features both a graphical user interface and comma
 - Python 3.10+
 - Conda environment (recommended)
 - PulseAudio or PipeWire for audio I/O
-- Ollama for local LLM support
+- Llama.cpp for local LLM support
 
 ### Installation
 
@@ -29,10 +28,10 @@ A modern voice assistant that features both a graphical user interface and comma
    conda activate bella
    ```
 
-2. **Ensure Ollama is installed and running:**
+2. **Run Llama.cpp server:**
    ```bash
-   # Install Ollama if needed: https://ollama.com/download
-   ollama pull lexi  # Or any other model you prefer
+   # Use the provided startup script
+   ./start_bella_llama.sh
    ```
 
 3. **Launch the application:**
@@ -88,7 +87,7 @@ Options:
 ## Technical Details
 
 - **Speech Recognition:** Whisper model for accurate transcription
-- **LLM Integration:** Local models via Ollama (Lexi, Mistral, etc.)
+- **LLM Integration:** Local models via Llama.cpp
 - **Text-to-Speech:** Chatterbox-Turbo TTS with zero-shot voice cloning
 - **Audio I/O:** PulseAudio/PipeWire for native Linux audio support
 - **Threading Model:** Mix of threading and asyncio for responsiveness
@@ -98,7 +97,7 @@ Options:
 - [GUI Guide](/doc/GUI_README.md) - User guide for the graphical interface
 - [Dev Documentation](/doc/Dev/Dev.md) - Technical details for developers
 - [Chatterbox TTS](https://github.com/resemble-ai/chatterbox) - Information about the TTS system
-- [Ollama Integration](/doc/OLLAMA_LIBRARY.md) - Details on LLM integration
+- [Llama.cpp Integration](/doc/llama-cpp/README.md) - Details on LLM integration
 
 ## Contributing
 
@@ -112,4 +111,4 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 - [Chatterbox TTS](https://github.com/resemble-ai/chatterbox) for high-quality speech synthesis
 - [OpenAI's Whisper](https://github.com/openai/whisper) for speech recognition
-- [Ollama](https://ollama.com/) for local LLM support
+- [Llama.cpp](https://github.com/ggerganov/llama.cpp) for local LLM support
