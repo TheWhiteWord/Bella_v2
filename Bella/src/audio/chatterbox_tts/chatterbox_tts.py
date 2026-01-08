@@ -235,8 +235,10 @@ class ChatterboxTTSWrapper:
                                       exaggeration: float, cfg_weight: float) -> None:
         """Internal helper for generation. Buffers result to the playback queue."""
         try:
-            # Generation (intensive part)
-            wav = self.model.generate(
+            # Generation (intensive part) - run in a thread to avoid blocking the event loop
+            # This allows the playback worker to start playing the previous chunk while the next is being generated
+            wav = await asyncio.to_thread(
+                self.model.generate,
                 text, 
                 audio_prompt_path=prompt_path,
                 temperature=temperature,
@@ -249,7 +251,8 @@ class ChatterboxTTSWrapper:
 
             # Save to temporary file and put in queue
             temp_wav = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
-            ta.save(temp_wav.name, wav.cpu(), self.sample_rate)
+            # Also run saving in a thread as it involves I/O and CPU work
+            await asyncio.to_thread(ta.save, temp_wav.name, wav.cpu(), self.sample_rate)
             temp_wav.close()
             
             await self._playback_queue.put(temp_wav.name)
