@@ -147,6 +147,7 @@ async def init_tts_engine(sink_name: Optional[str] = None) -> ChatterboxTTSWrapp
         )
         # Test TTS engine with a short message
         await engine.generate_speech("Chatterbox TTS system initialized.")
+        await engine.wait_until_done()
         return engine
     except Exception as e:
         print(f"Error initializing TTS engine: {e}")
@@ -196,8 +197,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
             tts_engine = await init_tts_engine(sink_name)
             
             # Start visualizer monitor
+            vis_monitor_task = None
             if visualizer_proc:
-                asyncio.create_task(monitor_visualizer(visualizer_proc))
+                vis_monitor_task = asyncio.create_task(monitor_visualizer(visualizer_proc))
         except Exception as e:
             print(f"\nError initializing TTS engine: {e}")
             print("\nFalling back to CPU mode as a last resort...")
@@ -208,6 +210,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     device="cpu"
                 )
                 await tts_engine.generate_speech("TTS system initialized in CPU mode.")
+                await tts_engine.wait_until_done()
             except Exception as second_e:
                 print(f"\nFallback TTS initialization also failed: {second_e}")
                 raise
@@ -230,6 +233,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
         welcome_message = "Voice Assistant ready! Start speaking when ready."
         
         await tts_engine.generate_speech(welcome_message)
+        # Wait for the welcome message to finish playing before starting the recorder
+        await tts_engine.wait_until_done()
+        
         print("\nSay 'stop' or 'exit' to end the conversation.\n")
         
         # Create audio session manager with debug mode
@@ -274,6 +280,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
 
                 if any(word in transcribed_text.lower() for word in ['exit']):
                     await tts_engine.generate_speech("Goodbye!")
+                    await tts_engine.wait_until_done()
                     break
 
                 # Fully stop recording while processing response
@@ -311,8 +318,10 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 try:
                     # Use default natural settings
                     await tts_engine.generate_speech(response, exaggeration=0.5, cfg_weight=0.5)
-                    # Add a delay after speech to ensure TTS fully completes before resuming recording
-                    await asyncio.sleep(0.5)
+                    # Wait for all segments to finish playing before resuming recording
+                    # This prevents the microphone from picking up the assistant's own voice
+                    await tts_engine.wait_until_done()
+                    await asyncio.sleep(0.2)
                 except Exception as e:
                     print(f"\nError during speech generation: {e}")
                     continue
@@ -336,6 +345,10 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
     finally:
         # Ensure everything is properly cleaned up
         print("\nCleaning up...")
+        
+        if vis_monitor_task:
+            vis_monitor_task.cancel()
+            
         if recorder:
             try:
                 # Ensure we stop recording before loop closes to avoid pipe errors
@@ -343,7 +356,11 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
             except Exception as e:
                 print(f"Error stopping recorder: {e}")
         if tts_engine:
-            tts_engine.stop()
+            try:
+                # Call async shutdown to clean up background worker and subprocesses
+                await tts_engine.shutdown()
+            except Exception as e:
+                print(f"Error during TTS shutdown: {e}")
         print("\nGoodbye!")
         
 

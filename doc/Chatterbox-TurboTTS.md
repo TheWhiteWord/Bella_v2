@@ -88,13 +88,6 @@ This project provides a full-featured FastAPI server with a Gradio-based web int
 * **Features:** Hot-swappable engines (Original vs. Turbo), intelligent text chunking for long-form content, and OpenAI-compatible API endpoints .  
 * **Linux Installation:** Uses an automated start.sh launcher that detects NVIDIA hardware and handles virtual environment management automatically .
 
-### **ONNX Runtime Implementation**
-
-For cross-platform or extremely high-performance needs, an ONNX-optimized version is available .
-
-* **Structure:** Breaks the model into four discrete sessions (Language Model, Conditional Decoder, Embed Tokens, and Speech Encoder) .  
-* **Execution:** Can be run via onnxruntime-gpu, which can sometimes offer better VRAM utilization on Linux depending on the specific CUDA toolkit version in use .
-
 ## **Ethical Guardrails: PerTh Watermarking**
 
 Resemble AI has integrated their Perceptual Threshold (PerTh) watermarking system into the generation pipeline .
