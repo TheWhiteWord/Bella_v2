@@ -50,6 +50,17 @@ echo "Models Directory: $MODEL_DIR"
 SERVER_PID=$!
 echo "Server started with PID $SERVER_PID. Logs in llama_server.log"
 
+# Setup robust cleanup trap
+cleanup() {
+    echo -e "\nShutting down Bella..."
+    kill $SERVER_PID 2>/dev/null
+    pkill -f "parec"
+    pkill -f "paplay"
+    pkill -f "bella_visualizer.py"
+    echo "Cleanup complete."
+}
+trap cleanup EXIT SIGINT SIGTERM
+
 # Wait for server to be ready
 echo "Waiting for server to be ready..."
 MAX_RETRIES=30
@@ -68,14 +79,10 @@ done
 
 if [ $i -eq $MAX_RETRIES ]; then
     echo "Timed out waiting for server."
-    kill $SERVER_PID
     exit 1
 fi
 
 # Start Bella
-echo "Starting Bella..."
+echo "Starting Bella main application..."
 python3 main.py "$@"
 
-# Cleanup on exit
-echo "Stopping server..."
-kill $SERVER_PID

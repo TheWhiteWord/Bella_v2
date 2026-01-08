@@ -80,7 +80,7 @@ class AudioSessionManager:
             
             # Ensure recorder is properly stopped
             if self.recorder and self.recorder.is_recording:
-                self.recorder.stop_recording()
+                await self.recorder.stop_recording()
                 await asyncio.sleep(0.2)  # Small delay to ensure cleanup
 
     async def start_session(self) -> Tuple[Optional[str], List[str]]:
@@ -110,7 +110,7 @@ class AudioSessionManager:
                 # If recorder isn't recording but should be, try to restart it
                 if self.recorder and not self.recorder.is_recording and not self.should_pause:
                     print("\nDetected recorder not active, attempting to restart...")
-                    self.recorder.start_recording()
+                    await self.recorder.start_recording()
             
             if self.recorder and self.recorder.last_recording:
                 audio_file = self.recorder.last_recording
@@ -131,7 +131,7 @@ class AudioSessionManager:
                 if self.recorder:
                     print("\nTimeout reached - restarting recorder")
                     self.recorder.reset_state()
-                    self.recorder.start_recording()
+                    await self.recorder.start_recording()
                 
                 break
                 
@@ -158,10 +158,10 @@ class AudioSessionManager:
             # Ensure recorder is properly started
             if self.recorder:
                 if self.recorder.is_recording:
-                    self.recorder.stop_recording()
+                    await self.recorder.stop_recording()
                     await asyncio.sleep(0.2)  # Small delay for cleanup
                 self.recorder.reset_state()
-                self.recorder.start_recording()
+                await self.recorder.start_recording()
             
             if self.debug:
                 print("\nResuming session - ready for new transcriptions")

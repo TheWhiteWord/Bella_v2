@@ -62,6 +62,7 @@ from src.llm.chat_manager import generate_chat_response
 from src.audio.chatterbox_tts.chatterbox_tts import ChatterboxTTSWrapper
 from src.llm.config_manager import ModelConfig
 from src.audio.whisper.faster_whisper_stt_tiny import get_whisper_model
+import signal
 
 # Path to the search signal file used by web_search_mcp
 SEARCH_SIGNAL_PATH = os.path.join(tempfile.gettempdir(), "bella_search_status.json")
@@ -151,17 +152,28 @@ async def init_tts_engine(sink_name: Optional[str] = None) -> ChatterboxTTSWrapp
         print(f"Error initializing TTS engine: {e}")
         raise
 
-async def main_interaction_loop(model: str = None, sink_name: Optional[str] = None) -> None:
+async def main_interaction_loop(model: str = None, sink_name: Optional[str] = None, visualizer_proc: Optional[subprocess.Popen] = None) -> None:
     """Main loop for capturing speech, generating responses, and playing audio.
     
     Args:
         model (str, optional): Model nickname for Ollama. If None, uses default from config
         sink_name (str, optional): Name of PulseAudio sink to use for output
+        visualizer_proc (subprocess.Popen, optional): Handle to the visualizer process
     """
+    async def monitor_visualizer(proc):
+        if proc is None:
+            return
+        while True:
+            if proc.poll() is not None:
+                print("\nVisualizer window closed. Shutting down...")
+                # Trigger a SIGINT to the main process to initiate shutdown
+                os.kill(os.getpid(), signal.SIGINT)
+                break
+            await asyncio.sleep(0.5)
+
     print("\nInitializing voice assistant components...")
     tts_engine = None
     recorder = None
-    self_awareness_summary = None
     
     try:
         # Get model from config if not specified
@@ -182,6 +194,10 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 print("\nWARNING: CUDA not detected by PyTorch!")
 
             tts_engine = await init_tts_engine(sink_name)
+            
+            # Start visualizer monitor
+            if visualizer_proc:
+                asyncio.create_task(monitor_visualizer(visualizer_proc))
         except Exception as e:
             print(f"\nError initializing TTS engine: {e}")
             print("\nFalling back to CPU mode as a last resort...")
@@ -245,7 +261,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 # Start recording
                 print("\nWaiting for voice...")
                 recorder.should_stop = False
-                recorder.start_recording()
+                await recorder.start_recording()
                 
                 # Wait for complete utterance
                 transcribed_text, segments = await audio_manager.start_session()
@@ -293,7 +309,8 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 # Convert response to speech and play it
                 print("\nGenerating speech...")
                 try:
-                    await tts_engine.generate_speech(response)
+                    # Use default natural settings
+                    await tts_engine.generate_speech(response, exaggeration=0.5, cfg_weight=0.5)
                     # Add a delay after speech to ensure TTS fully completes before resuming recording
                     await asyncio.sleep(0.5)
                 except Exception as e:
@@ -305,14 +322,13 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 
                 print("\nRecording resumed...")
                 recorder.should_stop = False
-                recorder.start_recording()
+                await recorder.start_recording()
                 await audio_manager.resume_session()
                 print("\n" + "="*50)
                 
             except Exception as e:
                 print(f"\nError in interaction loop: {e}")
-                await asyncio.sleep(1)
-                continue
+                break # Break the while loop on error
             
     except Exception as e:
         print(f"\nFatal error in main loop: {e}")
@@ -321,9 +337,11 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
         # Ensure everything is properly cleaned up
         print("\nCleaning up...")
         if recorder:
-            recorder.should_stop = True
-            recorder.is_recording = False
-            recorder.stop_recording()
+            try:
+                # Ensure we stop recording before loop closes to avoid pipe errors
+                await recorder.stop_recording()
+            except Exception as e:
+                print(f"Error stopping recorder: {e}")
         if tts_engine:
             tts_engine.stop()
         print("\nGoodbye!")
@@ -368,14 +386,23 @@ if __name__ == "__main__":
         )
         print(f"Visualizer launched with PID {visualizer_proc.pid}")
 
+    # Register signal handlers for robust cleanup
+    def handle_exit_signal(sig, frame):
+        # Raising KeyboardInterrupt is the most reliable way to trigger 
+        # the 'finally' blocks and cleanup logic in an asyncio.run context.
+        raise KeyboardInterrupt
+    
+    signal.signal(signal.SIGINT, handle_exit_signal)
+    signal.signal(signal.SIGTERM, handle_exit_signal)
+
     try:
         if args.list_devices:
             list_audio_devices()
             sys.exit(0)
         
-        asyncio.run(main_interaction_loop(args.model, args.sink))
+        asyncio.run(main_interaction_loop(args.model, args.sink, visualizer_proc))
     except KeyboardInterrupt:
-        print("\nStopped by user.")
+        print("\nShutting down Bella gracefully...")
     except Exception as e:
         print(f"\nFatal error: {e}")
         sys.exit(1)
@@ -383,14 +410,20 @@ if __name__ == "__main__":
         # Ensure the visualizer process is terminated when the app exits
         if visualizer_proc is not None:
             try:
+                print("Stopping visualizer...")
                 visualizer_proc.terminate()
-                # Give it a moment to cleanup gracefully
-                for _ in range(10):
-                    if visualizer_proc.poll() is not None:
-                        break
-                    import time
-                    time.sleep(0.1)
-                if visualizer_proc.poll() is None:
+                try:
+                    visualizer_proc.wait(timeout=2.0)
+                except subprocess.TimeoutExpired:
                     visualizer_proc.kill()
             except Exception:
                 pass
+        
+        # Final safety pkill for audio
+        try:
+            subprocess.run(['pkill', '-f', 'parec'], capture_output=True, check=False)
+            subprocess.run(['pkill', '-f', 'paplay'], capture_output=True, check=False)
+        except:
+            pass
+        
+        print("Goodbye!")

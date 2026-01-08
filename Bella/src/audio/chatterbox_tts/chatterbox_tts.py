@@ -82,13 +82,16 @@ class ChatterboxTTSWrapper:
             logger.debug(f"Error stopping audio: {e}")
 
     async def generate_speech(self, text: str, audio_prompt_path: str = None, 
-                             temperature: float = 0.7) -> None:
+                             temperature: float = 0.7, exaggeration: float = 0.5,
+                             cfg_weight: float = 0.5) -> None:
         """Generate and play speech from text.
         
         Args:
             text (str): Text to convert to speech.
             audio_prompt_path (str, optional): Path to reference audio. If None, uses default.
             temperature (float): Controls vocal variety (0.1-1.0).
+            exaggeration (float): Controls emotional intensity (0.0-1.0+).
+            cfg_weight (float): Controls speaker similarity and pacing (0.1-1.0).
         """
         if not text:
             return
@@ -97,11 +100,13 @@ class ChatterboxTTSWrapper:
         prompt_path = audio_prompt_path or self.audio_prompt_path
         
         try:
-            # Generation (Note: Turbo variant expects fewer parameters to avoid warnings)
+            # Generation
             wav = self.model.generate(
                 text, 
                 audio_prompt_path=prompt_path,
-                temperature=temperature
+                temperature=temperature,
+                exaggeration=exaggeration,
+                cfg_weight=cfg_weight
             )
             
             if self.is_stopped:

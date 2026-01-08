@@ -2,6 +2,7 @@
 Buffered Audio Recorder module with voice activity detection and pre-buffering.
 Provides high-quality audio capture with smooth transitions and proper silence handling.
 Uses PipeWire/PulseAudio for audio input (NOT PortAudio).
+Now fully Asynchronous/Non-blocking.
 
 This module's sole responsibility is to record good audio and ensure voice detection and silence detection.
 The AudioSessionManager handles the session management and gap detection between clips.
@@ -14,8 +15,8 @@ import os
 import time
 import traceback
 import asyncio
-import subprocess
 import tempfile
+import sys
 
 class BufferedRecorder:
     def __init__(self):
@@ -23,15 +24,15 @@ class BufferedRecorder:
         self.sample_rate = 44100
         self.channels = 1
         self.dtype = np.float32
-        self.block_size = 4096  # Increased for better chunk processing
+        self.block_size = 4096 
         
         # Pre-buffer and timing settings
         self.pre_buffer_seconds = 2.0
         self.fade_duration = 0.1
         
         # Voice detection settings
-        self.voice_threshold = 0.12
-        self.initial_voice_threshold = 0.12
+        self.voice_threshold = 0.05
+        self.initial_voice_threshold = 0.08
         self.silence_energy_threshold = 0.03
         self.min_valid_frames = 5
         self.valid_frame_count = 0
@@ -45,14 +46,10 @@ class BufferedRecorder:
         self.debug_interval = 0.5
         
         # Silence detection settings
-        self.silence_timeout = 1.0
-        self.consecutive_silence_frames = 0
-        self.silence_frame_threshold = None  # Will be set in initialize_audio_settings
+        self.silence_timeout = 2
+        self.silence_start_time = None
         
         # Buffer settings
-        self.max_buffer_size = int(self.sample_rate * 2)
-        self.audio_buffer = np.zeros(self.max_buffer_size, dtype=self.dtype)
-        self.buffer_index = 0
         self.recording_buffer = []
         
         # Recording process
@@ -61,29 +58,28 @@ class BufferedRecorder:
         
         # Last recording tracking
         self.last_recording = None
-        self.debug_mode = False  # Default to False
+        self.debug_mode = False
         self.debug_dir = os.path.join(
             os.path.dirname(os.path.dirname(__file__)),
             "debug",
             "audio files"
-        )  # Default debug directory
+        )
+        self._processing_task = None
 
-    def start_recording(self):
-        """Start recording with pre-buffer content and smooth transition"""
+    async def start_recording(self):
+        """Start recording with pre-buffer content and smooth transition."""
         if self.is_recording:
-            # If already recording, force stop first to ensure clean state
-            self.stop_recording()
+            await self.stop_recording()
             
         self.is_recording = True
         self.should_stop = False
-        self.voice_detected = False  # Reset voice detection state
-        self.recording_buffer = []  # Clear any old data
+        self.voice_detected = False
+        self.recording_buffer = []  
         self.valid_frame_count = 0
-        self.consecutive_silence_frames = 0
+        self.silence_start_time = None
         
-        # Start parec process for recording
         cmd = [
-            'parec',  # PulseAudio recorder
+            'parec',
             '--format=float32le',
             '--rate', str(self.sample_rate),
             '--channels', '1',
@@ -92,60 +88,64 @@ class BufferedRecorder:
         ]
         
         try:
-            # Kill any existing recording process first
-            if self.recording_process:
-                try:
-                    self.recording_process.terminate()
-                    self.recording_process.wait(timeout=1)
-                except:
-                    pass
-                self.recording_process = None
-                
-            # Start a fresh recording process
-            self.recording_process = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                bufsize=self.block_size * 4  # Buffer size in bytes
+            # Kill any orphaned parec processes before starting a new one
+            try:
+                subprocess.run(['pkill', 'parec'], capture_output=True, check=False)
+            except:
+                pass
+
+            # Start process asynchronously
+            self.recording_process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE
             )
-            print("\nRecording started...")
             
-            # Start processing thread
-            asyncio.create_task(self._process_audio_stream())
+            print("\nRecording started... (Async)")
+            
+            # Start processing task
+            self._processing_task = asyncio.create_task(self._process_audio_stream())
             
         except Exception as e:
             print(f"\nError starting recording: {e}")
-            self.stop_recording()
+            await self.stop_recording()
 
     async def _process_audio_stream(self):
-        """Process the audio stream from parec"""
+        """Process the audio stream from parec asynchronously."""
         buffer_size = self.block_size * 4  # 4 bytes per float32
-        while self.is_recording and not self.should_stop:
-            try:
-                if self.recording_process:
-                    data = self.recording_process.stdout.read(buffer_size)
-                    if not data:
-                        break
-                        
-                    # Convert bytes to numpy array
-                    audio_chunk = np.frombuffer(data, dtype=np.float32)
-                    
-                    # Process the audio chunk
-                    self._process_audio_chunk(audio_chunk)
-                    
-                    # If should_stop was set by silence detection, break the loop
-                    if self.should_stop:
-                        break
-                        
-                await asyncio.sleep(0.001)
-                    
-            except Exception as e:
-                print(f"\nError processing audio: {e}")
-                break
         
-        # When we break out of the loop, stop recording and save the file
-        if self.voice_detected:
-            await asyncio.get_event_loop().run_in_executor(None, self.stop_recording)
+        try:
+            while self.is_recording and not self.should_stop:
+                if not self.recording_process or not self.recording_process.stdout:
+                    break
+
+                # Non-blocking read - use read for maximum responsiveness
+                try:
+                    data = await self.recording_process.stdout.read(buffer_size)
+                except (asyncio.IncompleteReadError, Exception):
+                    break
+                    
+                if not data:
+                    break
+                    
+                # Convert to numpy and process
+                audio_chunk = np.frombuffer(data, dtype=np.float32)
+                self._process_audio_chunk(audio_chunk)
+                
+                # Check control flag
+                if self.should_stop:
+                    break
+                    
+        except asyncio.CancelledError:
+            pass
+        except Exception as e:
+            print(f"\nError processing audio stream: {e}")
+            traceback.print_exc()
+        finally:
+            # Cleanup when loop ends
+            if self.voice_detected and self.is_recording:
+                # Trigger stop which handles saving
+                await self.stop_recording()
 
     def _process_audio_chunk(self, audio_chunk):
         """Process a chunk of audio data with voice activity detection and silence detection."""
@@ -156,148 +156,179 @@ class BufferedRecorder:
         frame_energy = float(np.sqrt(np.mean(audio_chunk**2)))
         self.last_energies.append(frame_energy)
         
-        # Print debug info at regular intervals
+        # Debounced debug output
         current_time = time.time()
         if current_time - self.last_debug_time >= self.debug_interval:
             energy_level = "█" * int(min(frame_energy * 100, 20))
             threshold = self.initial_voice_threshold if not self.voice_detected else self.voice_threshold
             voice_status = "VOICE" if frame_energy > threshold else "silence"
-            print(f"\rEnergy: {energy_level} ({frame_energy:.4f}) | Status: {voice_status} | {'🎤' if self.is_recording else '·'}", end='')
+            
+            # Show silence timer if tracking
+            silence_info = ""
+            if self.voice_detected and self.silence_start_time:
+                 silence_duration = current_time - self.silence_start_time
+                 silence_info = f" | Silence: {silence_duration:.1f}s/{self.silence_timeout}s"
+            
+            # Use sys.stdout.write to prevent excessive buffering/newlines
+            sys.stdout.write(f"\rEnergy: {energy_level} ({frame_energy:.4f}) | Status: {voice_status}{silence_info} | {'🎤' if self.is_recording else '·'}")
+            sys.stdout.flush()
             self.last_debug_time = current_time
         
-        # Voice activity detection
-        is_voice = frame_energy > (self.initial_voice_threshold if not self.voice_detected else self.voice_threshold)
+        # VAD Logic
+        threshold = self.initial_voice_threshold if not self.voice_detected else self.voice_threshold
+        is_voice = frame_energy > threshold
         
         if is_voice:
             self.valid_frame_count += 1
-            self.consecutive_silence_frames = 0
-            if self.valid_frame_count >= self.min_valid_frames and not self.voice_detected:
-                self.voice_detected = True
-                if self.debug_mode:
-                    print("\nVoice detected!")
+            if self.valid_frame_count >= self.min_valid_frames:
+                if not self.voice_detected:
+                    self.voice_detected = True
+                    if self.debug_mode:
+                        print("\nVoice detected!")
+                
+                # Reset silence tracking
+                self.silence_start_time = None
+                
         else:
             self.valid_frame_count = 0
             if self.voice_detected:
-                self.consecutive_silence_frames += 1
+                # Start tracking silence if not already
+                if self.silence_start_time is None:
+                    self.silence_start_time = time.time()
                 
-                # Check if silence has lasted long enough to stop
-                if self.consecutive_silence_frames >= self.silence_frame_threshold:
+                # Check timeout using real time
+                if time.time() - self.silence_start_time >= self.silence_timeout:
                     if self.debug_mode:
-                        print("\nSilence detected, stopping recording...")
+                        print("\nSilence timeout reached, stopping recording...")
                     self.should_stop = True
-                    # Don't return here, let the audio stream processor handle the stop
         
-        # Always store audio if we're recording and either voice was detected or we're in pre-buffer
         if self.is_recording:
             self.recording_buffer.append(audio_chunk)
 
-    def stop_recording(self):
-        """Stop recording and save the audio with proper format"""
+    async def stop_recording(self):
+        """Stop recording and save the audio asynchronously."""
         if not self.is_recording:
             return None
             
+        self.is_recording = False # Prevent re-entry
+        
         try:
-            # Stop the recording process first
+            # Cancel the processing task if it's running (and if we're not inside it)
+            if self._processing_task and not self._processing_task.done():
+                curr_task = asyncio.current_task()
+                if curr_task != self._processing_task:
+                    self._processing_task.cancel()
+                    try:
+                        await self._processing_task
+                    except asyncio.CancelledError:
+                        pass
+            
+            # Kill process
             if self.recording_process:
                 try:
-                    self.recording_process.terminate()
-                    self.recording_process.wait(timeout=1)
-                except:
+                    # Explicitly close pipes to avoid transport errors during loop closure
+                    if self.recording_process.stdout:
+                        try:
+                            self.recording_process.stdout.feed_eof()
+                        except:
+                            pass
+                    
+                    if self.recording_process.returncode is None:
+                        self.recording_process.terminate()
+                        try:
+                            await asyncio.wait_for(self.recording_process.wait(), timeout=1.5)
+                        except asyncio.TimeoutError:
+                            self.recording_process.kill()
+                            await self.recording_process.wait()
+                except (ProcessLookupError, AttributeError):
                     pass
                 self.recording_process = None
-            
-            # Only process if we have data and voice was detected
+
+            # Save Audio logic (Sync CPU intensive work run in executor to avoid blocking loop)
             if self.recording_buffer and self.voice_detected:
-                # Combine all audio chunks
-                audio = np.concatenate(self.recording_buffer)
-                
-                duration = len(audio) / self.sample_rate
-                if duration < 0.1:  # Skip very short recordings
-                    print("Recording too short.")
-                    self.reset_state()
-                    return None
-                
-                # Normalize audio
-                audio = audio - np.mean(audio)  # Remove DC offset
-                max_val = np.max(np.abs(audio))
-                if max_val > 0:
-                    audio = audio / max_val * 0.9
-                
-                # Convert to 16-bit PCM
-                audio_int16 = (audio * 32767).astype(np.int16)
-                
-                # Create temporary file for processing
-                temp_file = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
-                filename = temp_file.name
-                self.temp_file = temp_file  # Store reference for cleanup
-                
-                # If debug mode is enabled, also save a debug copy
-                if self.debug_mode:
-                    os.makedirs(self.debug_dir, exist_ok=True)
-                    debug_filename = os.path.join(
-                        self.debug_dir,
-                        f"recording_{datetime.now().strftime('%Y%m%d_%H%M%S')}.wav"
-                    )
-                    # Save debug copy
-                    with wave.open(debug_filename, 'wb') as wf:
-                        wf.setnchannels(1)
-                        wf.setsampwidth(2)
-                        wf.setframerate(self.sample_rate)
-                        wf.writeframes(audio_int16.tobytes())
-                    if self.debug_mode:
-                        print(f"\nSaved debug file: {debug_filename}")
-                
-                # Save the temporary file
-                with wave.open(filename, 'wb') as wf:
-                    wf.setnchannels(1)
-                    wf.setsampwidth(2)
-                    wf.setframerate(self.sample_rate)
-                    wf.writeframes(audio_int16.tobytes())
-                
-                if self.debug_mode:
-                    print(f"\nRecorded {duration:.1f}s of audio.")
-                    print(f"Temp file created at: {filename}")
-                
-                # Store the last recording path before reset
-                self.last_recording = filename
-                
-                # Reset recording state but preserve last_recording and temp_file
-                self.reset_state(preserve_temp=True)
-                
-                return filename
+               loop = asyncio.get_running_loop()
+               return await loop.run_in_executor(None, self._save_audio_file)
             else:
-                print("\nNo valid audio recorded.")
+                 if self.debug_mode:
+                     print("\nNo valid audio recorded (no voice or empty buffer).")
+                 self.reset_state()
+                 return None
+
+        except Exception as e:
+            print(f"\nError stopping recording: {e}")
+            self.reset_state()
+            return None
+
+    def _save_audio_file(self):
+        """Internal synchronous method to save audio file, running in executor."""
+        try:
+            audio = np.concatenate(self.recording_buffer)
+            duration = len(audio) / self.sample_rate
+            
+            if duration < 0.1:
+                print("Recording too short.")
                 self.reset_state()
                 return None
                 
+            # Normalize and Int16 conversion
+            audio = audio - np.mean(audio)
+            max_val = np.max(np.abs(audio))
+            if max_val > 0:
+                audio = audio / max_val * 0.9
+            audio_int16 = (audio * 32767).astype(np.int16)
+            
+            # Save Temp
+            temp_file = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+            filename = temp_file.name
+            self.temp_file = temp_file
+            
+            with wave.open(filename, 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(self.sample_rate)
+                wf.writeframes(audio_int16.tobytes())
+                
+            # Debug Copy
+            if self.debug_mode:
+                self._save_debug_copy(audio_int16)
+                print(f"\nRecorded {duration:.1f}s. Saved to {filename}")
+
+            self.last_recording = filename
+            self.reset_state(preserve_temp=True)
+            return filename
+            
         except Exception as e:
-            print(f"\nError saving audio: {e}")
+            print(f"\nError saving audio file: {e}")
             traceback.print_exc()
             self.reset_state()
             return None
 
+    def _save_debug_copy(self, audio_data):
+        try:
+            os.makedirs(self.debug_dir, exist_ok=True)
+            debug_path = os.path.join(
+                self.debug_dir,
+                f"recording_{datetime.now().strftime('%Y%m%d_%H%M%S')}.wav"
+            )
+            with wave.open(debug_path, 'wb') as wf:
+                wf.setnchannels(1)
+                wf.setsampwidth(2)
+                wf.setframerate(self.sample_rate)
+                wf.writeframes(audio_data.tobytes())
+        except:
+            pass
+
     def reset_state(self, preserve_temp=False):
-        """Reset all state variables to their initial values"""
+        """Reset state variables."""
         self.is_recording = False
         self.voice_detected = False
         self.valid_frame_count = 0
-        self.consecutive_silence_frames = 0
+        self.silence_start_time = None
         self.should_stop = False
-        self.recording_buffer = []
+        self.recording_buffer = []  # Clear buffer
+        self.last_energies.clear()
         
-        # Reset energy detection state to make sure we're ready for new input
-        self.last_energies = deque(maxlen=20)
-        
-        # Terminate any existing recording process
-        if self.recording_process:
-            try:
-                self.recording_process.terminate()
-                self.recording_process.wait(timeout=1)
-            except:
-                pass
-            self.recording_process = None
-        
-        # Clean up temp files if needed
+        # Clean temp
         if not preserve_temp and self.temp_file:
             try:
                 os.unlink(self.temp_file.name)
@@ -307,72 +338,44 @@ class BufferedRecorder:
             self.last_recording = None
 
     def initialize_audio_settings(self, device_info=None):
-        """Initialize audio settings"""
+        """Initialize calculated audio settings."""
         self.frames_per_second = self.sample_rate / self.block_size
-        self.silence_frame_threshold = int(self.silence_timeout * self.frames_per_second)
         
         if self.debug_mode:
             print(f"\nAudio Settings:")
-            print(f"Sample Rate: {self.sample_rate}Hz")
-            print(f"Block Size: {self.block_size} samples")
-            print(f"Pre-buffer: {self.pre_buffer_seconds}s")
+            print(f"Sample Rate: {self.sample_rate}")
+            print(f"Block Size: {self.block_size}")
             print(f"Voice Threshold: {self.voice_threshold}")
-            print(f"Frames per second: {self.frames_per_second}")
-            print(f"Silence frame threshold: {self.silence_frame_threshold}")
-            print(f"Fade duration: {self.fade_duration}s\n")
+            print(f"Silence Timeout: {self.silence_timeout}s")
 
 async def create_audio_stream(recorder, device_id=None):
-    """Create and configure the audio input stream using PipeWire/PulseAudio"""
-    try:
-        # Get default source if no device specified
-        if device_id is None:
-            result = subprocess.run(
-                ['pactl', 'get-default-source'],
-                capture_output=True,
-                text=True,
-                check=True
-            )
-            device_id = result.stdout.strip()
-        
-        # Initialize recorder settings
-        recorder.initialize_audio_settings()
-        
-        # Start recording immediately
-        recorder.start_recording()
-        
-        return None  # We don't need to return a stream object anymore
-        
-    except Exception as e:
-        print(f"Error creating audio stream: {e}")
-        raise
+    """Helper to start recording stream asynchronously."""
+    # Note: device_id arg kept for API compatibility, but we rely on default or internal selection
+    recorder.initialize_audio_settings()
+    await recorder.start_recording()
+    return None
 
 async def record_audio(output_dir=None, device_id=None, debug=False):
-    """Record audio using buffered recorder with VAD processing"""
+    """Standalone async recording function for testing."""
     recorder = BufferedRecorder()
     recorder.debug_mode = debug
     
     try:
         await create_audio_stream(recorder, device_id)
-        
         if debug:
-            print("\n🎤 Ready! Speak loudly and clearly...")
-            print("Detection indicators: ", end='', flush=True)
+            print("\n🎤 Ready! Speak...")
         
         while not recorder.should_stop:
             await asyncio.sleep(0.1)
             
-        return recorder.stop_recording()
+        return await recorder.stop_recording()
         
     except Exception as e:
-        if debug:
-            print(f"\n❌ Error during recording: {e}")
-            traceback.print_exc()
+        print(f"\nError: {e}")
         return None
 
 if __name__ == "__main__":
     try:
         asyncio.run(record_audio(debug=True))
     except KeyboardInterrupt:
-        print("\nRecording stopped by user.")
-    except Exception as e:
-        print(f"\nError: {e}")
+        print("\nStopped.")
