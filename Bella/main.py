@@ -394,12 +394,19 @@ if __name__ == "__main__":
     if not args.no_visualizer:
         print("Launching visualizer...")
         visualizer_path = os.path.join(os.path.dirname(__file__), "src", "ui", "bella_visualizer.py")
+        
+        # Prepare environment with sink information if provided
+        env = os.environ.copy()
+        if args.sink:
+            env["BELLA_SINK"] = args.sink
+            
         # Redirect output to a log file for debugging
         vis_log = open("visualizer.log", "w")
         visualizer_proc = subprocess.Popen(
             [sys.executable, visualizer_path],
             stdout=vis_log,
-            stderr=subprocess.STDOUT
+            stderr=subprocess.STDOUT,
+            env=env
         )
         print(f"Visualizer launched with PID {visualizer_proc.pid}")
 

@@ -56,6 +56,7 @@ from PyQt5.QtCore import pyqtSignal, QObject
 # Import visualizer components
 from voice_visualizer import VoiceVisualizerWindow, DEFAULT_SIZE, DEFAULT_POSITION
 from audio_processor import AudioProcessor, BellaAudioIntegration
+from system_audio_listener import SystemAudioListener
 
 # Set default paths
 DEFAULT_FRAMES_DIR = os.path.join(os.path.dirname(__file__), "wave_frames")
@@ -125,15 +126,9 @@ class BellaVisualizer:
         self.async_helper = AsyncHelper()
         self.async_helper.finished.connect(self._handle_async_result)
         
-        # Create audio processor (if using real audio)
-        self.audio_processor = None
-        self.audio_integration = None
-        
-        self.system_audio_listener = None
-
-        from system_audio_listener import SystemAudioListener
-        self.audio_processor = AudioProcessor()
-        self.audio_integration = None  # Not using BellaAudioIntegration for system audio
+        # Create audio processor
+        self.audio_processor = AudioProcessor(smoothing_factor=0.3)
+        self.audio_integration = None # Not using BellaAudioIntegration for system audio
 
         # Determine monitor source
         monitor_source = os.environ.get("BELLA_MONITOR_SOURCE", None)
@@ -141,38 +136,40 @@ class BellaVisualizer:
             # Try to auto-detect
             try:
                 import subprocess
+                
+                # Check for explicit sink from environment variable (passed from main.py)
+                target_sink = os.environ.get("BELLA_SINK")
+                if not target_sink:
+                    # Fallback to default sink
+                    target_sink = subprocess.check_output(["pactl", "get-default-sink"]).decode().strip()
+                
                 out = subprocess.check_output(["pactl", "list", "short", "sources"]).decode()
-                lines = [l for l in out.splitlines() if ".monitor" in l]
-                if lines:
-                    monitor_source = lines[0].split()[1]
+                
+                # Try to find the monitor source for the target sink
+                matching_monitor = None
+                for line in out.splitlines():
+                    parts = line.split()
+                    if len(parts) >= 2:
+                        name = parts[1]
+                        if target_sink in name and ".monitor" in name:
+                            matching_monitor = name
+                            break
+                
+                if matching_monitor:
+                    monitor_source = matching_monitor
+                    print(f"[Visualizer] Found monitor for sink '{target_sink}': {monitor_source}")
                 else:
-                    monitor_source = None
-            except Exception:
+                    # Generic fallback: pick the first available monitor
+                    lines = [l for l in out.splitlines() if ".monitor" in l]
+                    if lines:
+                        monitor_source = lines[0].split()[1]
+                        print(f"[Visualizer] Sink '{target_sink}' monitor not found, falling back to: {monitor_source}")
+                    else:
+                        monitor_source = None
+                        print("[Visualizer] No monitor sources found.")
+            except Exception as e:
+                print(f"[Visualizer] Auto-detection error: {e}")
                 monitor_source = None
-
-        # Create system audio listener if monitor source is available
-        if monitor_source:
-            # Use lower latency chunk size and pass intensity directly to visualizer
-            def intensity_callback(audio_chunk):
-                import numpy as np
-                if len(audio_chunk) == 0:
-                    intensity = 0.0
-                else:
-                    rms = np.sqrt(np.mean(np.square(audio_chunk)))
-                    intensity = min(max(rms, 0.0), 1.0)
-                sensitivity = getattr(self.visualizer, 'intensity_sensitivity', 2.0)
-                scaled_intensity = intensity ** (1 / sensitivity)
-                scaled_intensity = min(max(scaled_intensity, 0.0), 1.0)
-                self.visualizer.set_voice_intensity(scaled_intensity)
-
-            self.system_audio_listener = SystemAudioListener(
-                monitor_source=monitor_source,
-                sample_rate=48000,
-                chunk_size=1024,
-                callback=intensity_callback
-            )
-        else:
-            pass
 
         # Create visualizer window
         self.visualizer = VoiceVisualizerWindow(
@@ -181,7 +178,27 @@ class BellaVisualizer:
             position=position
         )
 
-        # Start system audio listener if using real audio
+        # Create system audio listener if monitor source is available
+        if monitor_source:
+            # Use AudioProcessor for thread-safe intensity updates
+            self.audio_processor.intensity_updated.connect(
+                lambda intensity: self.visualizer.set_voice_intensity(intensity)
+            )
+
+            self.system_audio_listener = SystemAudioListener(
+                monitor_source=monitor_source,
+                sample_rate=48000,
+                chunk_size=1024,
+                callback=self.audio_processor.add_audio_chunk
+            )
+        else:
+            print("[Visualizer] WARNING: No monitor source available. Animation will be idle.")
+
+        # Start components if using real audio
+        if self.audio_processor:
+            self.audio_processor.start()
+            print("[Visualizer] Audio processor started.")
+
         if self.system_audio_listener:
             self.system_audio_listener.start()
             print("[Visualizer] System audio listener started.")
