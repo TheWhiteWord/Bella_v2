@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 BASE_URL = "http://localhost:8080/v1"
 API_KEY = "none"
 # Target the specific model causing issues
-MODEL_NAME = "Llama-3.1-8B-Lexi-Uncensored_V2_Q8" 
+MODEL_NAME = "Llama-3.1-8B-Lexi-Uncensored-V2.Q4_K_M"
 
 async def test_server_inference():
     """Test connectivity and inference speed of the Llama.cpp server."""

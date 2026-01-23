@@ -44,7 +44,7 @@ echo "Models Directory: $MODEL_DIR"
     --parallel 1 \
     --cont-batching \
     --n-gpu-layers 99 \
-    --ctx-size 4096 \
+    --ctx-size 12000
     > llama_server.log 2>&1 &
 
 SERVER_PID=$!
