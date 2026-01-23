@@ -13,6 +13,12 @@ import re
 import numpy as np
 import torch
 import torchaudio as ta
+
+# Redirect Hugging Face cache to external drive to save space on system drive
+# This must be set before importing chatterbox or any transformers-based models
+os.environ["HUGGINGFACE_HUB_CACHE"] = "/media/theww/AI/models/safetensor/hub"
+os.environ["HF_HOME"] = "/media/theww/AI/models/safetensor/hub"
+
 from chatterbox.tts_turbo import ChatterboxTurboTTS
 
 # Default paths

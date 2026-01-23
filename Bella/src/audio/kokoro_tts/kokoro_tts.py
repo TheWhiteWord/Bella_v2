@@ -23,6 +23,11 @@ import tempfile
 import wave
 import subprocess
 import logging
+
+# Ensure Hugging Face cache uses the external drive
+os.environ["HUGGINGFACE_HUB_CACHE"] = "/media/theww/AI/models/safetensor/hub"
+os.environ["HF_HOME"] = "/media/theww/AI/models/safetensor/hub"
+
 from kokoro import KPipeline
 import numpy as np
 import torch

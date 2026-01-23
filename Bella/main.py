@@ -2,6 +2,10 @@ import os
 import sys
 import ctypes
 
+# Force Hugging Face cache to external drive
+os.environ["HUGGINGFACE_HUB_CACHE"] = "/media/theww/AI/models/safetensor/hub"
+os.environ["HF_HOME"] = "/media/theww/AI/models/safetensor/hub"
+
 # Surgical fix for CUDA/cuDNN library conflicts (fixes Whisper session crashes)
 def fix_cuda_paths():
     import site
