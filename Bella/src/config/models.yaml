@@ -1,5 +1,5 @@
 models:
  
   LEXI:
-    name: Llama-3.1-8B-Lexi-Uncensored-V2.Q4_K_M
+    name: lexi-8b
 

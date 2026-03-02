@@ -13,8 +13,9 @@ from faster_whisper import WhisperModel
 import asyncio
 from functools import lru_cache
 
-# Define model path - use absolute path for local model
-MODEL_NAME = "/media/theww/AI/Code/AI/Bella/Bella/models/whisper/small"
+# Define model path
+# Use the local path if it exists, otherwise use the repo name
+MODEL_NAME = "Systran/faster-whisper-small"
 
 # Initialize model once and cache it
 @lru_cache(maxsize=1)

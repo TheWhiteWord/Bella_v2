@@ -1,12 +1,12 @@
 #!/bin/bash
 
 # Configuration
-MODEL_DIR="/media/theww/AI/models/gguf/"
+MODEL_DIR="/media/theww/AI/Models/GGUF"
 MODEL_CONFIG="./models.ini"
 PORT=8080
 HOST="0.0.0.0"
 # Set this to the absolute path of your llama-server if it's not in PATH
-LLAMA_SERVER_BIN="/media/theww/AI/Code/AI/Llamaccp/llama.cpp/build/bin/llama-server"
+LLAMA_SERVER_BIN="/media/theww/AI/AI_Runtimes/llama.cpp/build/bin/llama-server"
 
 # Kill any existing llama-server instances to avoid conflicts
 pkill llama-server

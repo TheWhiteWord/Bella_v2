@@ -16,13 +16,13 @@ import torchaudio as ta
 
 # Redirect Hugging Face cache to external drive to save space on system drive
 # This must be set before importing chatterbox or any transformers-based models
-os.environ["HUGGINGFACE_HUB_CACHE"] = "/media/theww/AI/models/safetensor/hub"
-os.environ["HF_HOME"] = "/media/theww/AI/models/safetensor/hub"
+os.environ["HUGGINGFACE_HUB_CACHE"] = "/media/theww/AI/Models/HF"
+os.environ["HF_HOME"] = "/media/theww/AI/Models/HF"
 
-from chatterbox.tts_turbo import ChatterboxTurboTTS
+from chatterbox.tts import ChatterboxTTS as ChatterboxTurboTTS
 
 # Default paths
-PROJECT_ROOT = "/media/theww/AI/Code/AI/Bella/Bella"
+PROJECT_ROOT = "/media/theww/AI/Projects/Agentic_Workflows/Bella/Bella"
 DEFAULT_REFERENCE_VOICE = os.path.join(PROJECT_ROOT, "src/audio/clone_files/her_clone_short_15s_24k.wav")
 
 # Set up basic logger
@@ -70,6 +70,18 @@ class ChatterboxTTSWrapper:
         self.sample_rate = self.model.sr
         self.sink_name = sink_name
         self.is_stopped = False
+        
+        # Pre-calculate conditionals for the default voice
+        try:
+            logger.info(f"Pre-calculating conditionals for reference voice: {self.audio_prompt_path}")
+            # Ensure model has access to its own methods by calling directly
+            self.model.prepare_conditionals(self.audio_prompt_path)
+            # Second safety: Check if conds actually stuck
+            if not hasattr(self.model, 'conds') or self.model.conds is None:
+                logger.error("Conditionals failed to stick to model object!")
+        except Exception as e:
+            logger.warning(f"Failed to pre-calculate conditionals: {e}")
+
         self._playback_queue = asyncio.Queue()
         self._current_process = None
         self._playback_worker_task = asyncio.create_task(self._playback_worker())
@@ -241,12 +253,22 @@ class ChatterboxTTSWrapper:
                                       exaggeration: float, cfg_weight: float) -> None:
         """Internal helper for generation. Buffers result to the playback queue."""
         try:
+            # Check if we need to prepare conditionals (only if prompt_path differs from default)
+            # If prompt_path is None or matches self.audio_prompt_path, we rely on pre-calculated conds
+            actual_prompt = None
+            if prompt_path and prompt_path != self.audio_prompt_path:
+                actual_prompt = prompt_path
+            
+            # DEBUG: Check if conditionals are actually loaded
+            if actual_prompt is None and getattr(self.model, 'conds', None) is None:
+                logger.info("Conditionals missing during generation, forcing preparation...")
+                await asyncio.to_thread(self.model.prepare_conditionals, self.audio_prompt_path)
+
             # Generation (intensive part) - run in a thread to avoid blocking the event loop
-            # This allows the playback worker to start playing the previous chunk while the next is being generated
             wav = await asyncio.to_thread(
                 self.model.generate,
                 text, 
-                audio_prompt_path=prompt_path,
+                audio_prompt_path=actual_prompt,
                 temperature=temperature,
                 exaggeration=exaggeration,
                 cfg_weight=cfg_weight

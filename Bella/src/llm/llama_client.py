@@ -25,8 +25,8 @@ _PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[3]
 _ENV_PATH = _PROJECT_ROOT / ".env"
 load_dotenv(dotenv_path=_ENV_PATH, override=True)
 
-# Llama.cpp server default URL (Router Mode)
-BASE_URL = "http://localhost:8080/v1"
+# Llama-Swap server URL (Fixed from 8080 to 8000 for Swapping logic)
+BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:8000/v1")
 API_KEY = "none" # Not used by local server
 
 async def generate(
