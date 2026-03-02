@@ -216,63 +216,26 @@ class ChatterboxTTSWrapper:
         if not text:
             return
 
-        # Normalize Tags to supported vocabulary: [laughter] and [sigh]
-        # Our vocab check confirms [laugh] is NOT a single token, but [laughter] IS.
-        text = re.sub(r'\[laugh\]|/laugh|\[laughter\]|/laughter', '[laughter]', text, flags=re.IGNORECASE)
-        text = re.sub(r'\[sigh\]|/sigh', '[sigh]', text, flags=re.IGNORECASE)
-
-        # Programmatically remove any non-available tags that aren't in our supported set
-        # This prevents Bella from reading things like "[smile]" or "[angry]" literally.
-        supported_tags = {'laughter', 'sigh', 'whisper', 'gasp', 'clearthroat', 'cough', 'giggle', 'inhale', 'mumble', 'exhale'}
-        
-        def filter_tags(match):
-            tag_content = match.group(1).lower().strip()
-            if tag_content in supported_tags:
-                return f"[{tag_content}]"
-            return "" # Remove unsupported tag entirely
-            
-        text = re.sub(r'\[([^\]]+)\]', filter_tags, text)
-
-        # WORKAROUND: Chatterbox library has a 'punc_norm' function that returns 
-        # "You need to add some text for me to talk." if the input length is 0. 
-        # If the text only contains a tag like [laughter], and nothing else, 
-        # it might trigger this fallback or fail to produce audio.
-        # We ensure there is always at least a tiny bit of "breathing room" 
-        # or a space to keep the library happy.
-        if text.strip() in [f"[{t}]" for t in supported_tags]:
-            text = text.strip() + " " # Add an invisible space to bypass empty checks
-
         self.is_stopped = False
         prompt_path = audio_prompt_path or self.audio_prompt_path
         
         if stream and ('.' in text or '!' in text or '?' in text or '\n' in text):
-            # Reverting back to more aggressive split-on-punctuation for better responsiveness.
-            # We split as soon as a complete sentence unit is found to minimize first-word latency.
-            segments = re.split(r'(\[laughter\]|\[sigh\]|[\.\!\?\n]+)', text)
+            # Aggressive split-on-punctuation for fast response.
+            # We specifically avoid splitting on "..." to allow the model to handle natural pauses.
+            # The regex uses a negative lookbehind to ensure we don't split if the period is part of an ellipsis.
+            segments = re.split(r'((?<!\.)\.(?!\.)|[\!\?\n]+)', text)
+            chunks = []
             
-            refined_chunks = []
-            current_buffer = ""
+            for i in range(0, len(segments)-1, 2):
+                chunk = (segments[i] + segments[i+1]).strip()
+                if chunk:
+                    chunks.append(chunk)
             
-            for seg in segments:
-                if not seg: continue
-                
-                # If segment is punctuation OR a tag, it's a "closing" part for a chunk
-                if re.match(r'^[\.\!\?\n\s]+$', seg) or seg in ['[laughter]', '[sigh]']:
-                    current_buffer += seg
-                    # If it ends in punctuation, we definitely want to ship the chunk for speed
-                    if re.match(r'[\.\!\?\n]', seg):
-                        if current_buffer.strip():
-                            refined_chunks.append(current_buffer.strip())
-                        current_buffer = ""
-                else:
-                    # It's actual text content.
-                    current_buffer += seg
-            
-            # Flush remaining buffer
-            if current_buffer.strip():
-                refined_chunks.append(current_buffer.strip())
+            # Catch last segment if it exists
+            if len(segments) % 2 != 0 and segments[-1].strip():
+                chunks.append(segments[-1].strip())
 
-            for chunk in refined_chunks:
+            for chunk in chunks:
                 if self.is_stopped: break
                 await self._generate_and_buffer(chunk, prompt_path, temperature, exaggeration, cfg_weight)
         else:
