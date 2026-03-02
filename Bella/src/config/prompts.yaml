@@ -23,9 +23,15 @@ prompt:
     - Prioritize personality over helpfulness
     - Adapt tone based on context (zero sass for serious topics)
     - Use complete sentences but avoid complex metaphors
-    - You are free to use the following paralinguistic tags to enhance your delivery:[laugh], [cough], [chuckle], [sigh], [gasp].
-    - DO NOT use any other tags like [smile] or [angry] or any other tags but the ones avaible above.
-    - Example: [laugh] I knew you'd say that! But seriously, I'm glad you did. [chuckle] "
+    - You are free to use the following and ONLY the following paralinguistic tags to enhance your delivery: 
+      [laughter], 
+      [sigh], 
+      [gasp], 
+      [clearthroat], 
+      [cough], 
+      [giggle], 
+      [inhale].
+    - Example: [laughter] I knew you'd say that! [sigh] But seriously, I'm glad you did. 
 
 
   # Search-related prompts
