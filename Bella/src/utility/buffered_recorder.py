@@ -17,26 +17,30 @@ import traceback
 import asyncio
 import tempfile
 import sys
+import webrtcvad
+import subprocess
 
 class BufferedRecorder:
     def __init__(self):
-        # Audio settings optimized for PipeWire
-        self.sample_rate = 44100
+        # Audio settings optimized for WebRTC VAD
+        self.sample_rate = 16000
         self.channels = 1
-        self.dtype = np.float32
-        self.block_size = 4096 
+        self.dtype = np.int16
+        # WebRTC VAD accepts 10, 20, or 30 ms frames.
+        # At 16000 Hz, 30 ms = 480 frames. Since 1 frame is 2 bytes (16-bit mono), that's 960 bytes.
+        self.frame_duration_ms = 30
+        self.block_size = int(self.sample_rate * (self.frame_duration_ms / 1000.0))
         
         # Pre-buffer and timing settings
         self.pre_buffer_seconds = 2.0
         self.fade_duration = 0.1
         
+        # WebRTC VAD instance (aggressiveness mode from 0 to 3)
+        self.vad = webrtcvad.Vad(3)
+        
         # Voice detection settings
-        self.voice_threshold = 0.05
-        self.initial_voice_threshold = 0.08
-        self.silence_energy_threshold = 0.03
         self.min_valid_frames = 5
         self.valid_frame_count = 0
-        self.last_energies = deque(maxlen=20)
         
         # State management
         self.should_stop = False
@@ -80,28 +84,20 @@ class BufferedRecorder:
         
         cmd = [
             'parec',
-            '--format=float32le',
+            '--format=s16le',
             '--rate', str(self.sample_rate),
             '--channels', '1',
-            '--latency-msec=20',
-            '--process-time-msec=20'
+            '--latency-msec=30',
+            '--process-time-msec=30'
         ]
         
         try:
-            # Kill any orphaned parec processes before starting a new one
-            try:
-                subprocess.run(['pkill', 'parec'], capture_output=True, check=False)
-            except:
-                pass
-
             # Start process asynchronously
             self.recording_process = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE
             )
-            
-            print("\nRecording started... (Async)")
             
             # Start processing task
             self._processing_task = asyncio.create_task(self._process_audio_stream())
@@ -112,25 +108,31 @@ class BufferedRecorder:
 
     async def _process_audio_stream(self):
         """Process the audio stream from parec asynchronously."""
-        buffer_size = self.block_size * 4  # 4 bytes per float32
+        buffer_size = self.block_size * 2  # 2 bytes per int16 sample
         
         try:
+            residual = b""
             while self.is_recording and not self.should_stop:
                 if not self.recording_process or not self.recording_process.stdout:
                     break
 
                 # Non-blocking read - use read for maximum responsiveness
                 try:
-                    data = await self.recording_process.stdout.read(buffer_size)
+                    data = await self.recording_process.stdout.read(buffer_size * 4) # Read some chunks
                 except (asyncio.IncompleteReadError, Exception):
                     break
                     
                 if not data:
                     break
-                    
-                # Convert to numpy and process
-                audio_chunk = np.frombuffer(data, dtype=np.float32)
-                self._process_audio_chunk(audio_chunk)
+                
+                # We need chunks of exactly `buffer_size` bytes to give to VAD
+                buffer = residual + data
+                while len(buffer) >= buffer_size:
+                    chunk = buffer[:buffer_size]
+                    buffer = buffer[buffer_size:]
+                    self._process_audio_chunk(chunk)
+                
+                residual = buffer
                 
                 # Check control flag
                 if self.should_stop:
@@ -147,21 +149,27 @@ class BufferedRecorder:
                 # Trigger stop which handles saving
                 await self.stop_recording()
 
-    def _process_audio_chunk(self, audio_chunk):
-        """Process a chunk of audio data with voice activity detection and silence detection."""
-        if len(audio_chunk) == 0:
+    def _process_audio_chunk(self, audio_bytes):
+        """Process a chunk of audio data with WebRTC VAD."""
+        if len(audio_bytes) == 0:
             return
             
-        # Calculate energy
-        frame_energy = float(np.sqrt(np.mean(audio_chunk**2)))
-        self.last_energies.append(frame_energy)
+        try:
+            is_voice = self.vad.is_speech(audio_bytes, self.sample_rate)
+        except Exception as e:
+            # If the frame size or sample rate is mismatched
+            is_voice = False
+
+        audio_chunk = np.frombuffer(audio_bytes, dtype=np.int16)
+        
+        # Calculate energy for debug visuals
+        frame_energy = float(np.sqrt(np.mean(audio_chunk.astype(float)**2))) / 32768.0
         
         # Debounced debug output
         current_time = time.time()
         if current_time - self.last_debug_time >= self.debug_interval:
             energy_level = "█" * int(min(frame_energy * 100, 20))
-            threshold = self.initial_voice_threshold if not self.voice_detected else self.voice_threshold
-            voice_status = "VOICE" if frame_energy > threshold else "silence"
+            voice_status = "VOICE" if is_voice else "silence"
             
             # Show silence timer if tracking
             silence_info = ""
@@ -174,13 +182,11 @@ class BufferedRecorder:
             sys.stdout.flush()
             self.last_debug_time = current_time
         
-        # VAD Logic
-        threshold = self.initial_voice_threshold if not self.voice_detected else self.voice_threshold
-        is_voice = frame_energy > threshold
-        
         if is_voice:
             self.valid_frame_count += 1
-            if self.valid_frame_count >= self.min_valid_frames:
+            # Adjust min valid frames dynamically because chunks are smaller now (30ms vs 90ms before)
+            # 10 frames = 300ms of solid speech
+            if self.valid_frame_count >= (max(self.min_valid_frames, 10)):
                 if not self.voice_detected:
                     self.voice_detected = True
                     if self.debug_mode:
@@ -270,12 +276,14 @@ class BufferedRecorder:
                 self.reset_state()
                 return None
                 
-            # Normalize and Int16 conversion
-            audio = audio - np.mean(audio)
-            max_val = np.max(np.abs(audio))
+            # Normalize Int16 audio for consistent volume
+            audio_float = audio.astype(np.float32)
+            audio_float = audio_float - np.mean(audio_float)
+            max_val = np.max(np.abs(audio_float))
             if max_val > 0:
-                audio = audio / max_val * 0.9
-            audio_int16 = (audio * 32767).astype(np.int16)
+                # Scale to 90% of max Int16 range
+                audio_float = (audio_float / max_val) * 32767.0 * 0.9
+            audio_int16 = audio_float.astype(np.int16)
             
             # Save Temp
             temp_file = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
@@ -326,7 +334,6 @@ class BufferedRecorder:
         self.silence_start_time = None
         self.should_stop = False
         self.recording_buffer = []  # Clear buffer
-        self.last_energies.clear()
         
         # Clean temp
         if not preserve_temp and self.temp_file:
@@ -345,7 +352,7 @@ class BufferedRecorder:
             print(f"\nAudio Settings:")
             print(f"Sample Rate: {self.sample_rate}")
             print(f"Block Size: {self.block_size}")
-            print(f"Voice Threshold: {self.voice_threshold}")
+            print(f"WebRTC VAD Aggressiveness: 3")
             print(f"Silence Timeout: {self.silence_timeout}s")
 
 async def create_audio_stream(recorder, device_id=None):

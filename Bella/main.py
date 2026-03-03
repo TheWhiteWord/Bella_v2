@@ -63,6 +63,7 @@ from src.llm.chat_manager import generate_chat_response
 from src.audio.chatterbox_tts.chatterbox_tts import ChatterboxTTSWrapper
 from src.llm.config_manager import ModelConfig
 from src.audio.whisper.faster_whisper_stt_tiny import get_whisper_model
+from src.utility.response_cleaner import clean_response_for_tts
 import signal
 
 # Path to the search signal file used by web_search_mcp
@@ -254,21 +255,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
         
         while True:
             try:
-                # Ensure recording is fully stopped before starting new interaction
-                if recorder.is_recording:
-                    recorder.should_stop = True
-                    recorder.is_recording = False
-                    await audio_manager.pause_session()
-                    await asyncio.sleep(0.2)  # Give time for everything to stop
-                
-                # Reset states for new interaction
-                recorder.reset_state()
-                await audio_manager.resume_session()
-                
-                # Start recording
+                # Reset states for new interaction through the manager
                 print("\nWaiting for voice...")
-                recorder.should_stop = False
-                await recorder.start_recording()
+                await audio_manager.resume_session()
                 
                 # Wait for complete utterance
                 transcribed_text, segments = await audio_manager.start_session()
@@ -317,23 +306,17 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 # Convert response to speech and play it
                 print("\nGenerating speech...")
                 try:
-                    # Use default natural settings
-                    await tts_engine.generate_speech(response, exaggeration=0.5, cfg_weight=0.5)
+                    cleaned_response = clean_response_for_tts(response)
+                    # Use default natural settings.
+                    # Set stream=True to utilize the buffered gapless continuous playback
+                    await tts_engine.generate_speech(cleaned_response, stream=True)
                     # Wait for all segments to finish playing before resuming recording
                     # This prevents the microphone from picking up the assistant's own voice
                     await tts_engine.wait_until_done()
-                    await asyncio.sleep(0.2)
                 except Exception as e:
                     print(f"\nError during speech generation: {e}")
                     continue
 
-                # Only resume recording after response has fully played
-                await asyncio.sleep(0.5)  # Reduced delay since Chatterbox handles timing
-                
-                print("\nRecording resumed...")
-                recorder.should_stop = False
-                await recorder.start_recording()
-                await audio_manager.resume_session()
                 print("\n" + "="*50)
                 
             except Exception as e:

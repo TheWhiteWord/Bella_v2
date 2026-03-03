@@ -69,7 +69,7 @@ class AudioSessionManager:
         """Pause the current session with state transition protection."""
         async with self._state_transition_lock:
             current_time = time.time()
-            if current_time - self._last_state_change < 1.0:
+            if current_time - self._last_state_change < 0.2:
                 # Prevent rapid state changes
                 return
                 
@@ -81,7 +81,6 @@ class AudioSessionManager:
             # Ensure recorder is properly stopped
             if self.recorder and self.recorder.is_recording:
                 await self.recorder.stop_recording()
-                await asyncio.sleep(0.2)  # Small delay to ensure cleanup
 
     async def start_session(self) -> Tuple[Optional[str], List[str]]:
         """Start a new recording session with improved timeouts and state management.
@@ -147,7 +146,7 @@ class AudioSessionManager:
         """Resume or start a new session with state transition protection."""
         async with self._state_transition_lock:
             current_time = time.time()
-            if current_time - self._last_state_change < 1.0:
+            if current_time - self._last_state_change < 0.2:
                 # Prevent rapid state changes
                 return
                 
@@ -159,7 +158,7 @@ class AudioSessionManager:
             if self.recorder:
                 if self.recorder.is_recording:
                     await self.recorder.stop_recording()
-                    await asyncio.sleep(0.2)  # Small delay for cleanup
+                    # No longer heavily sleeping here
                 self.recorder.reset_state()
                 await self.recorder.start_recording()
             

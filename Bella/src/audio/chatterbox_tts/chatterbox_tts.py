@@ -10,6 +10,7 @@ import wave
 import subprocess
 import logging
 import re
+import time
 import numpy as np
 import torch
 import torchaudio as ta
@@ -106,21 +107,33 @@ class ChatterboxTTSWrapper:
                         except: pass
                         continue
 
-                    cmd = ['paplay']
-                    if self.sink_name:
-                        cmd.extend(['--device', self.sink_name])
-                    cmd.append(temp_file_path)
+                    # Provide continuous playback by feeding a persistent 'pacat' stream
+                    # instead of launching 'paplay' from scratch for every single chunk.
+                    if self._current_process is None or self._current_process.returncode is not None:
+                        cmd = ['pacat', '--format=s16le', f'--rate={self.sample_rate}', '--channels=1']
+                        if self.sink_name:
+                            cmd.extend(['--device', self.sink_name])
+                            
+                        self._current_process = await asyncio.create_subprocess_exec(
+                            *cmd,
+                            stdin=asyncio.subprocess.PIPE,
+                            stdout=asyncio.subprocess.DEVNULL,
+                            stderr=asyncio.subprocess.DEVNULL
+                        )
 
-                    self._current_process = await asyncio.create_subprocess_exec(
-                        *cmd,
-                        stdout=asyncio.subprocess.PIPE,
-                        stderr=asyncio.subprocess.PIPE
-                    )
-                    
-                    try:
-                        await self._current_process.wait()
-                    finally:
-                        self._current_process = None
+                    # Read raw frames from the temporary wav and pipe to pacat
+                    with wave.open(temp_file_path, 'rb') as wf:
+                        num_frames = wf.getnframes()
+                        
+                        frames = wf.readframes(num_frames)
+                        if frames and self._current_process and self._current_process.stdin:
+                            try:
+                                self._current_process.stdin.write(frames)
+                                await self._current_process.stdin.drain()
+                                    
+                            except (BrokenPipeError, ConnectionResetError):
+                                # If pacat died, we'll re-init it on the next loop
+                                pass
 
                     try: os.unlink(temp_file_path)
                     except: pass
@@ -132,6 +145,8 @@ class ChatterboxTTSWrapper:
             if self._current_process:
                 try:
                     if self._current_process.returncode is None:
+                        if self._current_process.stdin:
+                            self._current_process.stdin.close()
                         self._current_process.kill()
                         # Crucial: Wait for the process to truly exit to clean up transport
                         await self._current_process.wait()
@@ -149,7 +164,12 @@ class ChatterboxTTSWrapper:
 
     async def wait_until_done(self):
         """Wait until all queued audio has finished playing."""
+        # Wait for all chunks to be processed and piped to `pacat`
         await self._playback_queue.join()
+        
+        # We need a small, deterministic pause for the OS to flush its pipe buffer to the speakers.
+        # Calculating math dynamically drifted too far. 0.5s is the standard safely padded decay.
+        await asyncio.sleep(1.0)
 
     async def shutdown(self):
         """Properly shutdown the TTS engine and cleanup resources."""
@@ -183,6 +203,8 @@ class ChatterboxTTSWrapper:
         if self._current_process:
             try:
                 # Try terminate first
+                if self._current_process.stdin:
+                    self._current_process.stdin.close()
                 self._current_process.terminate()
             except:
                 pass
@@ -200,16 +222,13 @@ class ChatterboxTTSWrapper:
                 break
 
     async def generate_speech(self, text: str, audio_prompt_path: str = None, 
-                             temperature: float = 0.7, exaggeration: float = 0.5,
-                             cfg_weight: float = 0.5, stream: bool = True) -> None:
+                             temperature: float = 0.7, stream: bool = True) -> None:
         """Generate and play speech from text.
         
         Args:
             text (str): Text to convert to speech.
             audio_prompt_path (str, optional): Path to reference audio. If None, uses default.
             temperature (float): Controls vocal variety (0.1-1.0).
-            exaggeration (float): Controls emotional intensity (0.0-1.0+).
-            cfg_weight (float): Controls speaker similarity and pacing (0.1-1.0).
             stream (bool): If True, splits text into sentences and generates/plays them sequentially
                            to reduce first-word latency.
         """
@@ -220,29 +239,50 @@ class ChatterboxTTSWrapper:
         prompt_path = audio_prompt_path or self.audio_prompt_path
         
         if stream and ('.' in text or '!' in text or '?' in text or '\n' in text):
-            # Aggressive split-on-punctuation for fast response.
-            # We specifically avoid splitting on "..." to allow the model to handle natural pauses.
-            # The regex uses a negative lookbehind to ensure we don't split if the period is part of an ellipsis.
-            segments = re.split(r'((?<!\.)\.(?!\.)|[\!\?\n]+)', text)
+            # Using a simpler regex that preserves all characters including brackets for [laughter]
+            # It explicitly splits on sentence boundaries but keeps the boundary character.
+            import re
+            
+            # Split the text on punctuation but keep the punctuation attached to the preceding text
+            parts = re.split(r'([.!?\n]+)', text)
+            
+            raw_segments = []
+            for i in range(0, len(parts)-1, 2):
+                chunk = parts[i] + parts[i+1]
+                if chunk.strip():
+                    raw_segments.append(chunk.strip())
+            
+            # Catch the last piece if it doesn't end with punctuation
+            if len(parts) % 2 != 0 and parts[-1].strip():
+                raw_segments.append(parts[-1].strip())
+            
+            MIN_CHUNK_LENGTH = 35 # Ideal length for natural prosody
             chunks = []
+            current_buffer = ""
             
-            for i in range(0, len(segments)-1, 2):
-                chunk = (segments[i] + segments[i+1]).strip()
-                if chunk:
-                    chunks.append(chunk)
+            for segment in raw_segments:
+                # Append segment to current buffer
+                if current_buffer:
+                    current_buffer += " " + segment
+                else:
+                    current_buffer = segment
+                
+                # Check if buffer has reached sufficient length to be sent to TTS
+                if len(current_buffer) >= MIN_CHUNK_LENGTH:
+                    chunks.append(current_buffer)
+                    current_buffer = ""
             
-            # Catch last segment if it exists
-            if len(segments) % 2 != 0 and segments[-1].strip():
-                chunks.append(segments[-1].strip())
+            # Catch any remaining text in the buffer that didn't hit the threshold length
+            if current_buffer:
+                chunks.append(current_buffer)
 
             for chunk in chunks:
                 if self.is_stopped: break
-                await self._generate_and_buffer(chunk, prompt_path, temperature, exaggeration, cfg_weight)
+                await self._generate_and_buffer(chunk, prompt_path, temperature)
         else:
-            await self._generate_and_buffer(text, prompt_path, temperature, exaggeration, cfg_weight)
+            await self._generate_and_buffer(text, prompt_path, temperature)
 
-    async def _generate_and_buffer(self, text: str, prompt_path: str, temperature: float, 
-                                      exaggeration: float, cfg_weight: float) -> None:
+    async def _generate_and_buffer(self, text: str, prompt_path: str, temperature: float) -> None:
         """Internal helper for generation. Buffers result to the playback queue."""
         try:
             # Check if we need to prepare conditionals (only if prompt_path differs from default)
@@ -261,25 +301,31 @@ class ChatterboxTTSWrapper:
                 self.model.generate,
                 text, 
                 audio_prompt_path=actual_prompt,
-                temperature=temperature,
-                exaggeration=exaggeration,
-                cfg_weight=cfg_weight
+                temperature=temperature
             )
             
             if self.is_stopped:
                 return
 
-            # Save to temporary file and put in queue
+            # Save to temporary file and put in queue. Save as 16-bit PCM for pacat.
             temp_wav = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
-            # Also run saving in a thread as it involves I/O and CPU work
-            await asyncio.to_thread(ta.save, temp_wav.name, wav.cpu(), self.sample_rate)
+            
+            # Using torchaudio to save directly to PCM standard 16-bit
+            # This ensures that `pacat` correctly receives s16le bytes.
+            await asyncio.to_thread(
+                ta.save, 
+                temp_wav.name, 
+                wav.cpu(), 
+                self.sample_rate, 
+                encoding="PCM_S", 
+                bits_per_sample=16
+            )
             temp_wav.close()
             
             await self._playback_queue.put(temp_wav.name)
                 
-            # Clear CUDA cache to free up memory
-            if torch.cuda.is_available():
-                torch.cuda.empty_cache()
+            # DO NOT call torch.cuda.empty_cache() here as it causes massive alloc slow-downs
+            # and breaks smooth sequential streaming of chunks
                 
         except Exception as e:
             logger.error(f"Error in speech generation chunk: {e}")

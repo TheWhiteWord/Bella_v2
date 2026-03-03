@@ -10,78 +10,29 @@ from typing import Optional
 def clean_response_for_tts(response: str) -> str:
     """Clean an LLM response to make it suitable for text-to-speech output.
     
-    This function removes:
-    - Tool call acknowledgments
-    - System messages about functions
-    - Markdown formatting artifacts
-    - Quoted text (when appearing with unquoted text)
-    
-    Args:
-        response: Raw response from LLM
-        
-    Returns:
-        Cleaned response suitable for TTS
+    This simpler function focuses on removing roleplay asterisks (like *smiles*) 
+    while preserving the raw text and supported paralinguistic tags like [laughter].
     """
     if not response:
         return ""
         
-    # Split the response into lines to process separately
-    lines = response.split('\n')
+    cleaned = response
     
-    # Pattern for lines that should be removed entirely
-    system_patterns = [
-        r"^No function is directly applicable",
-        r"^I see what happened there",
-        r"^That's an interesting message from our system",
-        r"^It seems like we don't have any prior",
-        r"^Seems like a blank slate",
-        r"^I'm executing the",
-        r"^I'll use the",
-        r"I will now use the",
-        r"^Using the",
-        r"^Calling function",
-        r"^Let me search",
-        r"^I'm going to",
-        r"^Let me try again",
-        r"^I'll run",
-        r"Let me check",
-        r"I need to",
-        r"First, I'll",
-        r"Now I'll",
-    ]
+    # Remove text wrapped in asterisks (e.g., *smiles*, *laughs softly*)
+    cleaned = re.sub(r'\*[^*]+\*', '', cleaned)
     
-    # Combine patterns
-    combined_pattern = "|".join(system_patterns)
-    
-    # Process each line
-    cleaned_lines = []
-    for line in lines:
-        # Skip empty lines
-        if not line.strip():
-            continue
-            
-        # Skip lines matching system patterns
-        if re.search(combined_pattern, line):
-            continue
-            
-        # Keep this line
-        cleaned_lines.append(line)
-    
-    # Extract quoted text when it appears to be the main response
-    quoted_text = extract_quoted_response(response)
-    if quoted_text:
-        return quoted_text
-    
-    # Join remaining lines
-    cleaned = "\n".join(cleaned_lines)
-    
-    # Additional cleaning to remove markdown artifacts
+    # Remove any stray markdown artifacts
     cleaned = re.sub(r'\*\*', '', cleaned)  # Remove bold markers
-    cleaned = re.sub(r'\*', '', cleaned)    # Remove italic markers
+    cleaned = re.sub(r'\*', '', cleaned)    # Remove stray italic markers
     cleaned = re.sub(r'`', '', cleaned)     # Remove code markers
+    
+    # Clean up double spaces created by removals
+    cleaned = re.sub(r'  +', ' ', cleaned)
     
     return cleaned.strip()
 
+# Keeping this for legacy compatibility if called elsewhere, but 
+# stripped it from the main flow to prevent deleting valid text.
 def extract_quoted_response(response: str) -> Optional[str]:
     """Extract text inside quotes if it appears to be the intended response.
     
