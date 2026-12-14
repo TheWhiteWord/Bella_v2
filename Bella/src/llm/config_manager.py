@@ -22,14 +22,10 @@ class PromptConfig:
         with open(config_path, 'r') as f:
             self.config = yaml.safe_load(f)
 
-    def get_system_prompt(self, prompt_type: str = "system_long") -> str:
-        """Get system prompt by type.
-
-        Args:
-            prompt_type (str, optional): Type of prompt to retrieve ('system_long' or 'system').
-                Defaults to 'system_long'.
+    def get_system_prompt(self) -> str:
+        """Get the assistant's system prompt.
 
         Returns:
             str: The system prompt text
         """
-        return self.config['prompt'].get(prompt_type, self.config['prompt']['system_long'])
+        return self.config['prompt']['system']
