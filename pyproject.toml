@@ -5,19 +5,26 @@ description = "Bella Voice Assistant"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    # Verified runtime set (grep-audited against actual imports):
+    # recorder + visualizer
     "numpy>=2.2.4",
-    "aiofiles>=25.1.0",
-    "aiohttp>=3.13.3",
+    "webrtcvad>=2.0.10",
+    "setuptools<70",  # webrtcvad imports pkg_resources at runtime (removed in newer setuptools)
+    "PyQt5>=5.15.11",
+    "Pillow>=11.0.0",
+    "matplotlib>=3.10.0",
+    # remote inference clients
     "httpx>=0.28.1",
-    "jinja2>=3.1.6",
     "openai>=2.24.0",
-    "pydantic>=2.12.5",
-    "pyqt5>=5.15.11",
+    # configuration
     "python-dotenv>=1.2.2",
-    "rich>=14.3.3",
-    "typer>=0.24.1",
-    "setuptools<70",
+    "PyYAML>=6.0.2",
 ]
+
+[tool.uv]
+# The app is run in place from the repository (make dev); it is not built
+# or installed as a package. The future install path will change this.
+package = false
 
 [dependency-groups]
 dev = [

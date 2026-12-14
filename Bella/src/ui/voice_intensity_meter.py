@@ -22,9 +22,11 @@ from matplotlib.animation import FuncAnimation
 from collections import deque
 from typing import List, Deque, Dict, Tuple
 
-# Add parent directory to path to allow importing audio_processor
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from audio_processor import AudioProcessor
+# Importable both as a script (from src/ui) and as part of the src.ui package
+try:
+    from audio_processor import AudioProcessor
+except ImportError:
+    from .audio_processor import AudioProcessor
 
 # Maximum samples to keep in history
 MAX_HISTORY = 1000

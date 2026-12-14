@@ -32,6 +32,22 @@ from src.inference.remote_tts import RemoteTTS
 from src.utility.response_cleaner import clean_response_for_tts
 import signal
 
+def list_audio_devices() -> None:
+    """List all available PulseAudio output sinks."""
+    print("\nAvailable audio devices (PulseAudio sinks):")
+    try:
+        result = subprocess.run(['pactl', 'list', 'sinks'],
+                              capture_output=True, text=True, check=True)
+        print("\nFull audio device list:")
+        for line in result.stdout.split('\n'):
+            if any(key in line for key in ['Name:', 'Description:', 'State:']):
+                print(line.strip())
+            elif line.startswith('Sink #'):
+                print(f"\n{line.strip()}")
+    except subprocess.CalledProcessError as e:
+        print(f"Error listing audio devices: {e}")
+        sys.exit(1)
+
 async def validate_endpoints(model: Optional[str], tts_engine: RemoteTTS) -> None:
     """Validate that the inference endpoints are reachable and the configured
     models are available on them.
@@ -269,6 +285,11 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
+    # Handle informational flags before any process is spawned
+    if args.list_devices:
+        list_audio_devices()
+        sys.exit(0)
+
     # Launch the visualizer as a separate process unless disabled
     visualizer_proc = None
     if not args.no_visualizer:
@@ -300,10 +321,6 @@ if __name__ == "__main__":
     signal.signal(signal.SIGTERM, handle_exit_signal)
 
     try:
-        if args.list_devices:
-            list_audio_devices()
-            sys.exit(0)
-
         asyncio.run(main_interaction_loop(args.model, args.sink, visualizer_proc))
     except KeyboardInterrupt:
         print("\nShutting down Bella gracefully...")
