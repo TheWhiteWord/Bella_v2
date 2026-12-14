@@ -330,10 +330,13 @@ class RemoteTTS:
             async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
                 response = await client.post(url, json=self._speech_payload(text, stream))
 
-                if response.status_code == 400 and stream and "stream_format" in response.text:
-                    # Endpoint rejects the streaming hint (strict OpenAI
-                    # servers reject unknown body fields) — retry without it.
-                    logger.info("Endpoint rejected stream_format; falling back to whole-file synthesis")
+                if response.status_code >= 400 and stream:
+                    # The streaming hint can fail in two ways: strict OpenAI
+                    # servers reject the unknown body field (400), and
+                    # audio.cpp refuses streaming against a model configured
+                    # without mode=streaming (500). Retry whole-file either way.
+                    logger.info("Streaming request failed (HTTP %d); falling back to whole-file synthesis",
+                                response.status_code)
                     response = await client.post(url, json=self._speech_payload(text, stream=False))
 
                 response.raise_for_status()

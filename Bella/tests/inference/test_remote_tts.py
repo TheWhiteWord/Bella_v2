@@ -254,3 +254,31 @@ async def test_generate_speech_chunks_and_enqueues():
     # generate_speech started the playback worker; shut it down so the
     # event loop can close.
     await tts.shutdown()
+
+
+@pytest.mark.asyncio
+async def test_streaming_unsupported_model_falls_back_to_whole_file():
+    """audio.cpp models configured without mode=streaming answer the SSE
+    request with HTTP 500; the client must retry whole-file."""
+    wav_bytes = make_wav(rate=24000, samples=50)
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if body.get("stream_format"):
+            return httpx.Response(
+                500,
+                json={"error": {"message": "speech streaming requires a model "
+                                           "configured with mode=streaming"}},
+            )
+        return httpx.Response(200, headers={"content-type": "audio/wav"},
+                              content=wav_bytes)
+
+    tts = make_tts(httpx.MockTransport(handler))
+    await tts._synthesize_chunk("hello world", stream=True)
+
+    assert len(bodies) == 2
+    assert "stream_format" not in bodies[1]
+    _, pcm = tts._playback_queue.get_nowait()
+    assert pcm == b"\x01\x00" * 50
