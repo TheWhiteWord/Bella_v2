@@ -6,11 +6,13 @@ text. All model loading, warm-up and GPU management live on the server side;
 this module is a thin HTTP client.
 """
 import os
+import time
 from typing import Optional
 
 import httpx
 
 from src.inference import config
+from src.utility.tracer import tracer
 
 
 async def transcribe_audio(audio_file: str, model: Optional[str] = None,
@@ -34,6 +36,7 @@ async def transcribe_audio(audio_file: str, model: Optional[str] = None,
         return None
 
     url = f"{config.base_url('stt')}/audio/transcriptions"
+    started = time.perf_counter()
     try:
         async with httpx.AsyncClient(timeout=120.0, transport=transport) as client:
             with open(audio_file, "rb") as f:
@@ -45,7 +48,9 @@ async def transcribe_audio(audio_file: str, model: Optional[str] = None,
         response.raise_for_status()
         payload = response.json()
         text = payload.get("text") if isinstance(payload, dict) else None
-        return text.strip() if text else None
+        text = text.strip() if text else None
+        tracer.timed("stt.clip", started, text=text)
+        return text
     except httpx.HTTPStatusError as e:
         print(f"Error during transcription (HTTP {e.response.status_code}): {e.response.text[:200]}")
         return None

@@ -21,6 +21,7 @@ help:
 	@echo "Bella development targets:"
 	@echo "  make sync                create/update the dev environment (.venv)"
 	@echo "  make dev [ARGS=...]      run the voice assistant in dev mode"
+	@echo "  make demo [ARGS=...]     dev mode plus the live trace panel"
 	@echo "  make dev-no-visualizer   run without the visualizer window"
 	@echo "  make test                offline test suite"
 	@echo "  make test-live           live tests against the endpoint in .env"
@@ -30,6 +31,9 @@ sync:
 
 dev:
 	uv run python Bella/main.py $(ARGS)
+
+demo:
+	uv run python Bella/main.py --panel $(ARGS)
 
 dev-no-visualizer:
 	uv run python Bella/main.py --no-visualizer $(ARGS)

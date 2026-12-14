@@ -60,6 +60,21 @@ discovers what is available, and uses it.
    python main.py
    ```
 
+### Demo trace panel
+
+For a live view of what the pipeline is doing (listening / thinking /
+speaking state, per-stage timings, STT transcripts as clips arrive, TTS
+chunk TTFT):
+
+```bash
+make demo                 # or: python main.py --panel
+```
+
+This opens a terminal panel that follows the trace file the app writes
+(`/tmp/bella_trace.jsonl`); it can also be run by hand in any terminal:
+`uv run python Bella/src/ui/trace_panel.py`. Tracing is on by default and
+never affects the app; set `BELLA_TRACE=0` to disable it.
+
 ### Command-Line Options
 
 ```bash
@@ -70,6 +85,7 @@ Options:
   --sink SINK         PulseAudio sink name for audio output
   --list-devices      List available audio output devices and exit
   --no-visualizer     Do not launch the Bella Voice Visualizer window
+  --panel             Open a live trace panel (stage timings and events)
 ```
 
 ## Usage

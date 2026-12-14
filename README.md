@@ -27,6 +27,7 @@ running OpenAI-compatible inference endpoint configured in `Bella/.env`
 ```bash
 make sync                 # create/update the dev environment (.venv)
 make dev                  # run the voice assistant in dev mode
+make demo                 # dev mode + live trace panel (stage timings)
 make dev ARGS="--sink X" # pass arguments through to the app
 make dev-no-visualizer    # run without the visualizer window
 make test                 # offline test suite (unit + mocked end-to-end)

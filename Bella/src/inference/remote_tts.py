@@ -24,12 +24,14 @@ import json
 import logging
 import re
 import subprocess
+import time
 import wave
 from typing import List, Optional, Tuple
 
 import httpx
 
 from src.inference import config
+from src.utility.tracer import tracer
 
 logger = logging.getLogger("remote_tts")
 
@@ -323,6 +325,7 @@ class RemoteTTS:
         """
         url = f"{self.base_url}/audio/speech"
         timeout = httpx.Timeout(connect=10.0, read=300.0, write=30.0, pool=10.0)
+        started = time.perf_counter()
         try:
             async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
                 response = await client.post(url, json=self._speech_payload(text, stream))
@@ -336,13 +339,17 @@ class RemoteTTS:
                 response.raise_for_status()
 
                 content_type = response.headers.get("content-type", "")
+                stats = {}
                 if "text/event-stream" in content_type:
-                    await self._consume_sse(response)
+                    stats = await self._consume_sse(response)
                 else:
                     rate, pcm = wav_to_pcm(response.content)
                     if self.is_stopped:
                         return
                     await self._playback_queue.put((rate, pcm))
+            tracer.timed("tts.chunk", started,
+                         text=text[:60], deltas=stats.get("deltas"),
+                         ttft_ms=stats.get("ttft_ms"))
         except httpx.HTTPStatusError as e:
             logger.error(
                 f"TTS request failed (HTTP {e.response.status_code}): "
@@ -351,7 +358,7 @@ class RemoteTTS:
         except Exception as e:
             logger.error(f"Error in speech generation chunk: {e}")
 
-    async def _consume_sse(self, response: httpx.Response) -> None:
+    async def _consume_sse(self, response: httpx.Response) -> dict:
         """Parse an SSE synthesis stream and enqueue PCM deltas as they arrive.
 
         Two wire formats are handled:
@@ -359,6 +366,10 @@ class RemoteTTS:
             "audio": "<base64 PCM>"}, terminated by a speech.audio.done event
             that carries a timing report.
           - Raw base64 data lines behind "event:" name lines (other servers).
+
+        Returns:
+            Stats dict with "deltas" (count) and "ttft_ms" (endpoint-reported
+            time to first audio, when the stream includes it).
         """
         current_event = None
         deltas = 0
@@ -386,7 +397,7 @@ class RemoteTTS:
                 continue
 
             if self.is_stopped:
-                return
+                return {"deltas": deltas, "ttft_ms": ttft_ms}
             # Enqueue each delta as it arrives: deltas are already audio-sized
             # (~80 ms), so playback starts with the first event.
             deltas += 1
@@ -394,6 +405,7 @@ class RemoteTTS:
 
         if ttft_ms is not None:
             logger.info("SSE synthesis: %d deltas, TTFT %.0f ms", deltas, ttft_ms)
+        return {"deltas": deltas, "ttft_ms": ttft_ms}
 
     # ------------------------------------------------------------------
     # Playback

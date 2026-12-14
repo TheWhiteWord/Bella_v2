@@ -7,9 +7,11 @@ OpenAI-compatible servers (configured in .env) — this process owns no models,
 GPUs or model lifecycles.
 """
 import subprocess
+import shutil
 import asyncio
 import argparse
 import logging
+import time
 from typing import Optional
 import os
 import sys
@@ -30,6 +32,7 @@ from src.llm.chat_manager import generate_chat_response
 from src.inference import config as endpoint_config
 from src.inference.remote_tts import RemoteTTS
 from src.utility.response_cleaner import clean_response_for_tts
+from src.utility.tracer import tracer
 import signal
 
 def list_audio_devices() -> None:
@@ -47,6 +50,21 @@ def list_audio_devices() -> None:
     except subprocess.CalledProcessError as e:
         print(f"Error listing audio devices: {e}")
         sys.exit(1)
+
+def launch_trace_panel() -> Optional[subprocess.Popen]:
+    """Open the live trace panel in a new terminal window, if possible."""
+    panel_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "ui", "trace_panel.py")
+    for terminal, flag in (("gnome-terminal", "--"), ("konsole", "-e"), ("xterm", "-e")):
+        if shutil.which(terminal):
+            try:
+                proc = subprocess.Popen([terminal, flag, sys.executable, panel_path])
+                print(f"Trace panel launched (terminal: {terminal})")
+                return proc
+            except OSError:
+                continue
+    print("No terminal emulator found for the trace panel; open another terminal and run:")
+    print(f"  {sys.executable} {panel_path}")
+    return None
 
 async def validate_endpoints(model: Optional[str], tts_engine: RemoteTTS) -> None:
     """Validate that the inference endpoints are reachable and the configured
@@ -154,6 +172,8 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
 
         print("\nSay 'stop' or 'exit' to end the conversation.\n")
 
+        tracer.reset()
+
         # Create audio session manager with debug mode
         audio_manager = AudioSessionManager(gap_timeout=2.0, debug=True)
         recorder = BufferedRecorder()
@@ -171,6 +191,8 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
             try:
                 # Reset states for new interaction through the manager
                 print("\nWaiting for voice...")
+                tracer.event("state", state="LISTENING")
+                turn_started = time.perf_counter()
                 await audio_manager.resume_session()
 
                 # Wait for complete utterance
@@ -181,6 +203,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     continue
 
                 print(f"\nYou said: {transcribed_text}")
+                tracer.event("turn.heard", text=transcribed_text)
 
                 if any(word in transcribed_text.lower() for word in ['exit']):
                     await tts_engine.generate_speech("Goodbye!")
@@ -202,6 +225,8 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
 
                 # Generate response via the chat endpoint
                 print(f"\nThinking... (using {model or endpoint_config.chat_model()})")
+                tracer.event("state", state="THINKING")
+                chat_started = time.perf_counter()
 
                 # Simple generation
                 response = await generate_chat_response(
@@ -210,6 +235,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     model=model,
                     timeout=120.0
                 )
+                tracer.timed("chat", chat_started, model=model or endpoint_config.chat_model(),
+                             text=response[:80])
+                speaking_started = time.perf_counter()
 
                 print(f"Assistant: {response}")
 
@@ -219,6 +247,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
 
                 # Convert response to speech and play it
                 print("\nGenerating speech...")
+                tracer.event("state", state="SPEAKING")
                 try:
                     cleaned_response = clean_response_for_tts(response)
                     # stream=True splits into sentence chunks for lower latency
@@ -226,6 +255,8 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     # Wait for all segments to finish playing before resuming recording
                     # This prevents the microphone from picking up the assistant's own voice
                     await tts_engine.wait_until_done()
+                    tracer.timed("speaking", speaking_started,
+                                 total_ms=round((time.perf_counter() - turn_started) * 1000))
                 except Exception as e:
                     print(f"\nError during speech generation: {e}")
                     continue
@@ -282,6 +313,11 @@ if __name__ == "__main__":
         action="store_true",
         help="Do not launch the Bella Voice Visualizer"
     )
+    parser.add_argument(
+        "--panel",
+        action="store_true",
+        help="Open a live trace panel in a new terminal (stage timings and events)"
+    )
 
     args = parser.parse_args()
 
@@ -289,6 +325,10 @@ if __name__ == "__main__":
     if args.list_devices:
         list_audio_devices()
         sys.exit(0)
+
+    panel_proc = None
+    if args.panel:
+        panel_proc = launch_trace_panel()
 
     # Launch the visualizer as a separate process unless disabled
     visualizer_proc = None
