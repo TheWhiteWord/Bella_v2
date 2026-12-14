@@ -9,10 +9,8 @@ GPUs or model lifecycles.
 import subprocess
 import asyncio
 import argparse
-import json
-import tempfile
 import logging
-from typing import Dict, Any, Optional
+from typing import Optional
 import os
 import sys
 
@@ -33,70 +31,6 @@ from src.inference import config as endpoint_config
 from src.inference.remote_tts import RemoteTTS
 from src.utility.response_cleaner import clean_response_for_tts
 import signal
-
-# Path to the search signal file used by web_search_mcp
-SEARCH_SIGNAL_PATH = os.path.join(tempfile.gettempdir(), "bella_search_status.json")
-
-def list_audio_devices() -> None:
-    """List all available PulseAudio output sinks."""
-    print("\nAvailable audio devices (PulseAudio sinks):")
-    try:
-        result = subprocess.run(['pactl', 'list', 'sinks'],
-                              capture_output=True, text=True, check=True)
-        print("\nFull audio device list:")
-        for line in result.stdout.split('\n'):
-            if any(key in line for key in ['Name:', 'Description:', 'State:']):
-                print(line.strip())
-            elif line.startswith('Sink #'):
-                print(f"\n{line.strip()}")
-    except subprocess.CalledProcessError as e:
-        print(f"Error listing audio devices: {e}")
-        sys.exit(1)
-
-async def check_search_signal() -> Optional[Dict[str, Any]]:
-    """Check if a search operation is in progress by reading the signal file.
-
-    Returns:
-        Optional[Dict[str, Any]]: Search signal data if a search is in progress
-    """
-    if os.path.exists(SEARCH_SIGNAL_PATH):
-        try:
-            with open(SEARCH_SIGNAL_PATH, "r") as f:
-                signal_data = json.load(f)
-
-            # Only return if status is "searching" (active search)
-            if signal_data.get("status") == "searching":
-                return signal_data
-        except Exception:
-            pass
-    return None
-
-async def wait_for_search_completion(timeout: float = 30.0) -> Optional[Dict[str, Any]]:
-    """Wait for a search operation to complete.
-
-    Args:
-        timeout: Maximum time to wait for completion in seconds
-
-    Returns:
-        Optional[Dict[str, Any]]: Final search status or None if timed out
-    """
-    start_time = asyncio.get_event_loop().time()
-
-    while (asyncio.get_event_loop().time() - start_time) < timeout:
-        if os.path.exists(SEARCH_SIGNAL_PATH):
-            try:
-                with open(SEARCH_SIGNAL_PATH, "r") as f:
-                    signal_data = json.load(f)
-
-                # If status is "completed" or "failed", search is done
-                if signal_data.get("status") in ["completed", "failed"]:
-                    return signal_data
-            except Exception:
-                pass
-
-        await asyncio.sleep(0.5)  # Check twice per second
-
-    return None  # Timed out
 
 async def validate_endpoints(model: Optional[str], tts_engine: RemoteTTS) -> None:
     """Validate that the inference endpoints are reachable and the configured
