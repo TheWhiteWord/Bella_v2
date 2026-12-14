@@ -4,17 +4,21 @@ Test script to verify integration between SystemAudioListener and VoiceVisualize
 - Ensures that intensity updates from system audio are received and visualized.
 - Prints debug output for both listener and visualizer.
 
-Usage:
-    conda activate bella
-    python test_visualizer_integration.py
+Usage (from the repository root):
+    python tests/ui/test_visualizer_integration.py
 """
 
 
 import sys
+import os
 import time
 import numpy as np
 from PyQt5.QtWidgets import QApplication
 from PyQt5.QtCore import QTimer
+
+# Make the ui package and project root importable
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "ui")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
 # Import your modules (adjust import paths as needed)
 from voice_visualizer import VoiceVisualizerWindow
@@ -53,8 +57,6 @@ def main():
     # --- Run remote TTS test automatically ---
     import asyncio
     import threading
-    import os
-    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
     from src.inference.remote_tts import RemoteTTS
 
     def run_tts():

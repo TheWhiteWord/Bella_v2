@@ -5,32 +5,30 @@ Test script for Bella Voice Visualizer
 This script runs the visualizer with simulated audio to test its appearance
 and functionality without needing to integrate with Bella's voice system.
 
-Usage:
-    python test_visualizer.py
+Usage (from the repository root):
+    python tests/ui/test_visualizer.py
 """
 
 import sys
 import os
 from PyQt5.QtWidgets import QApplication
 
-# Add parent directory to path if needed
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Add the ui package directory to the path
+UI_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "ui"))
+sys.path.append(UI_DIR)
 
 try:
     # Import the visualizer components
     from voice_visualizer import VoiceVisualizerWindow
 except ImportError as e:
     print(f"Error importing visualizer components: {e}")
-    print("Make sure you're running this script from the src/ui directory.")
+    print("Make sure the visualizer implementation exists in src/ui.")
     sys.exit(1)
 
 def main():
     """Main entry point for the test script"""
-    # Get the directory of this script
-    script_dir = os.path.dirname(os.path.abspath(__file__))
-    
     # Path to wave frames directory
-    frames_dir = os.path.join(script_dir, "wave_frames")
+    frames_dir = os.path.join(UI_DIR, "wave_frames")
     
     # Check if frames directory exists
     if not os.path.exists(frames_dir):
