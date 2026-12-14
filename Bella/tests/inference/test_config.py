@@ -59,3 +59,18 @@ def test_tts_sample_rate(monkeypatch):
     # Invalid values fall back to the default rather than crashing
     monkeypatch.setenv("BELLA_TTS_SAMPLE_RATE", "not-a-number")
     assert config.tts_sample_rate() == 24000
+
+
+def test_chat_effort(monkeypatch):
+    # Default: thinking off for snappy voice replies
+    monkeypatch.delenv("BELLA_CHAT_EFFORT", raising=False)
+    assert config.chat_effort() == "none"
+
+    # Explicit values pass through
+    monkeypatch.setenv("BELLA_CHAT_EFFORT", "LOW")
+    assert config.chat_effort() == "low"
+
+    # Model-default thinking: field omitted
+    for value in ("on", "auto", ""):
+        monkeypatch.setenv("BELLA_CHAT_EFFORT", value)
+        assert config.chat_effort() is None

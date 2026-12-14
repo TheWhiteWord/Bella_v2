@@ -20,6 +20,8 @@ import sys
 import webrtcvad
 import subprocess
 
+from .tracer import tracer
+
 class BufferedRecorder:
     def __init__(self):
         # Audio settings optimized for WebRTC VAD
@@ -49,9 +51,18 @@ class BufferedRecorder:
         self.last_debug_time = time.time()
         self.debug_interval = 0.5
         
-        # Silence detection settings
-        self.silence_timeout = 2
+        # Silence detection settings. Seconds of silence after speech that
+        # end a turn (configurable via BELLA_TURN_SILENCE).
+        self.silence_timeout = float(os.getenv("BELLA_TURN_SILENCE", "1.5"))
         self.silence_start_time = None
+
+        # Speech boundary tracking: clips are trimmed to the detected speech
+        # (plus padding below) before being sent to STT, so leading silence
+        # and the end-of-turn gap are not transcribed.
+        self.pre_roll_frames = int(0.5 / (self.frame_duration_ms / 1000.0))
+        self.post_roll_frames = int(0.3 / (self.frame_duration_ms / 1000.0))
+        self.speech_start_idx = None
+        self.last_voice_idx = None
         
         # Buffer settings
         self.recording_buffer = []
@@ -183,6 +194,8 @@ class BufferedRecorder:
             self.last_debug_time = current_time
         
         if is_voice:
+            if self.speech_start_idx is None:
+                self.speech_start_idx = max(0, len(self.recording_buffer) - self.pre_roll_frames)
             self.valid_frame_count += 1
             # Adjust min valid frames dynamically because chunks are smaller now (30ms vs 90ms before)
             # 10 frames = 300ms of solid speech
@@ -210,6 +223,8 @@ class BufferedRecorder:
         
         if self.is_recording:
             self.recording_buffer.append(audio_chunk)
+            if is_voice:
+                self.last_voice_idx = len(self.recording_buffer) - 1
 
     async def stop_recording(self):
         """Stop recording and save the audio asynchronously."""
@@ -268,8 +283,17 @@ class BufferedRecorder:
     def _save_audio_file(self):
         """Internal synchronous method to save audio file, running in executor."""
         try:
-            audio = np.concatenate(self.recording_buffer)
+            captured_frames = len(self.recording_buffer)
+            frames = self.recording_buffer
+            if self.speech_start_idx is not None and self.last_voice_idx is not None:
+                start = max(0, self.speech_start_idx)
+                end = min(captured_frames, self.last_voice_idx + 1 + self.post_roll_frames)
+                frames = frames[start:end]
+            audio = np.concatenate(frames)
             duration = len(audio) / self.sample_rate
+            tracer.event("recorder.clip",
+                         seconds=round(duration, 2),
+                         captured=round(captured_frames * self.frame_duration_ms / 1000.0, 2))
             
             if duration < 0.1:
                 print("Recording too short.")
@@ -334,6 +358,8 @@ class BufferedRecorder:
         self.silence_start_time = None
         self.should_stop = False
         self.recording_buffer = []  # Clear buffer
+        self.speech_start_idx = None
+        self.last_voice_idx = None
         
         # Clean temp
         if not preserve_temp and self.temp_file:

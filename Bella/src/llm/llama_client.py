@@ -76,6 +76,12 @@ async def generate(
         messages.append({"role": "user", "content": prompt})
 
         try:
+            # Optional thinking control: "none" turns the model's reasoning
+            # off for low-latency voice replies (see endpoint config).
+            extra = {}
+            effort = endpoint_config.chat_effort()
+            if effort:
+                extra["extra_body"] = {"reasoning_effort": effort}
             response = await asyncio.wait_for(
                 client.chat.completions.create(
                     model=model,
@@ -83,6 +89,7 @@ async def generate(
                     temperature=0.7, # Default, can be tuned or passed
                     top_p=0.9,
                     max_tokens=None, # Let model decide
+                    **extra,
                 ),
                 timeout=timeout
             )

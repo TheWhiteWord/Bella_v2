@@ -62,6 +62,23 @@ def chat_model() -> Optional[str]:
     return value.strip() if value and value.strip() else None
 
 
+def chat_effort() -> Optional[str]:
+    """Reasoning effort sent with chat requests.
+
+    "none" disables the model's thinking mode for snappy voice responses
+    (the default); "low"/"medium"/"xhigh" select graded thinking where the
+    model supports it. None, "" or "on"/"auto" omit the field entirely, so
+    the model uses its own default (thinking on).
+
+    Returns:
+        Effort string to send, or None to omit the field.
+    """
+    value = os.getenv("BELLA_CHAT_EFFORT", "none")
+    if not value or value.strip().lower() in ("on", "auto"):
+        return None
+    return value.strip().lower()
+
+
 def tts_model() -> Optional[str]:
     """Configured TTS model id, or None if not set."""
     value = os.getenv("BELLA_TTS_MODEL")

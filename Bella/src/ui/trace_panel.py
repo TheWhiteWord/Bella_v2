@@ -77,6 +77,9 @@ def event_detail(ev):
     text = f' "{text}"' if text else ""
     if kind == "state":
         return ev.get("state", "?")
+    if kind == "recorder.clip":
+        captured = ev.get("captured")
+        return f"{ev.get('seconds')}s speech (trimmed from {captured}s)" if captured else f"{ev.get('seconds')}s"
     if kind == "stt.clip":
         return f"{fmt_ms(ev.get('ms'))}{text}"
     if kind == "chat":

@@ -108,6 +108,8 @@ Options:
 | `BELLA_TTS_VOICE` | TTS voice name | — |
 | `BELLA_TTS_SAMPLE_RATE` | Sample rate of streamed TTS PCM | `24000` |
 | `BELLA_STT_MODEL` | Transcription model id | — |
+| `BELLA_CHAT_EFFORT` | Chat reasoning effort; `none` disables thinking | `none` |
+| `BELLA_TURN_SILENCE` | Seconds of silence that end a turn | `1.5` |
 
 ## Components
 
