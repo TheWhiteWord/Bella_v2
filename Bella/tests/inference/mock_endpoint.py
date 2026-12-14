@@ -1,18 +1,25 @@
-"""Mock inference endpoint for smoke-testing Bella's remote clients.
+"""Mock inference endpoint for Bella's tests.
 
-Implements the subset of the wire format the app relies on:
-  GET  /v1/models                       -> OpenAI model list
-  GET  /v1/audio/voices?model=<id>      -> voice list
-  POST /v1/audio/speech                 -> SSE speech.audio.delta stream (base64 PCM)
-                                           or whole WAV when stream_format is absent
-  POST /v1/audio/transcriptions         -> {"text": "..."} (multipart)
+Implements the subset of the OpenAI-compatible wire format the app relies on:
 
-Run: python mock_endpoint.py [port]
+  GET  /v1/models                  -> model list
+  GET  /v1/audio/voices?model=<id> -> voice list
+  POST /v1/audio/speech            -> SSE speech.audio.delta stream (base64
+                                       PCM) when "stream_format": "sse" is
+                                       requested, whole WAV otherwise
+  POST /v1/audio/transcriptions    -> {"text": ...} (multipart)
+
+Usage:
+    as a library:  server = MockEndpoint(); server.start(); ... server.stop()
+    standalone:    python mock_endpoint.py [port]
 """
 import base64
 import io
 import json
+import math
+import struct
 import sys
+import threading
 import wave
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -25,26 +32,30 @@ MODELS = {"data": [
 VOICES = {"model": "pocket_tts", "voices": ["alba", "anna", "bella"]}
 
 SAMPLE_RATE = 24000
+TONE_SECONDS = 0.2
 
 
-def tone_wav(seconds=0.2):
-    import math
-    import struct
+def tone_pcm(seconds: float = TONE_SECONDS) -> bytes:
+    """A 440 Hz tone as raw int16 mono PCM at SAMPLE_RATE."""
     n = int(SAMPLE_RATE * seconds)
-    frames = b"".join(
+    return b"".join(
         struct.pack("<h", int(10000 * math.sin(2 * math.pi * 440 * i / SAMPLE_RATE)))
         for i in range(n)
     )
+
+
+def tone_wav(seconds: float = TONE_SECONDS) -> bytes:
+    """The same tone wrapped in a RIFF/WAVE container."""
     buf = io.BytesIO()
     with wave.open(buf, "wb") as wf:
         wf.setnchannels(1)
         wf.setsampwidth(2)
         wf.setframerate(SAMPLE_RATE)
-        wf.writeframes(frames)
-    return buf.getvalue(), frames
+        wf.writeframes(tone_pcm(seconds))
+    return buf.getvalue()
 
 
-class Handler(BaseHTTPRequestHandler):
+class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
     def log_message(self, *args):
@@ -73,9 +84,8 @@ class Handler(BaseHTTPRequestHandler):
 
         if self.path == "/v1/audio/speech":
             body = json.loads(raw)
-            wav, pcm = tone_wav()
             if body.get("stream_format") == "sse":
-                # Two deltas then done, like speech.audio.delta events
+                pcm = tone_pcm()
                 mid = len(pcm) // 2
                 events = []
                 for piece in (pcm[:mid], pcm[mid:]):
@@ -84,13 +94,14 @@ class Handler(BaseHTTPRequestHandler):
                     events.append("")
                 events.append("data: [DONE]")
                 events.append("")
-                payload = ("\n".join(events)).encode()
+                payload = "\n".join(events).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
             else:
+                wav = tone_wav()
                 self.send_response(200)
                 self.send_header("Content-Type", "audio/wav")
                 self.send_header("Content-Length", str(len(wav)))
@@ -98,7 +109,6 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.write(wav)
 
         elif self.path == "/v1/audio/transcriptions":
-            # multipart: just confirm the file bytes arrived
             has_file = b"audio/wav" in raw and b"filename=" in raw
             text = "mock transcription of the recording" if has_file else ""
             self._json({"text": text})
@@ -106,8 +116,45 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": {"message": f"unknown path {self.path}"}}, status=404)
 
 
+class MockEndpoint:
+    """Threaded mock endpoint. start() picks a free port (or a given one) and
+    serves until stop(); base_url is the OpenAI-style base URL to configure
+    clients with."""
+
+    def __init__(self, host: str = "127.0.0.1", port: int = 0):
+        self._host = host
+        self._port = port
+        self._server = None
+        self._thread = None
+
+    @property
+    def port(self) -> int:
+        return self._server.server_address[1]
+
+    @property
+    def base_url(self) -> str:
+        return f"http://{self._host}:{self.port}/v1"
+
+    def start(self):
+        self._server = HTTPServer((self._host, self._port), _Handler)
+        self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        if self._server:
+            self._server.shutdown()
+            self._server.server_close()
+            self._server = None
+            self._thread.join(timeout=5.0)
+            self._thread = None
+
+
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 18080
-    server = HTTPServer(("127.0.0.1", port), Handler)
-    print(f"mock endpoint on http://127.0.0.1:{port}/v1", flush=True)
-    server.serve_forever()
+    server = MockEndpoint(port=port).start()
+    print(f"mock endpoint on {server.base_url}", flush=True)
+    try:
+        threading.Event().wait()
+    except KeyboardInterrupt:
+        server.stop()

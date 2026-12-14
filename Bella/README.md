@@ -105,7 +105,24 @@ Options:
 
 ```bash
 # from the repository root
-pytest Bella/tests/inference            # unit tests (mocked HTTP)
-python Bella/tests/inference/mock_endpoint.py &   # plus the live smoke test:
-.venv/bin/python Bella/tests/inference/smoke_e2e.py
+uv sync --group dev     # one-time: install test dependencies
+pytest                  # offline suite: unit tests (mocked HTTP) + end-to-end
+                        # tests against an in-process mock endpoint
+
+pytest -m live          # against the real endpoint configured in .env
+                        # (skips automatically if it is not running)
 ```
+
+Test layout:
+
+- `tests/inference/` — unit tests for the endpoint config and the TTS/STT
+  clients (HTTP mocked at the transport level), end-to-end tests running
+  real HTTP round-trips against `mock_endpoint.py`, and the `live` endpoint
+  tests
+- `tests/ui/` — manual GUI smoke scripts (they open the visualizer window
+  and play audio); excluded from automated runs, run them by hand:
+  `python tests/ui/test_visualizer.py`
+
+Live tests are deselected by default (see `[tool.pytest.ini_options]` in
+`pyproject.toml`) so the standard suite runs fully offline and
+deterministically.
