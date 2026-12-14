@@ -68,9 +68,11 @@ async def test_tts_check_validates_model_and_voice(mock_env):
 async def test_streaming_synthesis(mock_env):
     tts = RemoteTTS(sink_name="mock-sink")
     await tts._synthesize_chunk("Hello from the mock endpoint.", stream=True)
-    rate, pcm = tts._playback_queue.get_nowait()
-    assert rate == SAMPLE_RATE
-    assert pcm == tone_pcm()
+    # The mock streams two deltas; each is enqueued as it arrives
+    pieces = [tts._playback_queue.get_nowait() for _ in range(2)]
+    assert {rate for rate, _ in pieces} == {SAMPLE_RATE}
+    assert b"".join(pcm for _, pcm in pieces) == tone_pcm()
+    assert tts._playback_queue.empty()
     await tts.shutdown()
 
 

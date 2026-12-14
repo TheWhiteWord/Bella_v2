@@ -20,6 +20,7 @@ listed via GET /v1/audio/voices.
 import asyncio
 import base64
 import io
+import json
 import logging
 import re
 import subprocess
@@ -87,6 +88,51 @@ def wav_to_pcm(wav_bytes: bytes) -> Tuple[int, bytes]:
         rate = wf.getframerate()
         frames = wf.readframes(wf.getnframes())
     return rate, frames
+
+
+def _extract_delta_pcm(data: str) -> Optional[bytes]:
+    """Extract PCM bytes from one SSE data payload, or None if it is not an
+    audio delta.
+
+    Handles both wire formats: JSON events with the audio base64 in an
+    "audio" field (audio.cpp), and raw base64 payloads behind "event:" lines.
+    """
+    if data.startswith("{"):
+        try:
+            obj = json.loads(data)
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(obj, dict):
+            return None
+        event_type = str(obj.get("type", ""))
+        if event_type and "audio.delta" not in event_type:
+            return None
+        audio = obj.get("audio")
+        if not isinstance(audio, str):
+            return None
+        try:
+            return base64.b64decode(audio)
+        except Exception:
+            return None
+    try:
+        return base64.b64decode(data, validate=True)
+    except Exception:
+        return None
+
+
+def _extract_done_ttft(data: str) -> Optional[float]:
+    """TTFT in milliseconds from a speech.audio.done JSON event, if present."""
+    if not data.startswith("{"):
+        return None
+    try:
+        obj = json.loads(data)
+        if isinstance(obj, dict) and "audio.delta" not in str(obj.get("type", "")):
+            timing = obj.get("timing")
+            if isinstance(timing, dict) and "ttft_ms" in timing:
+                return float(timing["ttft_ms"])
+    except (json.JSONDecodeError, TypeError, ValueError):
+        pass
+    return None
 
 
 class RemoteTTS:
@@ -306,37 +352,48 @@ class RemoteTTS:
             logger.error(f"Error in speech generation chunk: {e}")
 
     async def _consume_sse(self, response: httpx.Response) -> None:
-        """Parse an SSE synthesis stream and enqueue PCM deltas as they arrive."""
+        """Parse an SSE synthesis stream and enqueue PCM deltas as they arrive.
+
+        Two wire formats are handled:
+          - JSON data lines (audio.cpp): {"type": "speech.audio.delta",
+            "audio": "<base64 PCM>"}, terminated by a speech.audio.done event
+            that carries a timing report.
+          - Raw base64 data lines behind "event:" name lines (other servers).
+        """
         current_event = None
-        buffer = bytearray()
+        deltas = 0
+        ttft_ms = None
         async for line in response.aiter_lines():
             if not line.strip():
                 current_event = None
                 continue
             if line.startswith("event:"):
                 current_event = line.split(":", 1)[1].strip()
-            elif line.startswith("data:"):
-                data = line.split(":", 1)[1].strip()
-                if not data or data == "[DONE]":
-                    continue
-                # Accept named audio delta events; tolerate servers that
-                # omit the event line entirely.
-                if current_event is not None and "audio.delta" not in current_event:
-                    continue
-                try:
-                    pcm = base64.b64decode(data)
-                except Exception:
-                    continue
-                if self.is_stopped:
-                    return
-                buffer.extend(pcm)
-                # Hand audio to the playback queue in bounded pieces so
-                # playback starts as soon as the first events arrive.
-                if len(buffer) >= 24000:  # ~0.5 s of 24 kHz s16 mono
-                    await self._playback_queue.put((self.stream_sample_rate, bytes(buffer)))
-                    buffer = bytearray()
-        if buffer and not self.is_stopped:
-            await self._playback_queue.put((self.stream_sample_rate, bytes(buffer)))
+                continue
+            if not line.startswith("data:"):
+                continue
+
+            data = line.split(":", 1)[1].strip()
+            if not data or data == "[DONE]":
+                continue
+            if current_event is not None and "audio.delta" not in current_event:
+                continue
+
+            pcm = _extract_delta_pcm(data)
+            if pcm is None:
+                # Non-delta JSON events (e.g. speech.audio.done) carry timing
+                ttft_ms = _extract_done_ttft(data) or ttft_ms
+                continue
+
+            if self.is_stopped:
+                return
+            # Enqueue each delta as it arrives: deltas are already audio-sized
+            # (~80 ms), so playback starts with the first event.
+            deltas += 1
+            await self._playback_queue.put((self.stream_sample_rate, pcm))
+
+        if ttft_ms is not None:
+            logger.info("SSE synthesis: %d deltas, TTFT %.0f ms", deltas, ttft_ms)
 
     # ------------------------------------------------------------------
     # Playback

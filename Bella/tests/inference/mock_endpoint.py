@@ -85,13 +85,21 @@ class _Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/audio/speech":
             body = json.loads(raw)
             if body.get("stream_format") == "sse":
+                # Same wire format as audio.cpp through llama-swap:
+                # JSON speech.audio.delta events, then speech.audio.done.
                 pcm = tone_pcm()
                 mid = len(pcm) // 2
                 events = []
                 for piece in (pcm[:mid], pcm[mid:]):
-                    events.append("event: speech.audio.delta")
-                    events.append("data: " + base64.b64encode(piece).decode())
+                    events.append("data: " + json.dumps({
+                        "type": "speech.audio.delta",
+                        "audio": base64.b64encode(piece).decode(),
+                    }))
                     events.append("")
+                events.append("data: " + json.dumps({
+                    "type": "speech.audio.done",
+                    "timing": {"ttft_ms": 42.0},
+                }))
                 events.append("data: [DONE]")
                 events.append("")
                 payload = "\n".join(events).encode()

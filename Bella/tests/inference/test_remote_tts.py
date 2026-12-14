@@ -97,8 +97,24 @@ def test_payload_stream_vs_whole_file():
 # Synthesis transports (mocked HTTP)
 # ----------------------------------------------------------------------
 
-def sse_stream(pcm_chunks):
-    """Build an SSE body of speech.audio.delta events."""
+def sse_stream_json(pcm_chunks):
+    """Build an SSE body matching the audio.cpp wire format:
+    JSON speech.audio.delta events with base64 PCM in an "audio" field."""
+    lines = []
+    for pcm in pcm_chunks:
+        lines.append(json.dumps({
+            "type": "speech.audio.delta",
+            "audio": base64.b64encode(pcm).decode(),
+        }))
+        lines.append("")
+    lines.append(json.dumps({"type": "speech.audio.done", "timing": {"ttft_ms": 42.0}}))
+    lines.append("[DONE]")
+    return ("\n".join("data: " + l for l in lines) + "\n").encode()
+
+
+def sse_stream_raw(pcm_chunks):
+    """Build an SSE body with "event:" name lines and raw base64 payloads
+    (the format other servers may use)."""
     lines = []
     for pcm in pcm_chunks:
         lines.append("event: speech.audio.delta")
@@ -110,9 +126,8 @@ def sse_stream(pcm_chunks):
 
 
 @pytest.mark.asyncio
-async def test_sse_streaming_enqueues_deltas():
-    # Deltas at or above the flush threshold (24000 bytes) are each handed to
-    # the playback queue as they arrive; a short tail is flushed at the end.
+async def test_sse_streaming_json_events():
+    """The real audio.cpp wire format: each delta is enqueued as it arrives."""
     pcm_chunks = [b"\x00\x01" * 12000, b"\x00\x01" * 12000, b"\x00\x01" * 10]
     requests = []
 
@@ -121,7 +136,7 @@ async def test_sse_streaming_enqueues_deltas():
         return httpx.Response(
             200,
             headers={"content-type": "text/event-stream"},
-            content=sse_stream(pcm_chunks),
+            content=sse_stream_json(pcm_chunks),
         )
 
     tts = make_tts(httpx.MockTransport(handler))
@@ -129,13 +144,54 @@ async def test_sse_streaming_enqueues_deltas():
 
     assert requests[0]["stream_format"] == "sse"
     assert requests[0]["voice"] == "alba"
+    # One queue item per delta, in order, at the configured sample rate
     queued = [tts._playback_queue.get_nowait() for _ in range(3)]
-    # Bounded handoff: two full pieces plus the tail
-    assert len(queued) == 3
-    rates = {rate for rate, _ in queued}
-    assert rates == {24000}
-    total = b"".join(pcm for _, pcm in queued)
-    assert total == b"".join(pcm_chunks)
+    assert [rate for rate, _ in queued] == [24000, 24000, 24000]
+    assert b"".join(pcm for _, pcm in queued) == b"".join(pcm_chunks)
+
+
+@pytest.mark.asyncio
+async def test_sse_streaming_raw_base64_events():
+    """Tolerated alternative wire format: event: lines + raw base64 data."""
+    pcm_chunks = [b"\x00\x01" * 100, b"\x00\x01" * 100]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=sse_stream_raw(pcm_chunks),
+        )
+
+    tts = make_tts(httpx.MockTransport(handler))
+    await tts._synthesize_chunk("hello world", stream=True)
+
+    queued = [tts._playback_queue.get_nowait() for _ in range(2)]
+    assert b"".join(pcm for _, pcm in queued) == b"".join(pcm_chunks)
+
+
+@pytest.mark.asyncio
+async def test_sse_ignores_non_audio_events():
+    """JSON events that are not audio deltas are skipped without decoding."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = ("\n".join([
+            'data: {"type": "speech.started"}',
+            "",
+            'data: {"type": "speech.audio.delta", "audio": "' +
+            base64.b64encode(b"\x00\x01" * 50).decode() + '"}',
+            "",
+            'data: {"type": "speech.audio.done", "timing": {"ttft_ms": 42.0}}',
+            "",
+        ]) + "\n").encode()
+        return httpx.Response(200, headers={"content-type": "text/event-stream"},
+                              content=body)
+
+    tts = make_tts(httpx.MockTransport(handler))
+    await tts._synthesize_chunk("hello world", stream=True)
+
+    rate, pcm = tts._playback_queue.get_nowait()
+    assert pcm == b"\x00\x01" * 50
+    assert tts._playback_queue.empty()
 
 
 @pytest.mark.asyncio
