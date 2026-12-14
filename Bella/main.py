@@ -15,6 +15,8 @@ import time
 from typing import Optional
 import os
 import sys
+import tempfile
+import wave
 
 # Configure logging
 logging.basicConfig(
@@ -31,6 +33,7 @@ from src.utility.buffered_recorder import BufferedRecorder
 from src.llm.chat_manager import generate_chat_response
 from src.inference import config as endpoint_config
 from src.inference.remote_tts import RemoteTTS
+from src.inference.remote_stt import transcribe_audio
 from src.utility.response_cleaner import clean_response_for_tts
 from src.utility.tracer import tracer
 import signal
@@ -113,19 +116,81 @@ async def validate_endpoints(model: Optional[str], tts_engine: RemoteTTS) -> Non
           f"voice '{tts_engine.voice}'{', voices: ' + str(voices) if voices else ''})")
 
 async def init_tts_engine(sink_name: Optional[str] = None) -> RemoteTTS:
-    """Initialize the remote TTS engine.
+    """Construct the remote TTS engine (no requests, no model loads — the
+    plane is lazy, so the TTS model is warmed by warm_models()).
 
     Args:
         sink_name (str, optional): Name of PulseAudio sink to use
 
     Returns:
-        RemoteTTS: Initialized TTS engine
+        RemoteTTS: Constructed TTS engine
     """
     print("\nInitializing remote TTS engine...")
-    engine = RemoteTTS(sink_name=sink_name)
-    await engine.generate_speech("TTS system initialized.")
-    await engine.wait_until_done()
-    return engine
+    return RemoteTTS(sink_name=sink_name)
+
+async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
+    """Trigger one harmless request per endpoint (TTS, chat, STT) so the
+    configured models are loaded (warm) before the first utterance — and do
+    it concurrently.
+
+    The inference plane loads models lazily on first request. Firing all
+    three warmups at once means the loads start immediately and queue
+    back-to-back with no dead time, instead of each stage waiting for the
+    previous one. The TTS request doubles as the audible audio-device
+    check. Failures propagate: an unreachable model here would have failed
+    the first turn anyway.
+
+    Args:
+        model: Chat model id selected by the user (None = from config).
+        tts_engine: The constructed TTS engine (speech starts the TTS load).
+    """
+    print("\nWarming TTS, chat and STT models (one request each)...")
+    tracer.event("state", state="WARMUP")
+
+    # STT warmup: a short silent WAV is a valid, side-effect-free request.
+    stt_model = endpoint_config.stt_model()
+    with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as tmp:
+        warmup_wav = tmp.name
+    warm_times = {}
+
+    async def timed_warmup(name: str, model_id: str, coro) -> None:
+        """Run one warmup request and record its own duration — not the
+        gather total, so the trace shows what each endpoint really cost."""
+        started = time.perf_counter()
+        try:
+            await coro
+        finally:
+            warm_times[name] = time.perf_counter() - started
+            tracer.timed(f"warmup.{name}", started, model=model_id)
+
+    try:
+        with wave.open(warmup_wav, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(16000)
+            wav.writeframes(b"\x00\x00" * 4800)  # 0.3 s of silence
+
+        await asyncio.gather(
+            timed_warmup("tts", tts_engine.model,
+                         tts_engine.generate_speech("TTS system initialized.")),
+            timed_warmup("chat", model or endpoint_config.chat_model(),
+                         generate_chat_response(
+                             user_input="Hi", history_context="", model=model,
+                             timeout=120.0
+                         )),
+            timed_warmup("stt", stt_model,
+                         transcribe_audio(warmup_wav, model=stt_model)),
+        )
+    finally:
+        os.unlink(warmup_wav)
+
+    # Let the init message finish playing before the welcome message.
+    await tts_engine.wait_until_done()
+
+    print(f"TTS model warm in {warm_times.get('tts', 0):.1f}s "
+          f"(includes the one-time first-synthesis cost), "
+          f"chat warm in {warm_times.get('chat', 0):.1f}s, "
+          f"STT warm in {warm_times.get('stt', 0):.1f}s")
 
 async def main_interaction_loop(model: str = None, sink_name: Optional[str] = None, visualizer_proc: Optional[subprocess.Popen] = None) -> None:
     """Main loop for capturing speech, generating responses, and playing audio.
@@ -147,22 +212,29 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
             await asyncio.sleep(0.5)
 
     print("\nInitializing voice assistant components...")
+    tracer.reset()
     tts_engine = None
     recorder = None
     vis_monitor_task = None
 
     try:
-        # Initialize TTS
+        # Construct the TTS client (fast; no requests yet)
         tts_engine = await init_tts_engine(sink_name)
 
         # Start visualizer monitor
         if visualizer_proc:
             vis_monitor_task = asyncio.create_task(monitor_visualizer(visualizer_proc))
 
-        # Validate all endpoints and configured models before the first utterance
+        # Validate all endpoints and configured models (inventory only —
+        # no model loads happen here)
         await validate_endpoints(model, tts_engine)
 
         print(f"\nUsing chat model: {model or endpoint_config.chat_model()}")
+
+        # Preload TTS, chat and STT concurrently so the loads start
+        # immediately and queue back-to-back; the welcome message plays
+        # only once everything is warm.
+        await warm_models(model, tts_engine)
 
         welcome_message = "Voice Assistant ready! Start speaking when ready."
 
@@ -171,8 +243,6 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
         await tts_engine.wait_until_done()
 
         print("\nSay 'stop' or 'exit' to end the conversation.\n")
-
-        tracer.reset()
 
         # Create audio session manager with debug mode
         audio_manager = AudioSessionManager(gap_timeout=2.0, debug=True)
