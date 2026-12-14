@@ -50,17 +50,17 @@ def main():
     listener = SystemAudioListener(monitor_source=monitor_source, callback=audio_chunk_callback)
     listener.start()
 
-    # --- Run Kokoro TTS test automatically ---
+    # --- Run remote TTS test automatically ---
     import asyncio
     import threading
     import os
-    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../audio/chatterbox_tts')))
-    from chatterbox_tts import ChatterboxTTSWrapper
-    
+    sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..')))
+    from src.inference.remote_tts import RemoteTTS
+
     def run_tts():
         async def tts_task():
-            tts = ChatterboxTTSWrapper()
-            test_text = "Hello, this is an automated test of the Bella Chatterbox TTS system. The visualizer should react to this speech."
+            tts = RemoteTTS()
+            test_text = "Hello, this is an automated test of the Bella remote TTS system. The visualizer should react to this speech."
             await tts.generate_speech(test_text)
         asyncio.run(tts_task())
 

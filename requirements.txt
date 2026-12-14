@@ -1,21 +1,14 @@
-faster_whisper==1.1.1
 loguru==0.7.3
 numpy==2.2.4
 pytest==8.3.5
 PyYAML==6.0.2
 trafilatura==2.0.0
-transformers>=4.50.2
-tokenizers>=0.21.0
-huggingface-hub>=0.29.3
 numpy>=2.2.4
-soundfile>=0.13.1
 python-dotenv>=1.1.0       # Environment variables
 asyncio>=3.4.3             # Async support
 pytest-asyncio>=0.26.0     # Async testing support
 webrtcvad>=2.0.10         # Voice activity detection
-phonemizer-fork
 pyQt5
-torch>=2.0.0  # PyTorch for TTS/STT and ML models
 aiofiles>=23.2.1           # Async file operations
 aiohttp>=3.9.5            # Async HTTP client
 openai>=1.0.0              # Llama.cpp client compatibility

@@ -1,0 +1,152 @@
+"""Endpoint configuration for remote inference services.
+
+Bella does not manage inference. All models (chat, TTS, STT) are served by
+external OpenAI-compatible endpoints (e.g. llama-swap fronting llama.cpp and
+audio.cpp servers). This module resolves which endpoints to talk to and which
+models/voices to request, from environment variables loaded via .env.
+
+Environment variables:
+    BELLA_BASE_URL          Default base URL for all services (OpenAI-compatible,
+                            e.g. http://localhost:8080/v1)
+    BELLA_CHAT_BASE_URL     Optional per-service override for the chat endpoint
+    BELLA_TTS_BASE_URL      Optional per-service override for the TTS endpoint
+    BELLA_STT_BASE_URL      Optional per-service override for the STT endpoint
+    BELLA_CHAT_MODEL        Model id used for chat completions
+    BELLA_TTS_MODEL         Model id used for speech synthesis
+    BELLA_TTS_VOICE         Voice name requested from the TTS endpoint
+    BELLA_TTS_SAMPLE_RATE   Sample rate (Hz) of streamed TTS PCM audio
+    BELLA_STT_MODEL         Model id used for transcription
+
+Model ids must match ids exposed by the endpoint's /v1/models listing.
+"""
+import os
+from pathlib import Path
+from typing import List, Optional
+
+from dotenv import load_dotenv
+
+_PROJECT_ROOT = Path(__file__).resolve().parents[2]
+_ENV_PATH = _PROJECT_ROOT / ".env"
+load_dotenv(dotenv_path=_ENV_PATH, override=True)
+
+DEFAULT_BASE_URL = "http://localhost:8080/v1"
+DEFAULT_TTS_SAMPLE_RATE = 24000
+
+SERVICES = ("chat", "tts", "stt")
+
+
+def _clean(url: str) -> str:
+    """Strip whitespace and any trailing slash from a URL."""
+    return url.strip().rstrip("/")
+
+
+def base_url(service: Optional[str] = None) -> str:
+    """Resolve the base URL for a service.
+
+    Args:
+        service: One of "chat", "tts", "stt", or None for the shared default.
+
+    Returns:
+        Base URL without trailing slash, e.g. "http://localhost:8080/v1".
+    """
+    if service:
+        override = os.getenv(f"BELLA_{service.upper()}_BASE_URL")
+        if override:
+            return _clean(override)
+    return _clean(os.getenv("BELLA_BASE_URL", DEFAULT_BASE_URL))
+
+
+def chat_model() -> Optional[str]:
+    """Configured chat model id, or None if not set."""
+    value = os.getenv("BELLA_CHAT_MODEL")
+    return value.strip() if value and value.strip() else None
+
+
+def tts_model() -> Optional[str]:
+    """Configured TTS model id, or None if not set."""
+    value = os.getenv("BELLA_TTS_MODEL")
+    return value.strip() if value and value.strip() else None
+
+
+def tts_voice() -> Optional[str]:
+    """Configured TTS voice name, or None if not set."""
+    value = os.getenv("BELLA_TTS_VOICE")
+    return value.strip() if value and value.strip() else None
+
+
+def tts_sample_rate() -> int:
+    """Sample rate (Hz) of PCM audio produced by the TTS endpoint."""
+    try:
+        rate = int(os.getenv("BELLA_TTS_SAMPLE_RATE", str(DEFAULT_TTS_SAMPLE_RATE)))
+        if rate <= 0:
+            raise ValueError
+    except ValueError:
+        return DEFAULT_TTS_SAMPLE_RATE
+    return rate
+
+
+def stt_model() -> Optional[str]:
+    """Configured STT model id, or None if not set."""
+    value = os.getenv("BELLA_STT_MODEL")
+    return value.strip() if value and value.strip() else None
+
+
+async def list_models(service: Optional[str] = None) -> List[dict]:
+    """List models available on an endpoint via GET /v1/models.
+
+    Args:
+        service: Service whose base URL to query, or None for the shared default.
+
+    Returns:
+        List of model objects (each at least carries an "id" key), empty on
+        connection failure.
+    """
+    import httpx
+
+    url = base_url(service) + "/models"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(url)
+            response.raise_for_status()
+            payload = response.json()
+        data = payload.get("data", payload) if isinstance(payload, dict) else payload
+        return data if isinstance(data, list) else []
+    except Exception as e:
+        raise ConnectionError(
+            f"Could not list models from {url}: {e}. "
+            f"Is the inference endpoint running and reachable?"
+        ) from e
+
+
+async def model_ids(service: Optional[str] = None) -> List[str]:
+    """Ids of all models available on an endpoint, empty on failure."""
+    try:
+        return [m.get("id") for m in await list_models(service) if m.get("id")]
+    except ConnectionError:
+        return []
+
+
+async def list_voices(tts_model_id: str, service: Optional[str] = None) -> List[str]:
+    """List voices exposed by the TTS endpoint via GET /v1/audio/voices.
+
+    Args:
+        tts_model_id: Model id whose voices to list.
+        service: Service whose base URL to query, or None for the shared default.
+
+    Returns:
+        Sorted list of voice names, empty on failure.
+    """
+    import httpx
+
+    url = f"{base_url(service)}/audio/voices"
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            response = await client.get(url, params={"model": tts_model_id})
+            response.raise_for_status()
+            payload = response.json()
+        voices = payload.get("voices", []) if isinstance(payload, dict) else []
+        return sorted(v for v in voices if isinstance(v, str))
+    except Exception:
+        # Voice listing is a nicety; endpoints without the route still work
+        # with a configured voice name.
+        return []

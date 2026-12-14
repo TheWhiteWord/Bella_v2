@@ -2,6 +2,11 @@ import asyncio
 import time
 import os
 import sys
+
+# Make project root importable
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+
+from src.inference import config as endpoint_config
 from openai import AsyncOpenAI
 import logging
 
@@ -9,11 +14,10 @@ import logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
-# Constants
-BASE_URL = "http://localhost:8080/v1"
+# Constants (from endpoint configuration in .env)
+BASE_URL = endpoint_config.base_url("chat")
 API_KEY = "none"
-# Target the specific model causing issues
-MODEL_NAME = "Llama-3.1-8B-Lexi-Uncensored-V2.Q4_K_M"
+MODEL_NAME = endpoint_config.chat_model()
 
 async def test_server_inference():
     """Test connectivity and inference speed of the Llama.cpp server."""

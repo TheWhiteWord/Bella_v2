@@ -10,8 +10,9 @@ import logging
 import json
 from typing import Dict, Any, Tuple, List, Optional
 
-from .config_manager import ModelConfig, PromptConfig
+from .config_manager import PromptConfig
 from .llama_client import generate, generate_with_tools, execute_tool_calls
+from ..inference import config as endpoint_config
 from .tools_registry import registry as tools_registry
 
 
@@ -84,7 +85,7 @@ async def generate_chat_response(
     try:
         # Resolve model name if not specified
         if model is None:
-            model = ModelConfig().get_default_model()
+            model = endpoint_config.chat_model()
         prompt_config = PromptConfig()
         system_prompt = prompt_config.get_system_prompt()
         print(f"Attempting to use model: {model}")  # Debug line
@@ -97,11 +98,7 @@ async def generate_chat_response(
         )
         
         if not response:
-            model_config = ModelConfig()
-            model_info = model_config.get_model_config(model)
-            if not model_info:
-                return f"Model '{model}' not found in configuration. Please check models.yaml."
-            return "I apologize, but I'm having trouble generating a response. Please make sure the Llama.cpp server is running."
+            return "I apologize, but I'm having trouble generating a response. Please make sure the inference endpoint is running."
         
         return response
         
@@ -134,7 +131,7 @@ async def generate_chat_response_with_tools(
     try:
         # Resolve model name if not specified
         if model is None:
-            model = ModelConfig().get_default_model()
+            model = endpoint_config.chat_model()
         prompt_config = PromptConfig()
         system_prompt = prompt_config.get_system_prompt()
 

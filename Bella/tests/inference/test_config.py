@@ -1,0 +1,61 @@
+"""Unit tests for src/inference/config.py (endpoint configuration)."""
+import pytest
+
+from src.inference import config
+
+
+def test_base_url_default(monkeypatch):
+    monkeypatch.delenv("BELLA_BASE_URL", raising=False)
+    for service in (None, "chat", "tts", "stt"):
+        for var in ("BELLA_CHAT_BASE_URL", "BELLA_TTS_BASE_URL", "BELLA_STT_BASE_URL"):
+            monkeypatch.delenv(var, raising=False)
+        assert config.base_url(service) == "http://localhost:8080/v1"
+
+
+def test_base_url_shared_override(monkeypatch):
+    monkeypatch.setenv("BELLA_BASE_URL", "http://192.168.1.10:9000/v1/")
+    for var in ("BELLA_CHAT_BASE_URL", "BELLA_TTS_BASE_URL", "BELLA_STT_BASE_URL"):
+        monkeypatch.delenv(var, raising=False)
+    for service in (None, "chat", "tts", "stt"):
+        assert config.base_url(service) == "http://192.168.1.10:9000/v1"
+
+
+def test_base_url_service_override(monkeypatch):
+    monkeypatch.setenv("BELLA_BASE_URL", "http://localhost:8080/v1")
+    monkeypatch.setenv("BELLA_TTS_BASE_URL", "http://localhost:9000/v1")
+    assert config.base_url("tts") == "http://localhost:9000/v1"
+    assert config.base_url("chat") == "http://localhost:8080/v1"
+    assert config.base_url("stt") == "http://localhost:8080/v1"
+
+
+def test_model_and_voice_getters(monkeypatch):
+    monkeypatch.setenv("BELLA_CHAT_MODEL", " qwen-27B-Q2 ")
+    monkeypatch.setenv("BELLA_TTS_MODEL", "pocket_tts")
+    monkeypatch.setenv("BELLA_TTS_VOICE", "alba")
+    monkeypatch.setenv("BELLA_STT_MODEL", "qwen3_asr")
+
+    assert config.chat_model() == "qwen-27B-Q2"
+    assert config.tts_model() == "pocket_tts"
+    assert config.tts_voice() == "alba"
+    assert config.stt_model() == "qwen3_asr"
+
+
+def test_model_getters_unset(monkeypatch):
+    for var in ("BELLA_CHAT_MODEL", "BELLA_TTS_MODEL", "BELLA_TTS_VOICE", "BELLA_STT_MODEL"):
+        monkeypatch.delenv(var, raising=False)
+    assert config.chat_model() is None
+    assert config.tts_model() is None
+    assert config.tts_voice() is None
+    assert config.stt_model() is None
+
+
+def test_tts_sample_rate(monkeypatch):
+    monkeypatch.delenv("BELLA_TTS_SAMPLE_RATE", raising=False)
+    assert config.tts_sample_rate() == 24000
+
+    monkeypatch.setenv("BELLA_TTS_SAMPLE_RATE", "16000")
+    assert config.tts_sample_rate() == 16000
+
+    # Invalid values fall back to the default rather than crashing
+    monkeypatch.setenv("BELLA_TTS_SAMPLE_RATE", "not-a-number")
+    assert config.tts_sample_rate() == 24000

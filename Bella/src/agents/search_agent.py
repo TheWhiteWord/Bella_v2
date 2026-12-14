@@ -21,13 +21,12 @@ class SearchAgent:
         Args:
             max_depth: Maximum depth for recursive search (default: 2)
             max_links_per_page: Maximum links to follow per page (default: 3)
-            model: Model name (default: resolved from config 'S')
+            model: Model name (default: resolved from endpoint config)
         """
         self.ddgs = DDGS()
         if model is None:
-            from ..llm.config_manager import ModelConfig
-            # Use 'S' (Small/Standard) which maps to the Thinking model in models.yaml
-            self.model = ModelConfig().resolve_model_name("S")
+            from ..inference import config as endpoint_config
+            self.model = endpoint_config.chat_model()
         else:
             self.model = model
         self.max_depth = max_depth

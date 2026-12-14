@@ -25,9 +25,22 @@ _PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[3]
 _ENV_PATH = _PROJECT_ROOT / ".env"
 load_dotenv(dotenv_path=_ENV_PATH, override=True)
 
-# Llama-Swap server URL (Fixed from 8080 to 8000 for Swapping logic)
-BASE_URL = os.getenv("LLM_BASE_URL", "http://localhost:8000/v1")
-API_KEY = "none" # Not used by local server
+from src.inference import config as endpoint_config
+
+API_KEY = "none" # Not used by local servers
+
+def _default_model() -> str:
+    """Resolve the configured default chat model id."""
+    model = endpoint_config.chat_model()
+    if not model:
+        raise ValueError(
+            "No chat model configured. Set BELLA_CHAT_MODEL in .env to one of "
+            "the model ids exposed by the endpoint (GET /v1/models)."
+        )
+    return model
+
+def _base_url() -> str:
+    return endpoint_config.base_url("chat")
 
 async def generate(
     prompt: str,
@@ -50,8 +63,7 @@ async def generate(
     """
     try:
         if not model:
-            from .config_manager import ModelConfig
-            model = ModelConfig().get_default_model()
+            model = _default_model()
             
         if verbose:
             print(f"\nGenerating response with Llama.cpp")
@@ -60,7 +72,7 @@ async def generate(
         # Note: thinking_mode logic (adding /think tags) is REMOVED 
         # because we now use distinct models for thinking vs normal.
         
-        client = AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY)
+        client = AsyncOpenAI(base_url=_base_url(), api_key=API_KEY)
         
         messages = []
         if system_prompt:
@@ -79,7 +91,7 @@ async def generate(
                 timeout=timeout
             )
         except APIConnectionError:
-            return "Error: Llama.cpp server is not running. Please run ./start_bella_llama.sh"
+            return f"Error: chat endpoint {_base_url()} is not reachable. Is the inference server running?"
         
         content = response.choices[0].message.content
 
@@ -114,15 +126,14 @@ async def generate_with_tools(
     """
     try:
         if not model:
-            from .config_manager import ModelConfig
-            model = ModelConfig().get_default_model()
+            model = _default_model()
             
         if verbose:
             print(f"\nGenerating response with Llama.cpp (Tools)")
             print(f"Model: {model}")
             print(f"Tools count: {len(tools) if tools else 0}")
 
-        client = AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY)
+        client = AsyncOpenAI(base_url=_base_url(), api_key=API_KEY)
         
         messages = []
         if system_prompt:
@@ -256,7 +267,7 @@ async def execute_tool_calls(
 async def list_available_models() -> List[str]:
     """List loaded models from Llama.cpp server."""
     try:
-        client = AsyncOpenAI(base_url=BASE_URL, api_key=API_KEY)
+        client = AsyncOpenAI(base_url=_base_url(), api_key=API_KEY)
         models = await client.models.list()
         return [m.id for m in models.data]
     except Exception as e:

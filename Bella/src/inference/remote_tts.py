@@ -1,0 +1,417 @@
+"""Remote text-to-speech client.
+
+Bella does not run TTS models locally. Speech is synthesized by an external
+OpenAI-compatible endpoint (POST /v1/audio/speech), e.g. llama-swap fronting
+audio.cpp servers. This wrapper keeps the realtime voice-chat logic that IS
+Bella's business — sentence chunking for low first-word latency, a persistent
+pacat playback stream, queued sequential playback — and only swaps local model
+inference for HTTP requests.
+
+Two transports are supported and selected automatically:
+  - Streaming: request "stream_format": "sse" and consume speech.audio.delta
+    events (base64 raw int16 mono PCM) as they arrive, writing each chunk to
+    the playback stream immediately.
+  - Whole-file: any endpoint that answers with audio bytes (standard OpenAI
+    behaviour) gets its WAV decoded and queued in one piece.
+
+Voice names are per-request in the body; the voices a model exposes can be
+listed via GET /v1/audio/voices.
+"""
+import asyncio
+import base64
+import io
+import logging
+import re
+import subprocess
+import wave
+from typing import List, Optional, Tuple
+
+import httpx
+
+from src.inference import config
+
+logger = logging.getLogger("remote_tts")
+
+MIN_CHUNK_LENGTH = 35  # Target characters per TTS request for natural prosody
+
+
+def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> List[str]:
+    """Split text on sentence boundaries, merging short segments.
+
+    Keeps boundary punctuation attached to the preceding segment. Segments are
+    merged until they reach min_length characters so the synthesizer gets
+    reasonably sized, naturally paced chunks.
+
+    Args:
+        text: The text to split.
+        min_length: Minimum characters per emitted chunk.
+
+    Returns:
+        List of text chunks.
+    """
+    parts = re.split(r"([.!?\n]+)", text)
+
+    raw_segments = []
+    for i in range(0, len(parts) - 1, 2):
+        chunk = parts[i] + parts[i + 1]
+        if chunk.strip():
+            raw_segments.append(chunk.strip())
+    if len(parts) % 2 != 0 and parts[-1].strip():
+        raw_segments.append(parts[-1].strip())
+
+    chunks = []
+    current_buffer = ""
+    for segment in raw_segments:
+        if current_buffer:
+            current_buffer += " " + segment
+        else:
+            current_buffer = segment
+        if len(current_buffer) >= min_length:
+            chunks.append(current_buffer)
+            current_buffer = ""
+    if current_buffer:
+        chunks.append(current_buffer)
+    return chunks
+
+
+def wav_to_pcm(wav_bytes: bytes) -> Tuple[int, bytes]:
+    """Extract raw PCM frames and sample rate from a WAV byte string.
+
+    Args:
+        wav_bytes: RIFF/WAVE file content.
+
+    Returns:
+        Tuple of (sample_rate, raw 16-bit PCM bytes).
+    """
+    with wave.open(io.BytesIO(wav_bytes), "rb") as wf:
+        rate = wf.getframerate()
+        frames = wf.readframes(wf.getnframes())
+    return rate, frames
+
+
+class RemoteTTS:
+    """TTS engine that synthesizes speech on a remote endpoint and streams it
+    to a PulseAudio/PipeWire sink via a persistent pacat process."""
+
+    def __init__(
+        self,
+        sink_name: Optional[str] = None,
+        model: Optional[str] = None,
+        voice: Optional[str] = None,
+        sample_rate: Optional[int] = None,
+        transport: Optional[httpx.AsyncBaseTransport] = None,
+    ):
+        """Initialize the remote TTS client. No network requests are made here.
+
+        Args:
+            sink_name: PulseAudio sink to play audio on. If None, uses the
+                default sink.
+            model: TTS model id. If None, uses BELLA_TTS_MODEL from config.
+            voice: Voice name. If None, uses BELLA_TTS_VOICE from config.
+            sample_rate: Sample rate of streamed PCM audio. If None, uses
+                BELLA_TTS_SAMPLE_RATE from config.
+            transport: Optional httpx transport override (used by tests).
+        """
+        self.base_url = config.base_url("tts")
+        self.model = model or config.tts_model()
+        self.voice = voice or config.tts_voice()
+        self.stream_sample_rate = sample_rate or config.tts_sample_rate()
+        self._transport = transport
+        self.sink_name = sink_name
+        self.is_stopped = False
+
+        if not self.model:
+            raise ValueError(
+                "No TTS model configured. Set BELLA_TTS_MODEL in .env to one of "
+                "the model ids exposed by the endpoint (GET /v1/models)."
+            )
+        if not self.voice:
+            raise ValueError(
+                "No TTS voice configured. Set BELLA_TTS_VOICE in .env to one of "
+                "the voices exposed by the TTS model "
+                "(GET /v1/audio/voices?model=<id>)."
+            )
+
+        if not self.sink_name:
+            try:
+                result = subprocess.run(
+                    ["pactl", "get-default-sink"],
+                    capture_output=True, text=True, check=True,
+                )
+                self.sink_name = result.stdout.strip()
+                logger.info(f"Using default audio sink: {self.sink_name}")
+            except Exception as e:
+                logger.debug(f"Could not get default audio sink: {e}")
+
+        self._playback_queue: asyncio.Queue = asyncio.Queue()
+        self._current_process: Optional[asyncio.subprocess.Process] = None
+        self._process_rate: Optional[int] = None
+        self._playback_worker_task: Optional[asyncio.Task] = None
+
+    # ------------------------------------------------------------------
+    # Startup validation
+    # ------------------------------------------------------------------
+
+    async def check(self) -> None:
+        """Validate that the configured model and voice exist on the endpoint.
+
+        Raises:
+            ConnectionError: If the endpoint is unreachable.
+            ValueError: If the configured model or voice is not available.
+        """
+        models = await config.list_models("tts")
+        available = [m.get("id") for m in models if m.get("id")]
+        if self.model not in available:
+            raise ValueError(
+                f"TTS model '{self.model}' is not available on "
+                f"{self.base_url}. Available models: {available}"
+            )
+
+        voices = await config.list_voices(self.model, "tts")
+        if voices and self.voice not in voices:
+            raise ValueError(
+                f"Voice '{self.voice}' is not available for model "
+                f"'{self.model}'. Available voices: {voices}"
+            )
+
+    async def list_voices(self) -> List[str]:
+        """Voices exposed by the configured TTS model."""
+        return await config.list_voices(self.model, "tts")
+
+    # ------------------------------------------------------------------
+    # Public engine interface (mirrors the former ChatterboxTTSWrapper)
+    # ------------------------------------------------------------------
+
+    async def generate_speech(self, text: str, stream: bool = True) -> None:
+        """Generate and play speech from text.
+
+        Args:
+            text: Text to convert to speech.
+            stream: If True, splits text into sentence chunks and requests
+                streamed synthesis per chunk to reduce first-word latency.
+        """
+        if not text:
+            return
+
+        self.is_stopped = False
+        self._ensure_worker()
+
+        chunks = split_text_into_chunks(text) if stream else [text]
+        for chunk in chunks:
+            if self.is_stopped:
+                break
+            await self._synthesize_chunk(chunk, stream=stream)
+
+    async def wait_until_done(self) -> None:
+        """Wait until all queued audio has finished playing."""
+        await self._playback_queue.join()
+        # Deterministic pause for the OS to flush its pipe buffer to the
+        # speakers; same reasoning as the previous local-engine wrapper.
+        await asyncio.sleep(1.0)
+
+    def stop(self) -> None:
+        """Stop any ongoing generation and audio playback."""
+        self.is_stopped = True
+
+        if self._current_process:
+            try:
+                if self._current_process.stdin:
+                    self._current_process.stdin.close()
+                self._current_process.terminate()
+            except Exception:
+                pass
+
+        while not self._playback_queue.empty():
+            try:
+                self._playback_queue.get_nowait()
+                self._playback_queue.task_done()
+            except asyncio.QueueEmpty:
+                break
+
+    async def shutdown(self) -> None:
+        """Properly shut down the TTS engine and clean up resources."""
+        self.stop()
+
+        if self._playback_worker_task:
+            self._playback_worker_task.cancel()
+            try:
+                await self._playback_worker_task
+            except (asyncio.CancelledError, Exception):
+                pass
+            self._playback_worker_task = None
+
+        if self._current_process:
+            try:
+                if self._current_process.returncode is None:
+                    self._current_process.kill()
+                    await asyncio.wait_for(self._current_process.wait(), timeout=1.0)
+            except Exception:
+                pass
+            self._current_process = None
+
+    # ------------------------------------------------------------------
+    # Synthesis
+    # ------------------------------------------------------------------
+
+    def _speech_payload(self, text: str, stream: bool) -> dict:
+        payload = {
+            "model": self.model,
+            "input": text,
+            "voice": self.voice,
+        }
+        if stream:
+            # audio.cpp: SSE speech.audio.delta events (base64 PCM).
+            # Standard OpenAI-compatible endpoints ignore or reject this;
+            # the fallback below handles both.
+            payload["stream_format"] = "sse"
+        else:
+            payload["response_format"] = "wav"
+        return payload
+
+    async def _synthesize_chunk(self, text: str, stream: bool = True) -> None:
+        """Request synthesis of one text chunk and enqueue the audio.
+
+        Streams speech.audio.delta events directly to the playback queue when
+        the endpoint supports it; otherwise falls back to the whole-file
+        response.
+        """
+        url = f"{self.base_url}/audio/speech"
+        timeout = httpx.Timeout(connect=10.0, read=300.0, write=30.0, pool=10.0)
+        try:
+            async with httpx.AsyncClient(timeout=timeout, transport=self._transport) as client:
+                response = await client.post(url, json=self._speech_payload(text, stream))
+
+                if response.status_code == 400 and stream and "stream_format" in response.text:
+                    # Endpoint rejects the streaming hint (strict OpenAI
+                    # servers reject unknown body fields) — retry without it.
+                    logger.info("Endpoint rejected stream_format; falling back to whole-file synthesis")
+                    response = await client.post(url, json=self._speech_payload(text, stream=False))
+
+                response.raise_for_status()
+
+                content_type = response.headers.get("content-type", "")
+                if "text/event-stream" in content_type:
+                    await self._consume_sse(response)
+                else:
+                    rate, pcm = wav_to_pcm(response.content)
+                    if self.is_stopped:
+                        return
+                    await self._playback_queue.put((rate, pcm))
+        except httpx.HTTPStatusError as e:
+            logger.error(
+                f"TTS request failed (HTTP {e.response.status_code}): "
+                f"{e.response.text[:200]}"
+            )
+        except Exception as e:
+            logger.error(f"Error in speech generation chunk: {e}")
+
+    async def _consume_sse(self, response: httpx.Response) -> None:
+        """Parse an SSE synthesis stream and enqueue PCM deltas as they arrive."""
+        current_event = None
+        buffer = bytearray()
+        async for line in response.aiter_lines():
+            if not line.strip():
+                current_event = None
+                continue
+            if line.startswith("event:"):
+                current_event = line.split(":", 1)[1].strip()
+            elif line.startswith("data:"):
+                data = line.split(":", 1)[1].strip()
+                if not data or data == "[DONE]":
+                    continue
+                # Accept named audio delta events; tolerate servers that
+                # omit the event line entirely.
+                if current_event is not None and "audio.delta" not in current_event:
+                    continue
+                try:
+                    pcm = base64.b64decode(data)
+                except Exception:
+                    continue
+                if self.is_stopped:
+                    return
+                buffer.extend(pcm)
+                # Hand audio to the playback queue in bounded pieces so
+                # playback starts as soon as the first events arrive.
+                if len(buffer) >= 24000:  # ~0.5 s of 24 kHz s16 mono
+                    await self._playback_queue.put((self.stream_sample_rate, bytes(buffer)))
+                    buffer = bytearray()
+        if buffer and not self.is_stopped:
+            await self._playback_queue.put((self.stream_sample_rate, bytes(buffer)))
+
+    # ------------------------------------------------------------------
+    # Playback
+    # ------------------------------------------------------------------
+
+    def _ensure_worker(self) -> None:
+        if self._playback_worker_task is None:
+            self._playback_worker_task = asyncio.create_task(self._playback_worker())
+
+    async def _ensure_pacat(self, rate: int) -> None:
+        """Ensure a pacat process is running at the requested sample rate."""
+        process = self._current_process
+        if process is not None and process.returncode is None and self._process_rate == rate:
+            return
+        if process is not None:
+            await self._close_process(process)
+            self._current_process = None
+
+        cmd = ["pacat", "--format=s16le", f"--rate={rate}", "--channels=1"]
+        if self.sink_name:
+            cmd.extend(["--device", self.sink_name])
+
+        self._current_process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.DEVNULL,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        self._process_rate = rate
+        logger.debug(f"Started pacat at {rate} Hz on sink '{self.sink_name}'")
+
+    async def _close_process(self, process: asyncio.subprocess.Process) -> None:
+        try:
+            if process.stdin:
+                process.stdin.close()
+            if process.returncode is None:
+                process.terminate()
+                try:
+                    await asyncio.wait_for(process.wait(), timeout=1.0)
+                except asyncio.TimeoutError:
+                    process.kill()
+                    await process.wait()
+        except Exception:
+            pass
+
+    async def _playback_worker(self):
+        """Background worker that plays queued PCM sequentially."""
+        try:
+            while True:
+                rate, pcm = await self._playback_queue.get()
+                try:
+                    if self.is_stopped:
+                        continue
+
+                    await self._ensure_pacat(rate)
+
+                    process = self._current_process
+                    if process and process.stdin:
+                        try:
+                            process.stdin.write(pcm)
+                            await process.stdin.drain()
+                        except (BrokenPipeError, ConnectionResetError):
+                            # pacat died; re-init on the next queued piece
+                            self._current_process = None
+                finally:
+                    self._playback_queue.task_done()
+        except asyncio.CancelledError:
+            if self._current_process:
+                await self._close_process(self._current_process)
+                self._current_process = None
+            while not self._playback_queue.empty():
+                try:
+                    self._playback_queue.get_nowait()
+                    self._playback_queue.task_done()
+                except asyncio.QueueEmpty:
+                    break
+        except Exception as e:
+            logger.error(f"Error in playback worker: {e}")

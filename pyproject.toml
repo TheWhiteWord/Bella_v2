@@ -5,9 +5,9 @@ description = "Bella Voice Assistant"
 readme = "README.md"
 requires-python = ">=3.11,<3.12"
 dependencies = [
+    "numpy>=2.2.4",
     "aiofiles>=25.1.0",
     "aiohttp>=3.13.3",
-    "faster-whisper>=1.2.1",
     "httpx>=0.28.1",
     "jinja2>=3.1.6",
     "loguru>=0.7.3",
@@ -16,11 +16,6 @@ dependencies = [
     "pyqt5>=5.15.11",
     "python-dotenv>=1.2.2",
     "rich>=14.3.3",
-    "soundfile>=0.13.1",
-    "torch==2.6.0",
-    "torchaudio==2.6.0",
-    "transformers==4.46.3",
     "typer>=0.24.1",
-    "chatterbox-tts",
     "setuptools<70",
 ]

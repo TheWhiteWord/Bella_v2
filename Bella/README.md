@@ -1,114 +1,111 @@
-# Bella - Voice Assistant with GUI
+# Bella - Realtime Voice Assistant
 
-A modern voice assistant that features both a graphical user interface and command-line interface. Bella uses local LLMs via Llama.cpp, high-quality Chatterbox-Turbo TTS for speech synthesis with zero-shot voice cloning, and Whisper for speech recognition.
+Bella is a realtime voice-chat application: it records your speech, transcribes
+it, thinks, and talks back — with a live waveform visualizer alongside.
+
+Bella is a pure client: it runs **no models itself**. Chat, text-to-speech and
+speech recognition are served by external OpenAI-compatible inference endpoints
+(e.g. [llama-swap](https://github.com/mostlygeek/llama-swap) fronting
+llama.cpp / audio.cpp servers). Model loading, GPU memory, swapping and
+lifecycle management all belong to the inference plane — Bella just connects,
+discovers what is available, and uses it.
 
 ## Features
 
-- **Dual Interface:** Choose between an intuitive GUI or efficient CLI mode
-- **Local Processing:** Runs entirely on your local machine with no cloud dependencies
-- **High-Quality TTS:** Chatterbox-Turbo TTS provides natural-sounding speech with native paralinguistic support
-- **Zero-Shot Voice Cloning:** Clone target voices using short audio references
-- **Accurate Speech Recognition:** Whisper-based STT with voice activity detection
-- **Waveform Visualization:** Real-time audio visualization during playback
-- **PulseAudio/PipeWire Integration:** Uses native Linux audio subsystem for I/O
+- **Endpoint-driven:** connects to any OpenAI-compatible chat, TTS and STT
+  endpoints; only lets you select models the endpoint actually exposes
+  (`GET /v1/models`)
+- **Streaming TTS:** consumes SSE `speech.audio.delta` PCM events and plays
+  them as they arrive for low first-word latency (whole-file WAV fallback for
+  endpoints without streaming)
+- **Remote STT:** recorded clips are transcribed via
+  `POST /v1/audio/transcriptions`
+- **Sentence chunking:** long responses are synthesized and played chunk by
+  chunk, not whole
+- **Waveform Visualization:** real-time audio visualization during playback
+- **PulseAudio/PipeWire Integration:** native Linux audio I/O
 
 ## Getting Started
 
 ### Prerequisites
-- Python 3.10+
-- Conda environment (recommended)
+
+- Python 3.11
 - PulseAudio or PipeWire for audio I/O
-- Llama.cpp for local LLM support
+- A running OpenAI-compatible inference endpoint serving:
+  - `POST /v1/chat/completions`
+  - `POST /v1/audio/speech` (and optionally `GET /v1/audio/voices`)
+  - `POST /v1/audio/transcriptions`
 
 ### Installation
 
-1. **Set up the conda environment:**
+1. **Set up the environment** (from the repository root):
+
    ```bash
-   conda env create -f environment.yml
-   conda activate bella
+   uv sync          # or: pip install -r requirements.txt
    ```
 
-2. **Run Llama.cpp server:**
+2. **Configure the endpoints:**
+
    ```bash
-   # Use the provided startup script
-   ./start_bella_llama.sh
+   cp .env.example .env
+   # then edit .env: base URL, chat/TTS/STT model ids, TTS voice
    ```
+
+   Model ids must match the endpoint's `GET /v1/models` listing. Bella
+   validates them at startup and lists what is available if something is off.
 
 3. **Launch the application:**
+
    ```bash
-   # GUI Mode
-   python launcher.py --gui
-   
-   # CLI Mode
-   python launcher.py
+   python main.py
    ```
-
-## Usage
-
-### GUI Mode
-
-The graphical interface provides an intuitive way to interact with the voice assistant:
-
-1. **Voice Chat:** The assistant begins listening automatically - just speak!
-2. **Context Loading:** Drag and drop any .txt file to provide context for more informed responses
-3. **Read Context:** Have the assistant read your documents aloud
-4. **Audio Download:** Save synthesized speech as WAV files
-
-For detailed information about GUI usage, see [GUI_README.md](/doc/GUI_README.md).
-
-### CLI Mode
-
-The command-line interface provides a more streamlined experience:
-
-1. **Start the assistant:** `python launcher.py`
-2. **Speak when prompted:** The assistant indicates when it's listening
-3. **Get responses:** The assistant processes your speech and responds automatically
 
 ### Command-Line Options
 
 ```bash
-python launcher.py [options]
+python main.py [options]
 
 Options:
-  --gui               Start in GUI mode (default is CLI mode)
-  --model MODEL       Specify which LLM to use
-  --sink SINK         Specify PulseAudio sink name for audio output
+  --model MODEL       Chat model id to use (default: BELLA_CHAT_MODEL from .env)
+  --sink SINK         PulseAudio sink name for audio output
   --list-devices      List available audio output devices and exit
+  --no-visualizer     Do not launch the Bella Voice Visualizer window
 ```
+
+## Usage
+
+1. Bella validates the endpoints and speaks a welcome message.
+2. Speak when it prints "Waiting for voice..."; a 2-second pause ends your
+   turn.
+3. Say "exit" to end the session.
+
+## Configuration reference (`.env`)
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `BELLA_BASE_URL` | Base URL for all services | `http://localhost:8080/v1` |
+| `BELLA_CHAT_BASE_URL` | Override for the chat endpoint | — |
+| `BELLA_TTS_BASE_URL` | Override for the TTS endpoint | — |
+| `BELLA_STT_BASE_URL` | Override for the STT endpoint | — |
+| `BELLA_CHAT_MODEL` | Chat model id | — |
+| `BELLA_TTS_MODEL` | TTS model id | — |
+| `BELLA_TTS_VOICE` | TTS voice name | — |
+| `BELLA_TTS_SAMPLE_RATE` | Sample rate of streamed TTS PCM | `24000` |
+| `BELLA_STT_MODEL` | Transcription model id | — |
 
 ## Components
 
-- **BackendAdapter:** Bridges GUI and async backend components
-- **BufferedRecorder:** Handles audio recording with VAD
 - **AudioSessionManager:** Manages speech processing sessions
-- **ChatterboxTTSWrapper:** Provides high-quality text-to-speech with voice cloning
-- **VoiceAssistantGUI:** Implements the graphical interface
+- **BufferedRecorder:** Handles audio recording with VAD
+- **RemoteTTS / RemoteSTT:** HTTP clients for the TTS/STT endpoints
+  (`src/inference/`)
+- **llama_client / chat_manager:** Chat completion flow against the endpoint
 
-## Technical Details
+## Testing
 
-- **Speech Recognition:** Whisper model for accurate transcription
-- **LLM Integration:** Local models via Llama.cpp
-- **Text-to-Speech:** Chatterbox-Turbo TTS with zero-shot voice cloning
-- **Audio I/O:** PulseAudio/PipeWire for native Linux audio support
-- **Threading Model:** Mix of threading and asyncio for responsiveness
-
-## Documentation
-
-- [GUI Guide](/doc/GUI_README.md) - User guide for the graphical interface
-- [Dev Documentation](/doc/Dev/Dev.md) - Technical details for developers
-- [Chatterbox TTS](https://github.com/resemble-ai/chatterbox) - Information about the TTS system
-- [Llama.cpp Integration](/doc/llama-cpp/README.md) - Details on LLM integration
-
-## Contributing
-
-Feel free to submit issues, fork the repository and send pull requests!
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Acknowledgments
-
-- [Chatterbox TTS](https://github.com/resemble-ai/chatterbox) for high-quality speech synthesis
-- [OpenAI's Whisper](https://github.com/openai/whisper) for speech recognition
-- [Llama.cpp](https://github.com/ggerganov/llama.cpp) for local LLM support
+```bash
+# from the repository root
+pytest Bella/tests/inference            # unit tests (mocked HTTP)
+python Bella/tests/inference/mock_endpoint.py &   # plus the live smoke test:
+.venv/bin/python Bella/tests/inference/smoke_e2e.py
+```
