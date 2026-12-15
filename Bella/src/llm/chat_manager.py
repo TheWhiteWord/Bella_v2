@@ -5,8 +5,46 @@ handling conversation context and model management.
 """
 
 from .config_manager import PromptConfig
-from .llama_client import generate
+from .llama_client import generate, generate_stream
 from ..inference import config as endpoint_config
+
+
+async def stream_chat_response(
+    user_input: str,
+    history_context: str,
+    model: str = None,
+    timeout: float = 20.0
+):
+    """Stream a chat response as clean text deltas.
+
+    Thin streaming twin of generate_chat_response(): same prompt
+    construction (history + system prompt), but yields the visible
+    deltas as they arrive via generate_stream.
+
+    Errors pass through unconverted — unlike the non-streaming sibling,
+    which returns friendly strings. The streaming consumer must
+    distinguish a clean end from a failed stream (spec edge cases).
+
+    Args:
+        user_input (str): User's input text
+        history_context (str): Previous conversation history
+        model (str, optional): Model to use for generation. If None, uses BELLA_CHAT_MODEL from config
+        timeout (float): Maximum time to wait for the stream
+
+    Yields:
+        str: Clean visible text deltas
+    """
+    if model is None:
+        model = endpoint_config.chat_model()
+    prompt_config = PromptConfig()
+    system_prompt = prompt_config.get_system_prompt()
+    async for delta in generate_stream(
+        prompt=f"Given this conversation history:\n{history_context}\n\nRespond to: {user_input}",
+        model=model,
+        system_prompt=system_prompt,
+        timeout=timeout
+    ):
+        yield delta
 
 
 async def generate_chat_response(

@@ -34,7 +34,8 @@ below are verified against the current tree.
     (verified bug)**; no other behavior change.
   - Ships flag-independent (strict improvement on both paths).
 
-- [ ] **PH2 — Streaming chat layer** (spec design pieces 1-2)
+- [x] **PH2 — Streaming chat layer** (spec design pieces 1-2) — done 2026-12-16,
+  73 tests green; see `phases/PH2-streaming-chat-layer.md` and NOTES.md.
   - `generate_stream(...)` in `Bella/src/llm/llama_client.py`: same
     request construction as `generate` but `stream=True`, async
     generator; skip empty deltas and `content=None` chunks [R2 5.3];

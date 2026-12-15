@@ -79,3 +79,24 @@ phase-level entries of its own phase and every earlier phase.
   client, add the same header.
 - `pyproject.toml` pythonpath now includes `Bella/tests/inference`
   (for importing `mock_endpoint` from other test dirs).
+
+### PH2TSK3 — stream_chat_response
+
+- `CHAT_REQUESTS` on the mock records every chat completion body
+  (newest last) — future consumer tests can assert prompt/model the
+  same way.
+
+### PH2 (phase-level, forward-looking)
+
+- PH4 entry point: `stream_chat_response(user_input, history_context,
+  model=None, timeout=20.0)` from `src.llm.chat_manager` — an async
+  generator of clean deltas that RAISES on failure (never error
+  strings). The consumer must: catch, speak-what-arrived, append
+  accumulated text to history in a `finally`, and rely on task
+  cancellation to close the HTTP stream (the generator's `finally`
+  already closes stream + client).
+- Stream timeout (60 s default in `generate_stream`, 20 s via the
+  wrapper) wraps the WHOLE stream, including the consumer's
+  processing time between yields — same semantics as today's
+  full-response wait. If PH4 wants per-delta idle timeouts instead,
+  that is a change to `generate_stream`, decide then.

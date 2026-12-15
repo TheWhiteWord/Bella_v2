@@ -3,8 +3,6 @@ import asyncio
 
 import pytest
 
-from mock_endpoint import MockEndpoint
-
 from src.llm.llama_client import ThinkStripFilter, generate_stream
 
 # ----------------------------------------------------------------------
@@ -80,16 +78,6 @@ def test_filter_flush_discards_partial_tag():
 # ----------------------------------------------------------------------
 # generate_stream against the mock endpoint
 # ----------------------------------------------------------------------
-
-@pytest.fixture()
-def mock_chat(monkeypatch):
-    """A running mock endpoint wired into the endpoint configuration."""
-    server = MockEndpoint().start()
-    monkeypatch.setenv("BELLA_BASE_URL", server.base_url)
-    monkeypatch.setenv("BELLA_CHAT_MODEL", "mock-chat")
-    yield server
-    server.stop()
-
 
 @pytest.mark.asyncio
 async def test_stream_assembles_visible_text(mock_chat, monkeypatch):

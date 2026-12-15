@@ -30,11 +30,11 @@ chunker, no flag, no `main.py` changes: those are PH3/PH4.
   generator in `llama_client` mirroring `generate`'s request
   construction with `stream=True`; deltas pass through a stateful
   think-tag filter before being yielded.
-- [ ] **PH2TSK3 — `stream_chat_response`**: thin wrapper in
+- [x] **PH2TSK3 — `stream_chat_response`**: thin wrapper in
   `chat_manager` adding the existing prompt construction; raises
   through, does not convert errors to strings.
 
-## Phase exit criteria
+## Phase exit criteria (met 2026-12-16)
 
 - `generate_stream(...)` yields the visible content of a streaming
   response as clean deltas; thinking content never appears in any

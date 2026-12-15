@@ -74,5 +74,24 @@ conversion, no accumulation, no cleanup — the consumer owns those.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `stream_chat_response` in `chat_manager.py`: byte-identical prompt
+  construction to the sibling (`Given this conversation history:\n...
+  \n\nRespond to: ...` + `PromptConfig` system prompt), delegating to
+  `generate_stream`; errors pass through unconverted; no prints.
+- `generate_chat_response` untouched (diff: only the import line
+  extended to `generate, generate_stream`).
+- Mock addition: `CHAT_REQUESTS` (module-level list, newest last)
+  records every `/v1/chat/completions` body — this is how the tests
+  assert prompt construction and model resolution.
+- `mock_chat` fixture moved to `Bella/tests/llm/conftest.py` (shared
+  by both stream test files, no duplication).
+- Tests `test_chat_manager_stream.py` (6): prompt construction
+  (system message present, exact user-content format), default +
+  explicit model resolution, delta pass-through (>= 2 deltas),
+  think-tagged exclusion, error passthrough (raises).
+- Evidence: `uv run pytest` -> 73 passed, 2 deselected (live).
+- For PH4: consume `stream_chat_response` directly; it is the single
+  entry point the interaction loop needs. Nothing else in the chat
+  layer has to change for the consumer.

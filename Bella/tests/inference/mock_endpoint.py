@@ -35,6 +35,10 @@ VOICES = {"model": "pocket_tts", "voices": ["alba", "anna", "bella"]}
 # formats); tests override this per case via monkeypatch.
 CHAT_RESPONSE_TEXT = "This is a mock chat response with several words."
 
+# Chat request bodies seen by POST /v1/chat/completions, newest last;
+# tests read (and clear) this to assert prompt construction.
+CHAT_REQUESTS = []
+
 SAMPLE_RATE = 24000
 TONE_SECONDS = 0.2
 
@@ -127,6 +131,7 @@ class _Handler(BaseHTTPRequestHandler):
 
         elif self.path == "/v1/chat/completions":
             body = json.loads(raw)
+            CHAT_REQUESTS.append(body)
             if body.get("stream"):
                 # Same wire format as the OpenAI streaming API:
                 # chat.completion.chunk events a few characters each,
