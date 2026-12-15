@@ -40,12 +40,12 @@ or a reopened task), not as drive-by changes inside PH5 tasks.
   speaks): long-answer prompt with streaming ON then OFF, trace files
   collected and analyzed (overlap during generation, first-audio
   comparison, sequential-sum vs measured).
-- [ ] **PH5TSK3 — Jev contention re-measure + acceptance walk**: cls
+- [x] **PH5TSK3 — Jev contention re-measure + acceptance walk**: cls
   probe while streaming chat + TTS run concurrently; walk the spec's
   acceptance checklist with the collected evidence; record the
   acceptance verdict.
 
-## Phase exit criteria
+## Phase exit criteria (met 2026-12-15)
 
 - The spec's acceptance checklist walked item by item, each item
   marked with the evidence that proves it (trace files, measurements,

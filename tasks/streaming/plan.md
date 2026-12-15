@@ -89,7 +89,8 @@ below are verified against the current tree.
   - Exit: all four seam behaviors testable-green; flag OFF equals today
     except PH1's chunker fix.
 
-- [ ] **PH5 — Live verification & acceptance** (spec acceptance criteria)
+- [x] **PH5 — Live verification & acceptance** (spec acceptance criteria) — done 2026-12-15;
+  acceptance verdict: ALL criteria PASS (see `phases/task/PH5TSK3-jev-contention-acceptance.md`).
   - Run Bella with the trace panel (`--panel`) against the live plane;
     long-answer turns must show `tts.chunk` DURING generation.
   - Measure first audio: streaming vs flag-off on the same prompts;

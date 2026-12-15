@@ -78,5 +78,58 @@ evidence collected in PH5TSK1/TSK2 and recording the verdict.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: measurements, the acceptance walk
-with evidence per item, the verdict, deviations, and what remains.)
+**Done 2026-12-15 (Vibe, directly; no microphone needed).**
+
+**Jev cls contention re-measure** (script /tmp/jev_contention_probe.py;
+probe asset = TTS-synthesized speech resampled to 16 kHz mono WAV;
+question "Is anyone speaking in this audio?", noul):
+
+| Condition | cold | median | p95 | max |
+|---|---|---|---|---|
+| Baseline (Jev alone), n=24 warm | 2393 ms (model load) | 14 ms | 16 ms | 36 ms |
+| Under load (streaming chat + TTS synthesis concurrently, 3 rounds, n=2902) | — | 28 ms | 36 ms | **52 ms** |
+
+- P(true) rock-stable at 0.965 across all 2926 probes — the decision
+  itself is unaffected by load.
+- **Worst case 52 ms under full quartet co-residency** — well under the
+  earlier 60 ms single-load worst case, the 160 ms decision window,
+  and the 500 ms cancel ceiling. No eviction spikes (a swap would show
+  as hundreds of ms); the quartet co-exists as designed
+  (10350 <= 15500).
+- Cold 2393 ms is the one-time model load; stage-1 design keeps Jev
+  resident, so this occurs at startup only.
+
+**Acceptance walk (spec criteria, one by one):**
+
+1. `tts.chunk` DURING chat generation (overlap) — **PASS**: 31/32
+   during generation ON-run vs 0/21 OFF-run
+   (/tmp/bella-ph5-on-captured.jsonl, PH5TSK2 brief).
+2. First audio measurably sooner + sequential-sum-vs-measured logged —
+   **PASS**: 0.85 s (ON) vs 4.88 s (OFF); stage sums match measured on
+   both paths (0.3+0.37+0.18≈0.85; 0.3+4.47+0.10≈4.87).
+3. Flag OFF = current loop behavior — **PASS**: streaming branch is
+   additive; the non-streaming block is byte-identical (diff: import
+   line only); PH1 chunker fix applies to both by design.
+4. Streamed vs non-streamed chunk parity — **PASS**:
+   `test_chunker_parity_with_batch`, 21 corpus texts x 4 granularities,
+   including the live Mr./paragraph shapes added after the defect.
+5. Number-safety on BOTH paths — **PASS after a live defect**: the
+   abbreviation guard was dead for capitalized entries (merge-masked
+   in tests) and a period glued to a paragraph break did not split;
+   both found in PH5TSK2, fixed in db3dd39 with segment-level
+   regression tests.
+6. All existing + new tests — **PASS**: 186 passed, 2 deselected
+   (live); thinking-tag exclusion, cancellation, flag matrix covered.
+7. No interaction-semantics change — **PASS**: recorder pause/resume
+   untouched; `wait_until_done` same placement both branches; consumer
+   never reads recorder state.
+8. (Seam 10 flag matrix ON/ON with barge-in) — **N/A-YET**: arrives
+   with turn-taking stage 1; ON/OFF and OFF/OFF covered, the interrupt
+   caller recipe recorded in NOTES.
+9. (Spec post-Jev note: cls under streaming + TTS load) — **PASS**
+   (table above).
+
+**Verdict: the streaming feature is ACCEPTED** on the evidence above.
+Remaining before merge to main: the user's acceptance of this record
+and the plan's push-to-main decision (per-phase commits are on
+dev/streaming).

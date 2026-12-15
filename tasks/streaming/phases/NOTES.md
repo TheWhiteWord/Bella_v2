@@ -203,6 +203,22 @@ phase-level entries of its own phase and every earlier phase.
 - Lesson recorded: boundary-behavior changes must be tested at the
   segment level; merged chunk output hides them.
 
+### PH5TSK3 — Jev contention re-measure + acceptance walk
+
+- **Jev cls under quartet load: median 28 ms, p95 36 ms, MAX 52 ms**
+  (n=2902 probes during 3 rounds of concurrent streaming chat + TTS
+  synthesis) vs warm baseline 14 ms. P(true) 0.965 throughout. Cold
+  2393 ms = one-time model load (Jev stays resident in stage 1).
+  Comfortably inside the 160 ms decision window and the 500 ms cancel
+  ceiling; no eviction spikes — quartet co-residency confirmed live.
+- Probe payloads: the plane's TTS is voice-clone based — the voice is
+  `clara` (from .env), and `response_format`/`stream_format` are
+  mutually exclusive (both keys together -> 500).
+- **Spec acceptance: ALL criteria PASS** (walk in the task's final
+  brief; criterion 5 after the live Mr.-chunk defect, fixed db3dd39;
+  the ON/ON barge-in cell is N/A until turn-taking stage 1).
+  Feature verdict: ACCEPTED.
+
 ### PH5TSK1 — flag docs + live smoke
 
 - Docs shipped: `.env.example` + README table row for
