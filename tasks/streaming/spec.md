@@ -157,6 +157,13 @@ barge-in behavior:
 6. **Chunk granularity is interrupt cost**: finer chunks = faster first
    audio AND less synthesized-but-unheard audio discarded on barge-in;
    the 35-char merge already lands in a good place.
+7. **Decoupled from recorder state**: the streaming consumer must not
+   assume the recorder is paused while it consumes — turn-taking stage 1
+   un-pauses the recorder during playback, and the consumer must behave
+   identically either way (see tasks/turn-taking/approach-assessment.md).
+8. **Epoch/turn-id is loop-level state**: owned by the interaction loop,
+   shared with any future interrupt source — not private to the streaming
+   consumer.
 
 Explicitly out of scope for this feature: VAD during playback, any
 endpointing change, echo gating — only the seams above.
