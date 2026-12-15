@@ -75,13 +75,37 @@ Touches the loop core — hence last, with containment:
 
 ### Turn-taking (priority 3)
 
+- **Qwen-Audio-Jev-Tiny** (audio.cpp `qwen_audio_jev` family, task `cls`;
+  HF: FunAudioLLM/Qwen-Audio-3.1-Jev-Tiny) — the plane-native option and
+  the strongest candidate for stage 2. A tiny audio-decision model
+  (5-layer audio encoder + Qwen3.5-0.8B backbone + three decision heads)
+  that answers questions about audio as probability / label choice /
+  rating. Served by the same audiocpp_server as everything else on the
+  plane (another opt-in model entry, ~1 GiB class at Q8). Streaming mode:
+  mono 16 kHz PCM in, one decision per 160 ms window — real-time.
+  - Endpointing (stage 2): ask "Has the speaker finished their current
+    conversational turn?" over a rolling window — audio-native EOU
+    (prosody + content), unlike LiveKit's transcript-based detector.
+  - Barge-in (stage 1): "Is anyone speaking in this audio?" streams at
+    97.5-98% VAD accuracy — a candidate replacement for webrtcvad
+    during playback, no Silero needed.
+  - Bonus capabilities: speaker verification (two-recording comparison —
+    "is this Davide?"), language ID, ratings.
+  - Measured (audio.cpp, RTX 5090, upstream tutorial set): yes/no 80%,
+    streaming VAD 97.5-98%, Q8 matches BF16 on all 100 offline
+    decisions — Q8 quantization is safe.
+  - Caveats: CC BY-NC-SA 4.0 (non-commercial — fine for Bella); EOU
+    accuracy on our real conversations needs evaluation against the
+    fixed 1.5 s timer; the server-side HTTP route for task cls is not
+    yet verified (doc shows CLI).
 - **livekit/turn-detector** (Hugging Face, open weights) — small
   end-of-utterance (EOU) model for semantic endpointing: watches the
   transcript stream and answers "is the user done?". In LiveKit's
   architecture it pairs with Silero VAD: VAD handles interruption
   triggering, the model provides the semantic commit signal — exactly our
   stage 1 / stage 2 split. Runs locally; a mini variant exists as
-  fallback.
+  fallback. Text-based (reads transcripts) — the Jev model above reads
+  audio directly.
 - **LiveKit blog series** — "Turn detection for voice agents" (VAD vs
   endpointing vs model-based), "Solving end-of-turn detection v1.0",
   "phrase endpointing" technique. The primer for stage 2 design.
