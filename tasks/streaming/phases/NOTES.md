@@ -189,9 +189,22 @@ phase-level entries of its own phase and every earlier phase.
 - REAL streaming turns already captured in the smoke trace
   (/tmp/bella-smoke-trace.jsonl): first_token 40/30/44 ms; three
   turns, all `stream.complete complete=true`. The pipeline works live.
-- For PH5TSK2: Bella was left RUNNING (user mid-conversation) — the
-  comparison run needs a relaunch with `BELLA_STREAM_CHAT=0` and a
-  fresh `BELLA_TRACE_FILE`; the smoke trace can serve as the ON-side
-  evidence if its prompts were long enough (the captured turns were
-  SHORT conversational replies — long-answer prompts still needed for
-  the overlap measurement).
+
+### PH5TSK2 — live voice verification
+
+- **First audio measured (same prompt, ON vs OFF): 0.85 s vs 4.88 s
+  (5.7x faster streaming)**; overlap 31/32 tts chunks during
+  generation ON, 0/21 OFF. Sequential-sum attribution matches measured
+  on both paths (R2 §4.4).
+- **Trace-reading rule for PH5TSK3 and the panel**: a `tts.chunk`
+  event's timestamp is the chunk's synthesis COMPLETION, not first
+  audio; first audio = event t − chunk synth ms + ttft ms. Reading
+  event times as first audio overstates latency by the chunk
+  synthesis duration (measured: +8.44 s event vs +0.85 s actual audio).
+- Model variance between runs (58 s vs 4.5 s generation) is persona
+  randomness, not a pipeline variable; the overlap ratio is the
+  robust comparison metric.
+- Operational: llama-swap evicted Bella's whole quartet when a
+  35B claimed the GPU mid-test (ai-artist Hermes routine) — warmups
+  queue behind the swap, appearing as a hang. Check
+  `llama-swap.log` eviction lines + nvidia-smi before debugging Bella.

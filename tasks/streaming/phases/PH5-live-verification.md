@@ -36,7 +36,7 @@ or a reopened task), not as drive-by changes inside PH5 tasks.
   gain `BELLA_STREAM_CHAT`; `-m live` suite green; the app boots
   against the plane with `--panel` (welcome plays, loop enters
   LISTENING, clean shutdown).
-- [ ] **PH5TSK2 — live voice verification** (USER IN THE LOOP: Davide
+- [x] **PH5TSK2 — live voice verification** (USER IN THE LOOP: Davide
   speaks): long-answer prompt with streaming ON then OFF, trace files
   collected and analyzed (overlap during generation, first-audio
   comparison, sequential-sum vs measured).

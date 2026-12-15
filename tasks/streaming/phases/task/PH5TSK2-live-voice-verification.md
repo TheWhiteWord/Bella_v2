@@ -95,5 +95,34 @@ Analysis (the deliverable):
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, evidence collected,
-measurements, deviations, and anything the next phases must know.)
+**Done 2026-12-15 (Vibe orchestrating, Davide at the mic).**
+
+Runs (same prompt "tell me a long story about a lighthouse keeper",
+Bella's persona produced different-length stories in the two runs —
+model variance, noted, not a pipeline variable):
+
+| Metric (story turn, from end of user speech) | Streaming ON | Streaming OFF |
+|---|---|---|
+| Chat generation | streamed, 32 chunks, ended +57.97 s | one shot, 4471 ms |
+| `tts.chunk` events during generation | **31 of 32** | 0 of 21 |
+| First audio (tts.chunk t − chunk synth ms + ttft) | **~0.85 s** | **~4.88 s** |
+| Attribution (sequential-sum vs measured) | 0.3 pause + 0.37 first sentence + 0.18 ttft ≈ 0.85 ✓ | 0.3 pause + 4.47 chat + 0.10 ttft ≈ 4.87 ✓ |
+| Total turn | 263 s (epic story) | 217 s |
+
+- **First audio: 0.85 s vs 4.88 s — 5.7x faster with streaming**, and
+  the sequential sums match the measured values on both paths (R2
+  §4.4 attribution holds exactly).
+- The ON run's first `tts.chunk` EVENT fires at +8.44 s — that is the
+  first chunk's synthesis COMPLETION (7769 ms synthesis of a long
+  first chunk); audio started at +0.85 s because TTS SSE deltas play
+  as they arrive. Analysis must never read the event time as first
+  audio (recorded for future trace reading).
+- Panel observation (Davide): `chat.chunk` lines visible during
+  generation with `tts.chunk` interleaved — the overlap is visible in
+  the panel, not just in the JSONL.
+- Interference handled: an ai-artist Hermes cron routine claimed the
+  GPU mid-session (35B evicted Bella's quartet); test paused, routine
+  completed, rerun clean. llama-swap's eviction log confirmed the
+  mechanism.
+- Trace files: /tmp/bella-ph5-on-captured.jsonl (81 events),
+  /tmp/bella-ph5-off-captured.jsonl (37 events).
