@@ -111,3 +111,9 @@ memories/
 !doc/
 !*.md
 !LICENSE
+
+# Spike C evaluation corpus: audio and raw results are local-only;
+# the manifest (MANIFEST.md, labels.json) and the summary
+# (evaluation_summary.json) are committed.
+tasks/turn-taking/research/corpus/*.wav
+tasks/turn-taking/research/corpus/evaluation_results.json
