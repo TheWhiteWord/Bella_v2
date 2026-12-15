@@ -72,7 +72,55 @@ HTTP transport. Two candidate paths, both pending verification:
 Spike A reports on (ii)'s feasibility; Spike C measures (i)'s accuracy
 with the CLI before any server involvement.
 
-### HARD BLOCKER: plane runtime predates Jev (found 2026-12-15, live-probed)
+### Spike A results (research survey, 2026-12-15 — research/jev-http-route-survey.md)
+
+Upstream main @ d6ee955c (2026-12-15), verified against tagged releases:
+
+- **Minimum server for Jev: v0.9.8** (PR #1530, merged 2026-12-03; the spec
+  file is absent in v0.9.7). Latest stable tag: v0.9.8 (2026-12-08); the
+  -mr3-acemusic tag is a themed feature release. Upstream publishes NO
+  binaries — source build only.
+- **Stage 2 GO (route confirmed)**: POST /v1/tasks/run with
+  `request.audio_base64` (raw base64 WAV — NOT a data: URI; the decoder
+  does not strip prefixes) + `request.text` (the question) +
+  `options.decision_type: noul`. Response carries
+  `custom_schema_output.schema = qwen_audio_jev.decision.v1` with
+  `answers[q1].noul = P(true)` and `timing.wall_ms`. Exactly the stage-2
+  pattern: one decision per candidate turn-end.
+- **Stage 1 over streaming mode: NOT reachable via HTTP.**
+  `/v1/tasks/stream` is response-streaming only — the full WAV is uploaded
+  up front (audio_base64 is IGNORED there); audio must be a server-local
+  path. There is no /v1/tasks/live route and none planned (checked OpenAPI
+  list, dispatcher, issues). The live routes are ASR/speech-shaped and
+  fail for cls models. So Jev's 160 ms streaming mode is usable only via
+  the in-process C++ API — not from a Python HTTP client.
+- **Stage 1 remaining path: rolling offline windows** over
+  /v1/tasks/run (base64 1-2 s WAV every 300-500 ms). Wire cost ~32-64 KB
+  per request. Accuracy of OFFLINE windows is the open question
+  (upstream measured 80% offline yes/no vs 97.5-98% streaming VAD) —
+  Spike C measures it on real audio once the new server runs.
+- Traps documented: options values arrive as strings (booleans as
+  "true"); unknown options are 400 with a pointer to
+  model_specs/qwen_audio_jev.json; context_size 2048 default (max 8192)
+  bounds question+audio tokens; offline audio beyond 60 s uses windowed
+  encoding and must still fit the context.
+- Our downloaded Q8 GGUF is self-describing (embeds the model spec), so
+  a v0.9.8 server can load it via --model/--family/--task flags with no
+  sidecar files.
+
+### Update decision (2026-12-15)
+
+User decision: update audio.cpp to latest stable (v0.9.8), official
+source build. Build underway from the v0.9.8 tag
+(ENGINE_ENABLE_CUDA, CUDA_GRAPHS, AUDIOCPP_DEPLOYMENT_BUILD,
+arch 89 = RTX 4070 Ti SUPER, 16 cores). Verification sequence before the
+plane's binary is touched: spare-port Jev instance -> cls wire-format
+probe -> latency at rest -> latency under TTS load -> rolling-window
+accuracy on real audio -> trio regression check (STT/TTS entries with
+the new binary on spare ports) -> swap into
+/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server -> Bella warmup sanity.
+
+### Hard blocker record (2026-12-15, pre-update — resolved by the update above)
 
 - The plane (llama-swap :8080, started 2026-12-15 18:28) fronts ALL audio
   services with /mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server — build
@@ -91,8 +139,6 @@ with the CLI before any server involvement.
   build replaces the binary, rerun: spare-port server with the model, then
   /v1/tasks/run wire-format probe, latency at rest and under TTS load, and
   the accuracy harness.
-- Spike A (researcher, running) is expected to return the minimum audio.cpp
-  version for qwen_audio_jev and the upgrade/install path.
 
 ### Cut (with reasons)
 
