@@ -177,3 +177,7 @@ phase-level entries of its own phase and every earlier phase.
   task; if the CALLER itself gets cancelled mid-`cancel_turn_task`
   that cancellation is absorbed — acceptable for loop-shutdown use;
   revisit if the future interrupt caller runs in a cancellable task.
+
+## PH5 — Live verification & acceptance
+
+(No entries yet.)
