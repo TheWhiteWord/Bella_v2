@@ -1,8 +1,9 @@
 # Spec: LLM -> TTS streaming (roadmap priority 1)
 
-Status: DRAFT (research tasks in flight; sections marked [research] will be
-refined from `research/realtimetts-streaming-pattern.md` and
-`research/streaming-cascade-patterns.md` when they land)
+Status: DRAFT v2 — research landed (see `research/`); sections that cite it
+are marked [R1] (realtimetts-streaming-pattern.md) / [R2]
+(streaming-cascade-patterns.md). Findings were measured by the researcher
+against pinned upstream commits and our own code, not inferred.
 
 ## Problem
 
@@ -55,22 +56,48 @@ pytest-asyncio strict mode, `-m live` deselected by default.
 
 ## Proposed design
 
-Four pieces, all additive:
+Five pieces, all additive:
 
+0. **Fix the batch chunker first** [R2 — verified bug]: our
+   `split_text_into_chunks` is not number-safe
+   (`"The price is 3.5 dollars per unit. That is cheap and fair."`
+   -> `['The price is 3. 5 dollars per unit.', ...]`, measured on the
+   current code) and has no max-length fallback (a 300-char unpunctuated
+   clause is one chunk). R2's recommendation, adopted: add
+   number/abbreviation guards (period splits only when followed by
+   whitespace; abbreviation shortlist) and a max-length fallback
+   (~200-300 chars, cut at the safest boundary scanning backwards) to the
+   BATCH function, with regression tests, BEFORE the incremental chunker
+   exists. Parity is then against the fixed function — better chunking on
+   both paths, not faithful reproduction of the bug.
 1. **Streaming chat generation** — `llama_client.generate_stream(...)`: same
    request construction as `generate` (model resolution, system prompt,
    reasoning_effort) but `stream=True`, yielding text deltas as an async
-   generator. Thinking-tag handling must be incremental (see Edge cases).
+   generator. Skip empty deltas and `content=None` chunks [R2 5.3].
+   Thinking-tag handling must be incremental (see Edge cases).
 2. **Streaming chat manager variant** — `chat_manager.stream_chat_response(...)`:
    wraps `generate_stream` with the existing prompt construction (history +
    system prompt) so `main.py` can consume an async generator of deltas.
 3. **Incremental sentence chunker** — a small class (in `remote_tts.py` or a
    sibling module): `feed(text_delta) -> list[completed chunks]` plus
    `flush() -> final chunk`, implementing the same boundary and merge rules
-   as `split_text_into_chunks` (so streamed and non-streamed output chunk
-   identically). [research] Exact first-chunk strategy (flush first short
-   sentence immediately vs. wait for min-length merge) and max-length
-   fallback so audio never starves on long unpunctuated text.
+   as the (fixed) `split_text_into_chunks`. Research-resolved design [R1][R2]:
+   - Boundary rule: a terminator `.?!` (or newline) splits only when followed
+     by whitespace, end-of-buffer-with-more-coming, or a closing
+     quote/bracket (which joins the chunk) — the whitespace rule is what
+     keeps `3.5`, `v1.2.3`, `e.g.` intact [R2 1.2].
+   - HOLD a trailing delimiter run until known complete (else `...` splits
+     differently depending on delta size — measured parity bug [R2 1.3]).
+   - Merge short segments to MIN_CHUNK_LENGTH=35 (unchanged), strip segments
+     and join with exactly one space (parity fix #2 [R2 1.3]); cap merged
+     output at the same max as the batch function.
+   - First-chunk strategy: emit as soon as a chunk is complete — no
+     extra wait; the 35-char merge is the latency/prosody tradeoff we
+     already accept today [R1 first-audio, R2 1.7]. Optional
+     force-emit-on-word-count fallback can be a later knob, not v1.
+   - Proven achievable: R2 implemented a direct incremental version of the
+     algorithm and matched batch output on 9/9 cases with exactly the two
+     fixes above.
 4. **Streaming consumer in `main.py`** — behind a
    `BELLA_STREAM_CHAT` env flag (default ON, reversible via config, see
    Reversibility): iterate deltas -> feed chunker -> for each completed
@@ -79,6 +106,12 @@ Four pieces, all additive:
    response for history; on stream end, flush the chunker; then
    `wait_until_done()` as today. The non-streaming path stays as the
    fallback and for flag-off runs.
+   - Synthesis stays strictly sequential per chunk (Bella's current shape):
+     this is implicit backpressure — the LLM cannot run far ahead of TTS
+     [R2 3.3 recommends this as the sane default; R1 measured that
+     RealtimeTTS's own watermark backpressure is broken and does nothing].
+   - The consumer loop checks `tts_engine.is_stopped` between chunks (see
+     the cancellation seam below).
 
 ### Trace additions
 
@@ -86,23 +119,69 @@ Four pieces, all additive:
   headline metric.
 - `chat.chunk` events as each chunk is handed to TTS (so the panel shows
   generation and synthesis overlapping).
-- Existing `tts.chunk` events unchanged.
+- Existing `tts.chunk` events unchanged; R2 additionally recommends (plan
+  can adopt selectively): a `stream.complete` marker and chunk index on
+  events, so a truncated reply is visible as such.
+
+## Interaction with turn-taking (roadmap Priority 3)
+
+Streaming changes the substrate barge-in plugs into: today generation is
+FINISHED before playback, so `tts_engine.stop()` alone is a complete
+interrupt. After streaming, generation and playback overlap, and research
+[R1 cancellation, R2 §2] shows the failure mode to avoid: RealtimeTTS's
+`stop()` leaves the LLM producer running — wasted tokens, growing queue,
+tail audio after the interrupt. We therefore build the seam now, but no
+barge-in behavior:
+
+1. **One cancellable turn task**: the streaming consumer runs as an
+   `asyncio.Task`. A future interrupt = cancel that task + `tts.stop()` +
+   closing the LLM HTTP stream (all four resources of R2 §2.1: LLM stream,
+   TTS request, playback buffer, conversation state). v1 implements the
+   task seam + cooperative checks; the interrupt *caller* arrives with
+   stage 1.
+2. **Epoch/turn-id discipline** [R2 §2.4]: a stale turn's late chunks are
+   discarded at the source, so a cancelled turn cannot speak after a new
+   one starts (double-speak is a listed failure mode).
+3. **Interrupt = discard, never flush** [R2 §1.5]: on cancellation the
+   chunker's pending buffer is dropped, not spoken. Normal end flushes;
+   cancel discards — an asymmetry chosen deliberately (upstream does the
+   same).
+4. **Partial-response history policy**: when barge-in lands, history
+   should record what was actually spoken (append once, in a `finally`,
+   marked partial [R2 §2.3-2.4]). v1 keeps today's semantics (full
+   response plays, raw text stored); the consumer appends the accumulated
+   text in its `finally` so the seam exists.
+5. **`stop()` is a request, not a barrier** [R2 §2.3]: callers that need
+   a synchronous stop must await the turn task (with timeout). Design
+   the loop so the next turn cannot start while the old task is live.
+6. **Chunk granularity is interrupt cost**: finer chunks = faster first
+   audio AND less synthesized-but-unheard audio discarded on barge-in;
+   the 35-char merge already lands in a good place.
+
+Explicitly out of scope for this feature: VAD during playback, any
+endpointing change, echo gating — only the seams above.
 
 ## Edge cases
 
-- Thinking models: reasoning tokens must never reach the chunker/TTS.
-  Incremental equivalent of the current `think`-strip. [research] confirm
-  what upstream recommends for streamed reasoning.
+- Thinking models: reasoning tokens must never reach the chunker/TTS —
+  the incremental think-strip sits UPSTREAM of the chunker [R2 5.1];
+  a chunk boundary inside a thinking block must never be spoken.
 - Asterisk-pair spanning a chunk boundary in `clean_response_for_tts`
-  (stateless regex per chunk) — accept minor residual asterisks or buffer;
-  decide in plan.
-- Stream/endpoint error mid-generation: speak what already arrived, record
-  the full accumulated text in history; no worse than today's error path.
-- Empty stream: behave like today's empty-response branch.
-- Interrupt (`tts_engine.stop()`): stop consuming deltas — loop already has
-  `is_stopped` semantics on the TTS side; consumer must check it.
-- History must contain the FULL response text (cleaned or raw — decide in
-  plan; today raw `response` is stored).
+  (stateless regex per chunk) — accept minor residual asterisks in v1
+  (rare in practice, harmless to TTS); revisit only if observed live.
+- Stream/endpoint error mid-generation: speak what already arrived,
+  record the accumulated text in history, mark the turn incomplete in
+  the trace (`stream.complete=false` [R2 §1.5]); no worse than today's
+  error path.
+- Empty stream: behave like today's empty-response branch; never send an
+  empty TTS request.
+- Missing end sentinel: the consumer must always terminate on normal end,
+  error, or cancel (task cancellation + `finally`), never hang waiting
+  for deltas [R2 §5.3].
+- Interrupt (`tts_engine.stop()`): consumer stops consuming between
+  chunks and the LLM HTTP stream is closed (see turn-taking seam).
+- History must contain the FULL accumulated response text, raw —
+  unchanged from today (decision recorded; revisit with barge-in).
 
 ## Reversibility
 
@@ -110,27 +189,48 @@ Four pieces, all additive:
   back to OFF = byte-for-byte today's loop. Reverting is a config change,
   not a code change (same containment philosophy as roadmap Priority 3's
   `BELLA_BARGE_IN`).
+- Implementation follows the existing convention: a `stream_chat()` accessor
+  in `Bella/src/inference/config.py` beside `chat_effort()` (dotenv-loaded,
+  truthy check), documented in the module's env-var docstring.
 - Non-streaming code paths remain intact and exercised by tests.
+- The batch chunker fix (piece 0) intentionally ships inside the flag-on
+  world too: it corrects number-safety on both paths and its regression
+  tests are flag-independent. Flag OFF then differs from today's main only
+  by the fixed chunking (a strict improvement, not a behavior risk).
 
 ## Acceptance criteria
 
 - [ ] Trace panel shows `tts.chunk` events DURING chat generation for long
       answers (overlapping timeline), not only after it.
 - [ ] First audio for a long answer (>5 sentences) plays measurably sooner
-      than the non-streaming path (compare `chat.first_token` + first
-      `tts.chunk` vs. full `chat` duration; quantify on the trace panel).
-- [ ] Flag OFF produces behavior byte-identical to today.
+      than the non-streaming path; log the sequential-sum vs measured
+      comparison (R2 §4.4 attribution pattern) on the trace panel.
+- [ ] Flag OFF produces the current loop behavior, except the batch
+      chunker number-safety fix which applies to both paths.
 - [ ] Chunk boundaries of streamed vs. non-streamed rendering of the same
-      text are identical (chunker parity).
-- [ ] All existing tests pass; new tests cover the incremental chunker, the
-      streaming consumer, flag off/on, and the thinking-tag edge case.
+      text are identical (chunker parity, incl. the fixed batch rules).
+- [ ] Number-safety regression: `3.5`, `v1.2.3`, `e.g.`, `Dr.`, ellipsis
+      runs, and a long unpunctuated clause all chunk correctly on BOTH
+      paths (tests exist and pass; today's batch path FAILS the decimal
+      case — measured).
+- [ ] All existing tests pass; new tests cover the incremental chunker
+      (incl. delta-size independence), the streaming consumer, flag
+      off/on, thinking-tag exclusion, and clean cancellation (no hang,
+      no double-speak, pending discarded not flushed).
 - [ ] No interaction-semantics change: recorder pause/resume behavior,
       `wait_until_done` placement unchanged.
 
-## Open questions (to resolve in plan)
+## Open questions (resolved by research; remaining for plan)
 
-- [research] First-chunk strategy and max-length fallback thresholds.
-- [research] Backpressure policy if TTS synthesis is slower than token
-      generation (queue-bound? block the generator? — today synthesis is
-      sequential per chunk and fast).
-- Whether history stores raw or cleaned response text (current: raw).
+Resolved: first-chunk strategy (emit-on-complete, no extra wait),
+backpressure (sequential per-chunk synthesis kept as the implicit bound;
+audio queue already drained by `stop()`), max-length fallback (add to both
+batch and incremental, ~200-300 chars, backward cut scan), boundary rules
+(whitespace-guarded terminator + HOLD on delimiter runs + closing
+quotes/brackets kept with their chunk).
+
+Remaining for the plan:
+- Exact abbreviation shortlist v1 (R2 proposes a starting set: Dr, Mr, Ms,
+  Prof, etc, e.g, i.e, vs, St, Fig, No, Inc, Ltd, U.S).
+- Whether to add `stream.complete` and chunk-index trace fields in v1.
+- Whether history stores raw (current) — decision recorded as raw, v1.
