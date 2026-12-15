@@ -31,6 +31,14 @@ MODELS = {"data": [
 
 VOICES = {"model": "pocket_tts", "voices": ["alba", "anna", "bella"]}
 
+# Chat response body served by POST /v1/chat/completions (both wire
+# formats); tests override this per case via monkeypatch.
+CHAT_RESPONSE_TEXT = "This is a mock chat response with several words."
+
+# Chat request bodies seen by POST /v1/chat/completions, newest last;
+# tests read (and clear) this to assert prompt construction.
+CHAT_REQUESTS = []
+
 SAMPLE_RATE = 24000
 TONE_SECONDS = 0.2
 
@@ -120,6 +128,72 @@ class _Handler(BaseHTTPRequestHandler):
             has_file = b"audio/wav" in raw and b"filename=" in raw
             text = "mock transcription of the recording" if has_file else ""
             self._json({"text": text})
+
+        elif self.path == "/v1/chat/completions":
+            body = json.loads(raw)
+            CHAT_REQUESTS.append(body)
+            if body.get("stream"):
+                # Same wire format as the OpenAI streaming API:
+                # chat.completion.chunk events a few characters each,
+                # a final stop chunk, then [DONE].
+                pieces = [
+                    CHAT_RESPONSE_TEXT[i : i + 4]
+                    for i in range(0, len(CHAT_RESPONSE_TEXT), 4)
+                ]
+                events = []
+                for piece in pieces:
+                    events.append("data: " + json.dumps({
+                        "id": "chatcmpl-mock",
+                        "object": "chat.completion.chunk",
+                        "choices": [{
+                            "index": 0,
+                            "delta": {"content": piece},
+                            "finish_reason": None,
+                        }],
+                    }))
+                    events.append("")
+                events.append("data: " + json.dumps({
+                    "id": "chatcmpl-mock",
+                    "object": "chat.completion.chunk",
+                    "choices": [{
+                        "index": 0,
+                        "delta": {},
+                        "finish_reason": "stop",
+                    }],
+                }))
+                events.append("")
+                events.append("data: [DONE]")
+                events.append("")
+                payload = "\n".join(events).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                # Tests stop the server right after; do not keep the
+                # connection open behind the client's back.
+                self.send_header("Connection", "close")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload)
+            else:
+                response = json.dumps({
+                    "id": "chatcmpl-mock",
+                    "object": "chat.completion",
+                    "choices": [{
+                        "index": 0,
+                        "message": {
+                            "role": "assistant",
+                            "content": CHAT_RESPONSE_TEXT,
+                        },
+                        "finish_reason": "stop",
+                    }],
+                }).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                # Tests stop the server right after; do not keep the
+                # connection open behind the client's back.
+                self.send_header("Connection", "close")
+                self.send_header("Content-Length", str(len(response)))
+                self.end_headers()
+                self.wfile.write(response)
         else:
             self._json({"error": {"message": f"unknown path {self.path}"}}, status=404)
 

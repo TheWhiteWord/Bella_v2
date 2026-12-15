@@ -34,8 +34,9 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["Bella/tests"]
-# Make the Bella project directory importable (src package) without sys.path hacks
-pythonpath = ["Bella"]
+# Make the Bella project directory importable (src package) without sys.path
+# hacks; tests/inference holds the shared mock endpoint library.
+pythonpath = ["Bella", "Bella/tests/inference"]
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 # Live tests need a running inference endpoint, so they are deselected by

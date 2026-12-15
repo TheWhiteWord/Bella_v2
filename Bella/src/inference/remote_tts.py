@@ -36,14 +36,172 @@ from src.utility.tracer import tracer
 logger = logging.getLogger("remote_tts")
 
 MIN_CHUNK_LENGTH = 35  # Target characters per TTS request for natural prosody
+MAX_CHUNK_LENGTH = 250  # Chunk cap so audio never starves on run-on text
+
+# Abbreviations whose trailing period must not end a sentence, even with
+# whitespace after it ("Dr. Smith", "e.g. of this"). Case-insensitive;
+# entries with inner dots keep them ("e.g", "i.e", "U.S").
+ABBREVIATIONS = (
+    "Dr",
+    "Mr",
+    "Mrs",
+    "Ms",
+    "Prof",
+    "Sr",
+    "Jr",
+    "St",
+    "vs",
+    "etc",
+    "e.g",
+    "i.e",
+    "Fig",
+    "No",
+    "Inc",
+    "Ltd",
+    "Co",
+    "U.S",
+)
+
+# A terminator run plus any closing quotes/brackets that belong to it.
+_BOUNDARY_RE = re.compile(r"[.!?\n]+[\"')\]]*")
+# Word ending right before a terminator ("e.g", "U.S", "Dr", "12").
+_TOKEN_BEFORE_RE = re.compile(r"([\w.]+)\s*$")
+# Lowercase view of ABBREVIATIONS: the membership test lowercases the
+# token, so the comparison must be case-insensitive in both directions.
+_ABBREVIATIONS_LOWER = frozenset(a.lower() for a in ABBREVIATIONS)
+
+
+def _is_sentence_end(text: str, match: re.Match) -> bool:
+    """True if a terminator-run match actually ends a sentence there."""
+    run = match.group(0)
+    end = match.end()
+    after = text[end] if end < len(text) else ""
+    # A newline anywhere in the run is a deliberate break in the text —
+    # including a sentence-final period glued to a paragraph break
+    # ("face.\n\n"), which must split, not swallow the newlines.
+    if "\n" in run:
+        return True
+    # A . ! ? run not followed by whitespace or end of text never splits:
+    # this is what keeps "3.5", "v1.2.3" and "Hello.World" in one segment.
+    if after and not after.isspace():
+        return False
+    if "." in run:
+        token = _TOKEN_BEFORE_RE.search(text[: match.start()])
+        if token and token.group(1).lower() in _ABBREVIATIONS_LOWER:
+            return False
+    return True
+
+
+def _cut_position(text: str) -> int:
+    """Cut point for an over-long chunk, scanning backwards from the cap.
+
+    Priority: a sentence terminator run the boundary rules accept, then
+    semicolon/colon, then comma (both requiring whitespace after), then a
+    word boundary. Never cuts inside a number, version, URL or delimiter
+    run: terminators reuse _is_sentence_end, and colon/comma cuts require
+    whitespace after, which excludes "localhost:8000" and "1,000".
+    """
+    limit = min(MAX_CHUNK_LENGTH, len(text))
+    for match in reversed(list(_BOUNDARY_RE.finditer(text))):
+        if match.end() > limit or match.end() >= len(text):
+            continue
+        if _is_sentence_end(text, match):
+            return match.end()
+    for pattern in (r"[;:]", r","):
+        cut = 0
+        for match in re.finditer(pattern, text):
+            end = match.end()
+            if end <= limit and (end == len(text) or text[end].isspace()):
+                cut = end
+        if cut:
+            return cut
+    for i in range(limit - 1, 0, -1):
+        if text[i].isspace():
+            return i
+    return 0
+
+
+def _split_overlong(segment: str) -> List[str]:
+    """Split a single over-long segment into pieces within the cap."""
+    pieces = []
+    rest = segment
+    while len(rest) > MAX_CHUNK_LENGTH:
+        pos = _cut_position(rest)
+        if pos <= 0:
+            # One huge token with no safe boundary: a prosody break is
+            # better than audio starvation.
+            logger.debug(
+                "chunker hard split at %d chars (no safe boundary)",
+                MAX_CHUNK_LENGTH,
+            )
+            pos = MAX_CHUNK_LENGTH
+        piece = rest[:pos].strip()
+        if piece:
+            pieces.append(piece)
+        rest = rest[pos:].lstrip()
+    if rest.strip():
+        pieces.append(rest.strip())
+    return pieces
+
+
+def _extract_segments(text: str) -> List[str]:
+    """Segments of a COMPLETE text: strips whitespace, drops none."""
+    raw_segments = []
+    start = 0
+    for match in _BOUNDARY_RE.finditer(text):
+        if not _is_sentence_end(text, match):
+            continue
+        segment = text[start : match.end()]
+        if segment.strip():
+            raw_segments.append(segment.strip())
+        start = match.end()
+    tail = text[start:]
+    if tail.strip():
+        raw_segments.append(tail.strip())
+    return raw_segments
+
+
+def _merge_step(buffer: str, segment: str, min_length: int) -> Tuple[List[str], str]:
+    """One fold step of the merge+cap pipeline.
+
+    Returns the chunks this step emits and the new merge buffer. Shared
+    by the batch function and StreamingSentenceChunker so both paths
+    apply identical merge and cap semantics.
+    """
+    out: List[str] = []
+    candidate = buffer + " " + segment if buffer else segment
+    if len(candidate) > MAX_CHUNK_LENGTH and buffer:
+        # Merging would overshoot the cap: emit what is buffered and
+        # retry the segment on its own.
+        out.append(buffer)
+        buffer = ""
+        candidate = segment
+    if len(candidate) > MAX_CHUNK_LENGTH:
+        pieces = _split_overlong(candidate)
+        out.extend(pieces[:-1])
+        candidate = pieces[-1]
+        if len(candidate) >= min_length:
+            out.append(candidate)
+            return out, ""
+    buffer = candidate
+    if len(buffer) >= min_length:
+        out.append(buffer)
+        buffer = ""
+    return out, buffer
 
 
 def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> List[str]:
     """Split text on sentence boundaries, merging short segments.
 
-    Keeps boundary punctuation attached to the preceding segment. Segments are
-    merged until they reach min_length characters so the synthesizer gets
-    reasonably sized, naturally paced chunks.
+    A terminator run (. ? ! or newline, plus any closing quote/bracket that
+    joins it) ends a segment only when followed by whitespace or end of
+    text, and only when the word before it is not a known abbreviation —
+    so "3.5", "v1.2.3", "Hello.World", "Dr. Smith" and "e.g." stay inside
+    one segment. Segments are merged until they reach min_length characters
+    so the synthesizer gets reasonably sized, naturally paced chunks, and
+    capped at max length: an over-long segment is cut at the safest
+    boundary before the cap (terminator, semicolon/colon, comma, word),
+    and the merge never produces a chunk past the cap.
 
     Args:
         text: The text to split.
@@ -52,29 +210,81 @@ def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> Lis
     Returns:
         List of text chunks.
     """
-    parts = re.split(r"([.!?\n]+)", text)
-
-    raw_segments = []
-    for i in range(0, len(parts) - 1, 2):
-        chunk = parts[i] + parts[i + 1]
-        if chunk.strip():
-            raw_segments.append(chunk.strip())
-    if len(parts) % 2 != 0 and parts[-1].strip():
-        raw_segments.append(parts[-1].strip())
+    raw_segments = _extract_segments(text)
 
     chunks = []
     current_buffer = ""
     for segment in raw_segments:
-        if current_buffer:
-            current_buffer += " " + segment
-        else:
-            current_buffer = segment
-        if len(current_buffer) >= min_length:
-            chunks.append(current_buffer)
-            current_buffer = ""
+        new_chunks, current_buffer = _merge_step(current_buffer, segment, min_length)
+        chunks.extend(new_chunks)
     if current_buffer:
         chunks.append(current_buffer)
     return chunks
+
+
+class StreamingSentenceChunker:
+    """Incremental sibling of split_text_into_chunks.
+
+    Fed text deltas as they arrive (feed), it emits exactly the chunks
+    the batch function produces for the concatenated text (parity).
+    A chunk is emitted by feed only when no future delta can change it:
+    completed segments that crossed the merge threshold or were cap-cut.
+    A boundary touching the end of the pending text is HELD until the
+    next delta or flush decides it — its acceptance ("...") or even its
+    content ("3." + "5") depends on what comes next. flush applies
+    end-of-text semantics and returns the remaining chunks.
+
+    Pure logic: no I/O, no config, no logging.
+    """
+
+    def __init__(self, min_length: int = MIN_CHUNK_LENGTH) -> None:
+        self._min_length = min_length
+        self._pending = ""
+        self._buffer = ""
+        self._flushed = False
+
+    def feed(self, delta: str) -> List[str]:
+        """Add a delta, return the chunks it made final."""
+        if self._flushed:
+            raise RuntimeError("StreamingSentenceChunker already flushed")
+        self._pending += delta
+        chunks: List[str] = []
+        while True:
+            consumed = False
+            for match in _BOUNDARY_RE.finditer(self._pending):
+                if match.end() >= len(self._pending):
+                    # Trailing terminator run: hold until the next
+                    # delta or flush decides it.
+                    return chunks
+                if not _is_sentence_end(self._pending, match):
+                    continue
+                segment = self._pending[: match.end()].strip()
+                self._pending = self._pending[match.end() :].lstrip()
+                new_chunks, self._buffer = _merge_step(
+                    self._buffer, segment, self._min_length
+                )
+                chunks.extend(new_chunks)
+                consumed = True
+                break
+            if not consumed:
+                return chunks
+
+    def flush(self) -> List[str]:
+        """End of stream: emit the remaining chunks (may be several)."""
+        if self._flushed:
+            return []
+        self._flushed = True
+        chunks: List[str] = []
+        for segment in _extract_segments(self._pending):
+            new_chunks, self._buffer = _merge_step(
+                self._buffer, segment, self._min_length
+            )
+            chunks.extend(new_chunks)
+        if self._buffer:
+            chunks.append(self._buffer)
+            self._buffer = ""
+        self._pending = ""
+        return chunks
 
 
 def wav_to_pcm(wav_bytes: bytes) -> Tuple[int, bytes]:

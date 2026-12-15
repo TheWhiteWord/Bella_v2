@@ -45,6 +45,54 @@ Touches the loop core — hence last, with containment:
 - The trace panel makes every stage debuggable: misbehavior reads as a
   timeline, not a guess.
 
+## Design principles: agent awareness (added 2026-12-15)
+
+How the model knows what is happening — binding for every feature below.
+Bella runs a small chat model (Gemma-4-E2B, 8k context, persona ~350
+tokens); the budget is persona-first, and mechanical detail must never
+compete with conversation for the model's attention.
+
+1. **The agent's world is persona + faithful transcript. Nothing else.**
+   The model is never told about streaming, VAD, chunking, TTS, or any
+   pipeline mechanics. Her entire reality: who she is (system prompt) +
+   what was actually said (transcript). Mechanics live in infra and the
+   trace panel.
+2. **Transcript fidelity: record what was heard, not what was generated.**
+   A response cut short by barge-in ends mid-flow in the transcript and
+   the next line is the user's interruption — naturalistic, no
+   `[PARTIAL]`/`[INTERRUPTED]` tags, zero instruction tokens; small
+   models read cut-off dialogue natively from training data. Content the
+   user never heard (cancelled before audio, synthesis failure) is simply
+   absent from the transcript — the model cannot be confused by things it
+   never said aloud. Unheard content goes to the tracer, never to the
+   model.
+3. **Proper chat messages, not a blob.** Today's prompt embeds history as
+   one text blob ("Given this conversation history: ..."). Restructure to
+   a real messages array (system / user / assistant) — small models
+   follow structure far better, it is cheaper per turn, and it provides
+   the natural slots partial turns and memory need. Belongs to Memory
+   Phase 1, which reworks context construction anyway (rolling summary
+   replaces the last-10-turns cutoff at the same place).
+4. **Token budget is persona-first.** Persona is sacred; transcript window
+   and memory block share the rest by explicit accounting. Any awareness
+   mechanism that needs a paragraph of instruction gets redesigned, not
+   written.
+5. **Memory reads as things Bella remembers, not database records.**
+   Rolling summary and extracted facts arrive as natural prose inside or
+   beside the persona — never JSON, never tagged memory blocks. Hard
+   constraint for Priority 2's design.
+6. **The self-explanatory test.** Any new awareness mechanism must pass:
+   would a human reading the transcript understand what happened without
+   a manual? If not, redesign the encoding; do not add instructions.
+
+Immediate implications:
+- Streaming v1 is unaffected (no barge-in: everything plays, raw storage
+  is faithful). When turn-taking stage 1 lands, history becomes
+  heard-only with naturalistic cuts (streaming spec seam 4's evolution
+  rule).
+- Memory Phase 1 scope: chat-message restructure + summary-as-prose +
+  budget accounting, as one workstream.
+
 ## Ruled out (recorded with reasons)
 
 - **Presence** (wake word, face/lipsync, denoising): not pursuing for now.
