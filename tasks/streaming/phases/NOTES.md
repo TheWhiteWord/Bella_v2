@@ -180,4 +180,18 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH5 — Live verification & acceptance
 
-(No entries yet.)
+### PH5TSK1 — flag docs + live smoke
+
+- Docs shipped: `.env.example` + README table row for
+  `BELLA_STREAM_CHAT`.
+- Live: `-m live` green; boot smoke reached LISTENING; warm timings:
+  chat 258 ms, STT 1570 ms, TTS 10577 ms cold (TTS TTFT 107 ms warm).
+- REAL streaming turns already captured in the smoke trace
+  (/tmp/bella-smoke-trace.jsonl): first_token 40/30/44 ms; three
+  turns, all `stream.complete complete=true`. The pipeline works live.
+- For PH5TSK2: Bella was left RUNNING (user mid-conversation) — the
+  comparison run needs a relaunch with `BELLA_STREAM_CHAT=0` and a
+  fresh `BELLA_TRACE_FILE`; the smoke trace can serve as the ON-side
+  evidence if its prompts were long enough (the captured turns were
+  SHORT conversational replies — long-answer prompts still needed for
+  the overlap measurement).

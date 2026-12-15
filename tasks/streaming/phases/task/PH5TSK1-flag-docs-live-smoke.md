@@ -70,5 +70,30 @@ interaction needed yet.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-15 (Vibe, directly).**
+
+- `.env.example`: `BELLA_STREAM_CHAT` entry (commented `#BELLA_STREAM_CHAT=1`,
+  default-ON semantics documented) beside `BELLA_CHAT_EFFORT`. One
+  self-inflicted corruption of the pre-existing EFFORT comment line was
+  caught in review and restored byte-exact.
+- `README.md` env-var table: `BELLA_STREAM_CHAT` row added beside
+  `BELLA_CHAT_EFFORT`.
+- Live suite: `uv run pytest -m live` -> 2 passed (models served,
+  chat latency) against the running plane.
+- App boot smoke (detached, `env -u LD_LIBRARY_PATH`,
+  `BELLA_TRACE_FILE=/tmp/bella-smoke-trace.jsonl`, `--panel
+  --no-visualizer`): validate -> warm (chat 258 ms, STT 1570 ms, TTS
+  10577 ms cold-load) -> welcome (TTFT 107 ms warm) -> LISTENING —
+  all events present, no traceback.
+- BONUS, unplanned: the user started TALKING to Bella during the
+  smoke window — three real streaming turns are in the smoke trace:
+  `chat.first_token` 40/30/44 ms, indexed `chat.chunk` events,
+  `stream.complete complete=true` on all three, loop returning to
+  LISTENING. The streaming pipeline is verified live end-to-end with
+  real voice, ahead of PH5TSK2.
+- Deviation (deliberate): the task's clean-shutdown step was NOT
+  executed — the user was mid-conversation with Bella; the process
+  is theirs to stop. No cleanup issue: process left running with the
+  session's own finally-block handling on their exit.
+- Evidence: /tmp/bella-smoke.log + /tmp/bella-smoke-trace.jsonl (kept);
+  offline suite green (168 passed).

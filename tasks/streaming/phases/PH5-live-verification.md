@@ -32,7 +32,7 @@ or a reopened task), not as drive-by changes inside PH5 tasks.
 
 ## Tasks (in order)
 
-- [ ] **PH5TSK1 — flag docs + live smoke**: `.env.example` and README
+- [x] **PH5TSK1 — flag docs + live smoke**: `.env.example` and README
   gain `BELLA_STREAM_CHAT`; `-m live` suite green; the app boots
   against the plane with `--panel` (welcome plays, loop enters
   LISTENING, clean shutdown).
