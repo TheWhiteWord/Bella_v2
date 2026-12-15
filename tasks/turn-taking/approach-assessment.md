@@ -23,32 +23,54 @@ with turn-taking") so Priority 1 and Priority 3 compose without rework.
 
 ## Decisions
 
-### Stage 1 (barge-in) — Silero VAD, CPU
+### Stage 1 (barge-in) — Jev-Tiny VAD IF the verification program passes; Silero is the contingency, not the plan
 
-- Primary: Silero VAD during playback behind BELLA_BARGE_IN (roadmap's
-  flag, default OFF). CPU-only, tiny, well-understood, big upgrade over
-  webrtcvad's false-trigger behavior; zero GPU contention with chat+TTS.
-- Baseline fallback: un-pausing the recorder with existing webrtcvad —
-  ships fastest, acceptable headset-only trial.
-- Deferred: Jev-Tiny VAD — revisit after stage 2 proves Jev, for the
-  single-model consolidation (one entry serving stages 1+2+speaker
-  verification). Reason to defer: per-160ms GPU inference during playback
-  and the unverified HTTP route.
+User direction (2026-12-15): prefer ONE model for everything; avoid building
+a Silero stage 1 only to replace it later. Therefore: do NOT build stage 1
+until the Jev verification below resolves. If it passes, stage 1 = Jev;
+if it fails on transport or accuracy, stage 1 falls back to Silero — decided
+BEFORE building, so nothing gets built twice.
 
-### Stage 2 (endpointing) — Jev-Tiny EOU, with a verification spike
+### Stage 2 (endpointing) — Jev-Tiny EOU (decided 2026-12-15)
 
 - Primary: Jev-Tiny EOU ("has the speaker finished their turn?"), rolling
   window, replacing the fixed timer. Audio-native (prosody + content),
-  unlike transcript-based detectors; plane-native (one more opt-in entry).
-- Required de-risking (small tasks, before committing):
-  1. Spike: verify the audiocpp_server HTTP route for task cls streaming
-     (roadmap notes only the CLI is documented).
-  2. Evaluation: EOU accuracy on our real conversations vs the fixed 1.5 s
-     timer (roadmap explicitly calls for this).
+  plane-native (one more opt-in entry).
+- HTTP feasibility CONFIRMED at source level (2026-12-15): our local
+  audiocpp_server binary exposes generic task routes — POST /v1/tasks/run,
+  /v1/tasks/stream, /v1/tasks/batch — used by the bundled WebUI for every
+  task family. Offline cls over HTTP exists; stage 2's usage pattern
+  (one decision per candidate turn-end, GPU idle while the user speaks)
+  fits it.
+- Required de-risking:
+  1. DONE (source level): route table extracted from the server binary.
+  2. Spike A (researcher, running): upstream survey of the tasks/run +
+     tasks/stream request schemas, SSE artifact formats, and whether any
+     chunked-audio-upload mechanism exists for cls -> research/
+     jev-http-route-survey.md
+  3. Spike B (needs plane up + Jev weights): live probe — one cls request
+     over HTTP; latency at rest vs under concurrent TTS load.
+  4. Spike C (needs weights + real recordings): EOU accuracy on our real
+     conversations vs the fixed 1.5 s timer (CLI is sufficient, no server
+     needed); rolling-window VAD accuracy for the stage-1 usage.
 - Fallback if Jev EOU disappoints: livekit turn-detector (text-based EOU)
   — cut from primary because it adds a second model with its own runtime.
 - Cheap independent improvement (can ship any time): adaptive silence
   threshold (shorter after prosodically-final phrases) — no model needed.
+
+### The stage-1 blocker (found 2026-12-15)
+
+The server's live audio-upload routes exist ONLY for speech and
+transcriptions (/v1/audio/speech/live, /v1/audio/transcriptions/live);
+there is NO /v1/tasks/live. So Jev's 160 ms streaming mode has no obvious
+HTTP transport. Two candidate paths, both pending verification:
+- (i) rolling OFFLINE cls decisions (e.g. 1-2 s window every 300-500 ms)
+  over /v1/tasks/run — works with today's server, but accuracy of offline
+  windows (measured 80% on tutorial yes/no vs 97.5-98% streaming) is
+  unverified for VAD use, and it adds request load during playback.
+- (ii) upstream /v1/tasks/live support — cleanest, but server-side work.
+Spike A reports on (ii)'s feasibility; Spike C measures (i)'s accuracy
+with the CLI before any server involvement.
 
 ### Cut (with reasons)
 
