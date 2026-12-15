@@ -56,4 +56,9 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH2 — Streaming chat layer
 
-(No entries yet.)
+### PH2TSK1 — mock chat completions route
+
+- `CHAT_RESPONSE_TEXT` (module constant, monkeypatch-overridable) is
+  the response body for BOTH wire formats on the mock; 4-char deltas.
+- The mock sends the whole SSE payload with Content-Length at once —
+  tests must not depend on socket-level arrival timing.

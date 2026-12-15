@@ -74,5 +74,19 @@ infrastructure only: no production code changes.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `POST /v1/chat/completions` added to the mock: non-streaming
+  `chat.completion` JSON via `_json`; streaming `chat.completion.chunk`
+  SSE events (4-char pieces, final stop chunk, `data: [DONE]`), same
+  Content-Length SSE pattern as the audio route.
+- `CHAT_RESPONSE_TEXT` module constant beside `MODELS`/`VOICES`,
+  monkeypatch-overridable per test.
+- Deviation: skipped the optional realism knobs (directive 4) — None
+  content chunks can be monkeypatched in PH2TSK2 tests if needed.
+- Evidence: suite green (54 passed, 2 deselected) + a direct wire
+  check: streaming reassembles to `CHAT_RESPONSE_TEXT` over 13
+  chunks, non-streaming returns the full `chat.completion`.
+- For PH2TSK2: the SSE response sets Content-Length and sends the
+  whole payload at once (mock realism, not chunked HTTP); tests that
+  need incremental arrival should not depend on socket-level timing.

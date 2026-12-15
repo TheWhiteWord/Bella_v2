@@ -23,7 +23,7 @@ chunker, no flag, no `main.py` changes: those are PH3/PH4.
 
 ## Tasks (in order)
 
-- [ ] **PH2TSK1 — mock chat completions route**: POST
+- [x] **PH2TSK1 — mock chat completions route**: POST
   `/v1/chat/completions` on the existing mock endpoint (non-streaming
   JSON + streaming SSE deltas), response text configurable per test.
 - [ ] **PH2TSK2 — `generate_stream` + incremental think-strip**: async
