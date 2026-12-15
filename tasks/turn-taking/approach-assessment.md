@@ -120,6 +120,41 @@ accuracy on real audio -> trio regression check (STT/TTS entries with
 the new binary on spare ports) -> swap into
 /mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server -> Bella warmup sanity.
 
+### Verification results (2026-12-15, live-probed after v0.9.8 build)
+
+All measurements on this machine (RTX 4070 Ti SUPER, Jev Q8, CUDA):
+
+| Check | Result | Criterion | Verdict |
+|---|---|---|---|
+| Jev loads via `--family qwen_audio_jev` | model resident, `loaded: true` | family accepted | PASS |
+| Wire format `/v1/tasks/run` + `audio_base64` + noul | matches survey exactly (options as strings, `answers.q1.noul`) | schema | PASS |
+| VAD discrimination: speech vs silence | P(true) 0.966 vs 0.004 | wide margin | PASS |
+| EOU on complete utterance | P(finished) 0.952 | semantically right | PASS |
+| cls latency at rest (warm) | ~17-21 ms | < 500 ms | PASS |
+| cls latency DURING TTS synthesis (29 probes) | median 14 ms, p95 20 ms, max 60 ms, zero errors | < 500 ms under load | PASS |
+| Trio regression: TTS synthesis (new binary) | valid WAV, Bella voice | behaves | PASS |
+| Trio regression: ASR round-trip (new binary) | transcript verbatim | behaves | PASS |
+| Plane smoke via llama-swap (new binary, spawned on demand) | TTS OK; STT `/v1/audio/transcriptions` verbatim, RTF 0.196 | plane-level | PASS |
+
+Swap executed: `/mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server` is now
+v0.9.8 (423d43f); the 0.9.7 binary is preserved as
+`audiocpp_server.bak-0.9.7` (one-`mv` rollback). Staging source tree:
+`/mnt/AI/AI_Runtimes/audio.cpp-v0.9.8-src` (keep for rebuilds or delete;
+the binary is self-contained).
+
+Go/no-go status: stage 2 (Jev EOU) GO on transport, latency, and every
+probed criterion — remaining gate is real-conversation EOU accuracy
+(Spike C). Stage 1 (Jev VAD via rolling offline windows): transport and
+latency GO; accuracy on real mic audio (incl. playback bleed conditions)
+is the remaining gate. TTS-speech probes are extremely promising but are
+synthetic audio, not mic captures.
+
+Next step when turn-taking starts: register the Jev entry in llama-swap
+config (offline mode, cls task, the Q8 path) — entry shape proven on the
+spare port; llama-swap does not proxy /v1/tasks/run, so Bella talks to
+the Jev entry's spawned port directly (as with the plane's audio
+services today, via per-service base URL or by adding the proxied route).
+
 ### Hard blocker record (2026-12-15, pre-update — resolved by the update above)
 
 - The plane (llama-swap :8080, started 2026-12-15 18:28) fronts ALL audio
