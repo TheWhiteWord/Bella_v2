@@ -5,7 +5,7 @@ sentence chunks as they arrive, and synthesizes each completed sentence
 immediately — so Bella starts speaking after roughly the first sentence
 instead of after the full response.
 
-Measured live (PH5 verification, trace-panel comparison, voice `clara`):
+Measured live (trace-panel comparison, voice `clara`):
 first audio at **0.85 s** from turn commit versus **4.88 s** for the
 non-streaming path on the same prompt (5.7x), with 31 of 32 `tts.chunk`
 events firing *during* generation. The feature ships behind
@@ -58,7 +58,7 @@ Emitted on the existing tracer timeline (`--panel` renders them):
 
 | Event | Meaning |
 |-------|---------|
-| `chat.first_token` | Timed from turn commit (state `THINKING`) to the first visible delta. The zero-point is the turn commit — today the silence timer; from turn-taking stage 2 the end-of-utterance decision. The event records which source committed the turn |
+| `chat.first_token` | Timed from turn commit (state `THINKING`) to the first visible delta. The zero-point is the turn commit — today the silence timer; once an end-of-utterance model decides turn ends (see the [interaction roadmap](../../Bella/docs/interaction_roadmap.md)), that decision. The event records which source committed the turn |
 | `chat.chunk` | One chunk handed to TTS (`index`, 80-char preview) — shows generation and synthesis overlapping |
 | `stream.complete` | End of turn: `complete=true` on normal end, `false` on mid-stream failure or cancellation |
 | `state=SPEAKING` | Emitted lazily on the first chunk handed to TTS — a turn cancelled before first audio never marks SPEAKING |
@@ -104,7 +104,8 @@ ahead of audio. No watermark bookkeeping needed — the natural shape of
 Bella's existing playback queue is the bound.
 
 **Cancellation seams now, barge-in later.** Streaming creates an overlap
-between generation and playback that future turn-taking (barge-in) plugs
+between generation and playback that future barge-in (see the
+[interaction roadmap](../../Bella/docs/interaction_roadmap.md)) plugs
 into. The seams are built but inert:
 
 - The streaming turn runs as a cancellable `asyncio.Task`; the loop owns
@@ -119,7 +120,7 @@ into. The seams are built but inert:
   synchronous stop await the turn task (500 ms ceiling — measured worst
   case is far below it; exceeding the ceiling means genuinely stuck and
   is logged).
-- The interrupt *caller* arrives with turn-taking stage 1: bump the turn
+- The interrupt *caller* arrives with the barge-in feature: bump the turn
   epoch, `tts_engine.stop()`, `await cancel_turn_task(task)`.
 
 **Flag containment.** `BELLA_STREAM_CHAT=0` restores the original loop;
