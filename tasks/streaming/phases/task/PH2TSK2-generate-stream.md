@@ -123,5 +123,39 @@ cancellation (GeneratorExit / CancelledError) closes the HTTP stream.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `generate_stream` in `llama_client.py`: mirrors `generate`'s request
+  construction with `stream=True`; skips empty choices and
+  `content=None` deltas; `asyncio.timeout(timeout)` around iteration;
+  `finally` closes both the SDK stream and the per-call client.
+- `ThinkStripFilter` (`feed`/`flush`) + `_partial_tag_suffix_len`:
+  states outside/inside plus partial-tag buffering and an expect-`>`
+  state (a `</think` + `>` split across deltas would otherwise leak a
+  visible `>` — caught by the every-boundary split test).
+- Error contract as directed: raises (never yields error strings),
+  documented in the docstring.
+- Tests `Bella/tests/llm/test_llama_client_stream.py` (new dir +
+  `__init__.py`): filter whole-string/1-char/every-boundary splits,
+  close-tag split, text around block, passthrough, unclosed block,
+  partial-tag hold/release, flush discard; stream assembly (>=2
+  deltas), thinking exclusion, unreachable-endpoint raise,
+  cancel-terminates-without-hang.
+- `pyproject.toml`: pythonpath now also `Bella/tests/inference` so the
+  new tests/llm dir can import `mock_endpoint` (deviation from "no
+  config changes" — one additive line; noted here).
+- Mock route adjustment (same commit): both chat branches send
+  `Connection: close` — with the OpenAI client's keep-alive, the
+  single-threaded mock's handler loop never returned to its shutdown
+  check and `MockEndpoint.stop()` hung the whole suite at teardown
+  (found via PYTHONFAULTHANDLER stack dump). Production fix in the
+  same discovery: `generate_stream` now awaits `client.close()` in
+  its `finally` — the per-call client's pool otherwise outlives the
+  stream.
+- Evidence: `uv run pytest` -> 67 passed, 2 deselected (live), 6.7 s,
+  no hang; `generate()` diff-verified untouched (only the typing
+  import line extended).
+- For PH2TSK3: import `generate_stream` and `ThinkStripFilter` from
+  `src.llm.llama_client`; the generator raises, so the wrapper must
+  not catch. For PH4: `client.close()` in the finally covers the
+  cancel path; the consumer only needs to cancel its task.

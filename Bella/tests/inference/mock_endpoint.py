@@ -162,11 +162,14 @@ class _Handler(BaseHTTPRequestHandler):
                 payload = "\n".join(events).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "text/event-stream")
+                # Tests stop the server right after; do not keep the
+                # connection open behind the client's back.
+                self.send_header("Connection", "close")
                 self.send_header("Content-Length", str(len(payload)))
                 self.end_headers()
                 self.wfile.write(payload)
             else:
-                self._json({
+                response = json.dumps({
                     "id": "chatcmpl-mock",
                     "object": "chat.completion",
                     "choices": [{
@@ -177,7 +180,15 @@ class _Handler(BaseHTTPRequestHandler):
                         },
                         "finish_reason": "stop",
                     }],
-                })
+                }).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                # Tests stop the server right after; do not keep the
+                # connection open behind the client's back.
+                self.send_header("Connection", "close")
+                self.send_header("Content-Length", str(len(response)))
+                self.end_headers()
+                self.wfile.write(response)
         else:
             self._json({"error": {"message": f"unknown path {self.path}"}}, status=404)
 

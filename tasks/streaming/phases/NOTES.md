@@ -62,3 +62,20 @@ phase-level entries of its own phase and every earlier phase.
   the response body for BOTH wire formats on the mock; 4-char deltas.
 - The mock sends the whole SSE payload with Content-Length at once —
   tests must not depend on socket-level arrival timing.
+
+### PH2TSK2 — generate_stream + think-strip
+
+- `ThinkStripFilter` divergence from the batch regex (recorded per
+  directive 4): an UNCLOSED think block at stream end is swallowed by
+  the incremental filter, while `generate()`'s batch regex leaves an
+  unclosed block visible. PH4/PH5: if a live model emits unterminated
+  think blocks, the two paths will differ — decide then.
+- `generate_stream` closes both the SDK stream AND the per-call
+  `AsyncOpenAI` client in `finally` — any future streaming caller must
+  not create long-lived clients behind this function's back.
+- The mock's chat routes send `Connection: close`; keep-alive would
+  hang `MockEndpoint.stop()` (single-threaded handler loop waits on
+  the open connection). If a future mock route serves the OpenAI
+  client, add the same header.
+- `pyproject.toml` pythonpath now includes `Bella/tests/inference`
+  (for importing `mock_endpoint` from other test dirs).

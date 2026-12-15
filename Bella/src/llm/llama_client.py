@@ -6,7 +6,7 @@ endpoint configured in .env (see src/inference/config.py).
 import re
 import logging
 import asyncio
-from typing import List
+from typing import List, AsyncGenerator
 
 # Configure logging
 logging.basicConfig(level=logging.INFO, 
@@ -37,6 +37,172 @@ def _default_model() -> str:
 
 def _base_url() -> str:
     return endpoint_config.base_url("chat")
+
+
+_THINK_OPEN = "<think"
+_THINK_CLOSE = "</think"
+
+
+class ThinkStripFilter:
+    """Incremental filter removing thinking blocks from a token stream.
+
+    Stateful companion to the batch think-strip in generate(): models emit
+    reasoning wrapped in <think>...</think` and the tags can straddle any
+    delta boundary, so each delta passes through feed() and only fully
+    visible text comes back out. Everything inside a block is swallowed;
+    a trailing partial tag is held back until the next delta decides.
+    """
+
+    def __init__(self) -> None:
+        self._inside = False
+        self._expect_gt = False
+        self._buffer = ""
+
+    def feed(self, delta: str) -> str:
+        """Add a delta, return the clean text it makes visible."""
+        self._buffer += delta
+        out = []
+        while True:
+            if self._inside:
+                idx = self._buffer.find(_THINK_CLOSE)
+                if idx >= 0:
+                    end = idx + len(_THINK_CLOSE)
+                    if end < len(self._buffer):
+                        if self._buffer[end] == ">":
+                            end += 1
+                        self._buffer = self._buffer[end:]
+                    else:
+                        # The closing '>' may arrive in the next delta.
+                        self._buffer = ""
+                        self._expect_gt = True
+                    self._inside = False
+                    continue
+                keep = _partial_tag_suffix_len(self._buffer, _THINK_CLOSE)
+                self._buffer = self._buffer[len(self._buffer) - keep :] if keep else ""
+                break
+            if self._expect_gt:
+                if not self._buffer:
+                    break  # wait for the next delta to decide
+                if self._buffer[0] == ">":
+                    self._buffer = self._buffer[1:]
+                self._expect_gt = False
+                continue
+            idx = self._buffer.find(_THINK_OPEN)
+            if idx >= 0:
+                out.append(self._buffer[:idx])
+                self._buffer = self._buffer[idx + len(_THINK_OPEN) :]
+                self._inside = True
+                continue
+            keep = _partial_tag_suffix_len(self._buffer, _THINK_OPEN)
+            emit = self._buffer[: len(self._buffer) - keep]
+            self._buffer = self._buffer[len(self._buffer) - keep :] if keep else ""
+            if emit:
+                out.append(emit)
+            break
+        return "".join(out)
+
+    def flush(self) -> str:
+        """Reset at stream end. Returns "" by construction.
+
+        Outside a thinking block the only held-back text is a partial
+        tag prefix (discarded — at most a few characters of garbage);
+        inside one, the remaining reasoning is discarded and never
+        spoken.
+        """
+        self._buffer = ""
+        self._inside = False
+        self._expect_gt = False
+        return ""
+
+
+def _partial_tag_suffix_len(buffer: str, tag: str) -> int:
+    """Longest k such that buffer[-k:] is a proper prefix of tag."""
+    for k in range(min(len(tag) - 1, len(buffer)), 0, -1):
+        if buffer[-k:] == tag[:k]:
+            return k
+    return 0
+
+
+async def generate_stream(
+    prompt: str,
+    model: str = None,
+    system_prompt: str = "",
+    verbose: bool = False,
+    timeout: float = 60.0
+) -> AsyncGenerator[str, None]:
+    """Stream visible text deltas from the chat endpoint.
+
+    Same request construction as generate() but with stream=True,
+    yielding text deltas as they arrive. Thinking blocks are stripped
+    incrementally (ThinkStripFilter) so reasoning never reaches the
+    caller, even when the tags straddle delta boundaries.
+
+    Error contract (deliberately different from generate()): errors
+    are NOT converted to friendly strings — a failed stream raises
+    (after any deltas already yielded), letting the caller speak what
+    arrived and mark the turn incomplete. The HTTP stream is closed on
+    normal end, error, and cancellation.
+
+    Args:
+        prompt: The prompt to send to the model
+        model: The model name to use (must match a loaded model in router)
+        system_prompt: System instructions for the model
+        verbose: Whether to print debug information
+        timeout: Maximum time to wait for the whole stream in seconds
+
+    Yields:
+        str: Clean visible text deltas
+    """
+    if not model:
+        model = _default_model()
+
+    if verbose:
+        print(f"\nStreaming response with Llama.cpp")
+        print(f"Model: {model}")
+
+    client = AsyncOpenAI(base_url=_base_url(), api_key=API_KEY)
+
+    messages = []
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    messages.append({"role": "user", "content": prompt})
+
+    # Optional thinking control: "none" turns the model's reasoning
+    # off for low-latency voice replies (see endpoint config).
+    extra = {}
+    effort = endpoint_config.chat_effort()
+    if effort:
+        extra["extra_body"] = {"reasoning_effort": effort}
+
+    think_filter = ThinkStripFilter()
+    stream = None
+    try:
+        stream = await client.chat.completions.create(
+            model=model,
+            messages=messages,
+            temperature=0.7,
+            top_p=0.9,
+            max_tokens=None,
+            stream=True,
+            **extra,
+        )
+        async with asyncio.timeout(timeout):
+            async for chunk in stream:
+                if not chunk.choices:
+                    continue
+                content = getattr(chunk.choices[0].delta, "content", None)
+                if not content:
+                    continue
+                clean = think_filter.feed(content)
+                if clean:
+                    yield clean
+        think_filter.flush()
+    finally:
+        if stream is not None:
+            await stream.close()
+        # Close the per-call client so its keep-alive connections do not
+        # outlive the stream.
+        await client.close()
 
 async def generate(
     prompt: str,

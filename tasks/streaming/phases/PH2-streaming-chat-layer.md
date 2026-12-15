@@ -26,7 +26,7 @@ chunker, no flag, no `main.py` changes: those are PH3/PH4.
 - [x] **PH2TSK1 — mock chat completions route**: POST
   `/v1/chat/completions` on the existing mock endpoint (non-streaming
   JSON + streaming SSE deltas), response text configurable per test.
-- [ ] **PH2TSK2 — `generate_stream` + incremental think-strip**: async
+- [x] **PH2TSK2 — `generate_stream` + incremental think-strip**: async
   generator in `llama_client` mirroring `generate`'s request
   construction with `stream=True`; deltas pass through a stateful
   think-tag filter before being yielded.
