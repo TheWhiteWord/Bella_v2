@@ -76,8 +76,7 @@ this over every delta size):
 
 - A terminator `.?!` or newline splits only when followed by whitespace
   or end of text. This is what keeps `3.5`, `v1.2.3` and `e.g.`
-  intact — the original batch splitter broke on the decimal case
-  ("3. 5", spoken as "three... five").
+  intact — without it, `3.5` splits into `3.` and `5`.
 - Known abbreviations (`Dr`, `Mr`, `Mrs`, `Ms`, `Prof`, `Sr`, `Jr`, `St`,
   `vs`, `etc`, `e.g`, `i.e`, `Fig`, `No`, `Inc`, `Ltd`, `Co`, `U.S`)
   never split.
@@ -95,7 +94,7 @@ this over every delta size):
 against pinned upstream commits found RealtimeTTS's watermark
 backpressure measured broken (it does nothing), its `stop()` leaves the
 LLM producer running, and adopting it would trade away the control Bella
-needs over its own playback queue. The ~200-line reimplemention against
+needs over its own playback queue. The ~200-line reimplementation against
 `remote_tts` keeps the pipeline debuggable by construction.
 
 **Sequential per-chunk synthesis as implicit backpressure.** Chunks are
@@ -144,11 +143,14 @@ double-speak, pending discarded), and the mock endpoint's chat route in
 
 ## Known gotchas
 
-- Boundary-rule bugs must be tested at *segment* level, not only on
-  whole-text output: the first abbreviation guard was case-broken and
-  survived whole-text tests because the 35-char merge masked it.
-- `LD_LIBRARY_PATH` leaking from a VS Code session breaks the inference
-  servers — prefix app/server runs with `env -u LD_LIBRARY_PATH`.
+- The 35-char merge can mask boundary-rule bugs in whole-text output:
+  a rule that never fires still yields plausible chunk lists, because
+  short segments merge anyway. Regression tests for boundary rules must
+  therefore assert at segment level, on inputs below the merge
+  threshold.
+- A stale `LD_LIBRARY_PATH` inherited by the process breaks the
+  inference servers. If the app cannot reach its endpoints, rerun with
+  the variable unset (`env -u LD_LIBRARY_PATH ...`).
 - llama-swap evicts Bella's whole model quartet when a larger model
   claims the GPU; warmups then queue and look hung. Check
   `llama-swap.log` for eviction lines and `nvidia-smi` before assuming a
