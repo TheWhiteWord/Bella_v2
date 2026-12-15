@@ -149,11 +149,29 @@ latency GO; accuracy on real mic audio (incl. playback bleed conditions)
 is the remaining gate. TTS-speech probes are extremely promising but are
 synthetic audio, not mic captures.
 
+### Plane registration (2026-12-15, complete)
+
+- llama-swap config updated following its conventions: `qwen_audio_jev`
+  entry (task cls, offline, Q8 path, measured 1388 MiB -> declared 1400,
+  evict_cost 20, kind "cls", capabilities audio+text -> decisions), with
+  the routing arithmetic comment extended: realtime quartet
+  3100+4500+1350+1400 = 10350 <= 15500 — co-resident all turn.
+- Access route (llama-swap does not proxy /v1/tasks/run):
+  `POST http://127.0.0.1:8080/upstream/qwen_audio_jev/v1/tasks/run` with
+  top-level `{"model": "qwen_audio_jev", "request": {...}}` — the model
+  key is required by audiocpp_server. Verified live through the plane:
+  cold-start decision 136 ms (incl. spawn+load), warm 33 ms, silence
+  control P 0.004.
+- Cleanup done: 0.9.7 backup binary and v0.9.8 staging source tree
+  deleted (1.3 GB freed); the plane's audio entries all point at the
+  canonical /mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server (now v0.9.8)
+  — no path fixes were needed.
+- llama-swap restarted on the new config (no hot-reload endpoint in
+  v279); all models listed, trio smoke re-verified via the plane.
+
 Next step when turn-taking starts: register the Jev entry in llama-swap
-config (offline mode, cls task, the Q8 path) — entry shape proven on the
-spare port; llama-swap does not proxy /v1/tasks/run, so Bella talks to
-the Jev entry's spawned port directly (as with the plane's audio
-services today, via per-service base URL or by adding the proxied route).
+config — DONE (see above). Remaining: Bella-side client module + the
+real-audio accuracy gates (Spike C).
 
 ### Hard blocker record (2026-12-15, pre-update — resolved by the update above)
 
