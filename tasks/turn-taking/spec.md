@@ -117,12 +117,24 @@ A measurement phase BEFORE any loop integration, producing
     headline comparison).
   - Stage-1 windows: mic captures during playback on the headset
     (nobody speaking -> must answer no; user starts speaking -> yes).
+  - **Reaction class**: non-interrupting vocal reactions during
+    playback ("aah funny", "mm-hm", laughs, asides to oneself) — the
+    detector must NOT trigger on these. Real users react to stories
+    without wanting to stop them; a false interrupt here kills the
+    story the user was enjoying — same severity class as the
+    background-speech false trigger.
 - **Stage 2 metrics**: premature-cut rate and end-detection delay,
   Jev-EOU vs the fixed timer, over the corpus; polling parameter
   sensitivity (first-candidate delay, poll interval, threshold).
 - **Stage 1 metrics**: balanced accuracy of offline "is anyone
   speaking?" on rolling windows (go/no-go bar: >= ~90% [A]); threshold
-  and consecutive-window requirements for a stable interrupt trigger.
+  and consecutive-window requirements for a stable interrupt trigger;
+  **reaction false-trigger rate** on the reaction class, and whether a
+  turn-seeking question variant ("Is the speaker trying to interrupt
+  and take the turn?") separates reactions from real interrupts better
+  than the plain VAD question — Jev's question text is a free
+  variable, so the discriminator choice is a measurement, not an
+  assumption.
 - **Decision recorded in the report**: stage 1 interrupt detector =
   Jev windows (GO) or Silero contingency (NO-GO) — decided before
   stage 1 is built [A].
@@ -172,10 +184,14 @@ delegated:
   start to turn end (generation AND playback — the pre-first-audio
   window included [streaming spec seam 9]). Every poll interval
   (~300-500 ms) it snapshots the recorder's rolling window (~1-2 s)
-  and asks Jev "Is anyone speaking in this audio?" via `jev_client`.
-  Trigger = P(true) >= threshold on the required consecutive windows
-  (both Spike C-tuned; proposal: 2 consecutive above ~0.8). Detector
-  model per the Spike C decision (Jev or the Silero contingency).
+  and asks Jev a discriminator question via `jev_client` — plain
+  VAD ("Is anyone speaking in this audio?") or the turn-seeking
+  variant, whichever Spike C measures as the better
+  reaction-vs-interrupt separator. Trigger = P(true) >= threshold on
+  the required consecutive windows (both Spike C-tuned; proposal:
+  2 consecutive above ~0.8), tuned so the reaction class does not
+  trigger. Detector model per the Spike C decision (Jev or the
+  Silero contingency).
 - **Interrupt action** = the documented recipe, all seams already
   built: `turn_epoch += 1` + `tts_engine.stop()` +
   `await cancel_turn_task(turn_task)`; then restore the recorder from
@@ -190,6 +206,16 @@ delegated:
   `[INTERRUPTED]` tags — small models read cut-off dialogue
   natively). The unspoken remainder goes to the tracer, never to the
   model. Flag OFF keeps today's full-raw-text semantics.
+- **Deliberate consequence — resumed turns are reconstructions**:
+  after an interrupt + digression + "continue", the continuation is
+  rebuilt fresh from the cut point, not resumed from a stored plan —
+  the unheard remainder does not exist for the model (principle 2),
+  so it CANNOT continue what it never said aloud. Same shape as a
+  human interrupted mid-argument. Accepted cost: an interrupted
+  multi-step point may land weaker when resumed. The alternative
+  (feeding the model its unspoken remainder) is rejected — it
+  violates the heard-only transcript and lets the model reference
+  things the user never heard.
 - **Degradation**: endpoint unreachable or decision timeouts during a
   turn -> barge-in silently degrades to OFF for that turn (recorder
   re-paused), trace records the fallback. A missing interrupt model
@@ -234,6 +260,14 @@ interactions that share state (epoch, recorder mode).
   the killer failure [A]; mitigations are Spike C's threshold +
   consecutive-window tuning, plus the corpus including non-addressed
   speech if it occurs naturally.
+- **Non-interrupting reactions** ("aah funny", laughs, backchannel
+  murmurs during playback): the user reacting to content is not an
+  attempt to take the turn. The discriminator question and trigger
+  tuning (Spike C, reaction class) exist exactly for this; if neither
+  Jev variant nor the trigger heuristics separate reactions from
+  interrupts reliably, stage 1 ships with the reaction false-trigger
+  rate recorded as a known cost — it cannot be silently discovered
+  later.
 - **Interrupt before first audio**: nothing to stop, no SPEAKING
   marker was emitted (streaming seam 9 already handles this); the
   detector polls from turn start, so this window is covered.
@@ -276,7 +310,8 @@ interactions that share state (epoch, recorder mode).
 - [ ] Barge-in ON, live: speaking over Bella stops playback within the
       budgeted decision window (<= ~1 s from speech onset, Spike
       C-tuned), no tail audio, no double-speak, next turn transcribes
-      the interrupting utterance.
+      the interrupting utterance; natural reactions during playback
+      ("aah funny", laughs) do NOT stop playback at the tuned trigger.
 - [ ] Interrupted transcript is naturalistic: assistant entry cut
       mid-flow at chunk granularity, no tags, unheard remainder
       absent from the transcript (present in the trace).
@@ -298,6 +333,20 @@ interactions that share state (epoch, recorder mode).
   (Spike C).
 - Stage-1 detector model: Jev vs Silero (Spike C go/no-go, >= ~90%
   balanced accuracy bar).
+- Discriminator question: plain VAD vs turn-seeking variant (Spike C
+  reaction-class measurement picks).
 - Evaluation harness location (feature tooling vs repo `scripts/`).
 - Whether the recorder's listening-path webrtcvad stays forever or
   Jev windows eventually subsume it (out of scope here; noted).
+
+## Future considerations (recorded, not v1 scope)
+
+- **Reaction awareness**: the user's non-interrupting reactions ("aah
+  funny") ARE heard by Bella — they could be transcribed and woven
+  into the transcript at the position they occurred, no tags
+  (principle 2 applied in both directions: record what was heard).
+  A small model would then know its story landed well. Needs timing
+  alignment and a policy for when a reaction earns a transcript slot;
+  naturally belongs with stage 3 (backchannels, both directions)
+  — a digression inserted between two assistant chunks must not
+  confuse attribution.
