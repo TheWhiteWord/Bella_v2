@@ -118,5 +118,29 @@ text — parity is the acceptance property.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `StreamingSentenceChunker` in `remote_tts.py`: `feed(delta) ->
+  List[str]`, `flush() -> List[str]`, HOLD on trailing terminator runs,
+  `.lstrip()` of inter-segment whitespace (parity with the batch
+  segment stripping), `RuntimeError` on feed-after-flush, pure logic.
+- Parity made STRUCTURAL by refactoring the batch function into two
+  shared helpers, both used by batch and chunker: `_extract_segments`
+  (the complete-text scan) and `_merge_step` (the merge+cap fold
+  step). The chunker's `flush` is literally `_extract_segments` +
+  `_merge_step` over the pending text, so it cannot drift from batch.
+- Emission-safety invariant held: `feed` emits only chunks from
+  `_merge_step` (merge-threshold or cap-cut emissions); the merge
+  buffer is never emitted by `feed`, only by `flush`.
+- Batch function refactor: observable behavior identical — all
+  existing batch tests pass unchanged.
+- Tests: parity property suite, 19 corpus texts x 4 granularities
+  (1, 3, 7 chars, whole-string) = 76 cases, green on first run;
+  plus HOLD-rule unit tests (3.5-across-deltas, ellipsis run,
+  trailing-`?`-emitted-by-flush, 300-char clause only at flush),
+  empty-delta no-op, post-flush raise.
+- Evidence: `uv run pytest` -> 151 passed, 2 deselected (live),
+  10.8 s.
+- Deviation (deliberate, per the phase file): `flush()` returns
+  `List[str]`, not the plan/spec's `str|None` — a cap-cut tail can be
+  several chunks. Filed as a phase-level NOTES entry for PH4.

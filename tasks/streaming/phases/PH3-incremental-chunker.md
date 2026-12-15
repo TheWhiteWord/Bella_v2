@@ -26,12 +26,12 @@ the tail more than one; deliberate deviation from the plan's
 
 ## Tasks (in order)
 
-- [ ] **PH3TSK1 — `StreamingSentenceChunker` + parity property tests**:
+- [x] **PH3TSK1 — `StreamingSentenceChunker` + parity property tests**:
   the class (feed/flush, HOLD rule, merge + cap fold identical to the
   batch loop) and the property suite (delta-size independence over the
   PH1 regression corpus + R2 §1.3 corpus).
 
-## Phase exit criteria
+## Phase exit criteria (met 2026-12-16)
 
 - Parity property holds: same chunk lists for 1-char, ~3-char,
   ~7-char and whole-string delta feeds, on every corpus text.

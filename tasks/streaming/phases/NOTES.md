@@ -103,4 +103,26 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH3 — Incremental sentence chunker
 
-(No entries yet.)
+### PH3TSK1 — StreamingSentenceChunker
+
+- API: `feed(delta) -> List[str]` (chunks that became final), `flush()
+  -> List[str]` (remaining chunks — may be several on a cap-cut tail;
+  deliberate deviation from the plan's `str|None`), `feed` after
+  `flush` raises `RuntimeError`. Chunker constructor takes
+  `min_length` (default `MIN_CHUNK_LENGTH`).
+- Internal shape for PH4: one chunker instance PER TURN (it is
+  stateful); create at stream start, `feed` every delta, `flush` on
+  normal end. On cancellation: drop the instance — pending buffer is
+  discarded by construction (spec seam 3, discard-never-flush).
+
+### PH3 (phase-level, forward-looking)
+
+- Parity is now structural: `_extract_segments` and `_merge_step` are
+  the shared implementation of both paths. PH4 must NOT chunk outside
+  the chunker (e.g. no ad-hoc sentence splitting in main.py) — any
+  future boundary-rule change lands in the predicates and both paths
+  follow.
+- The batch function `split_text_into_chunks` was refactored into the
+  shared helpers; its observable behavior is unchanged (existing tests
+  untouched). Any future edit to chunking rules must keep
+  `test_chunker_parity_with_batch` green.

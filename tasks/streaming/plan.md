@@ -51,7 +51,8 @@ below are verified against the current tree.
   - Exit: an async generator of clean text deltas exists, tested; the
     non-streaming functions byte-identical.
 
-- [ ] **PH3 — Incremental sentence chunker** (spec design piece 3)
+- [x] **PH3 — Incremental sentence chunker** (spec design piece 3) — done 2026-12-16,
+  151 tests green; see `phases/PH3-incremental-chunker.md` and NOTES.md.
   - `StreamingSentenceChunker` class in `Bella/src/inference/remote_tts.py`
     (sibling of the batch function): `feed(delta) -> list[str]`,
     `flush() -> str|None`; whitespace-guarded terminator rule, HOLD on

@@ -137,6 +137,52 @@ def _split_overlong(segment: str) -> List[str]:
     return pieces
 
 
+def _extract_segments(text: str) -> List[str]:
+    """Segments of a COMPLETE text: strips whitespace, drops none."""
+    raw_segments = []
+    start = 0
+    for match in _BOUNDARY_RE.finditer(text):
+        if not _is_sentence_end(text, match):
+            continue
+        segment = text[start : match.end()]
+        if segment.strip():
+            raw_segments.append(segment.strip())
+        start = match.end()
+    tail = text[start:]
+    if tail.strip():
+        raw_segments.append(tail.strip())
+    return raw_segments
+
+
+def _merge_step(buffer: str, segment: str, min_length: int) -> Tuple[List[str], str]:
+    """One fold step of the merge+cap pipeline.
+
+    Returns the chunks this step emits and the new merge buffer. Shared
+    by the batch function and StreamingSentenceChunker so both paths
+    apply identical merge and cap semantics.
+    """
+    out: List[str] = []
+    candidate = buffer + " " + segment if buffer else segment
+    if len(candidate) > MAX_CHUNK_LENGTH and buffer:
+        # Merging would overshoot the cap: emit what is buffered and
+        # retry the segment on its own.
+        out.append(buffer)
+        buffer = ""
+        candidate = segment
+    if len(candidate) > MAX_CHUNK_LENGTH:
+        pieces = _split_overlong(candidate)
+        out.extend(pieces[:-1])
+        candidate = pieces[-1]
+        if len(candidate) >= min_length:
+            out.append(candidate)
+            return out, ""
+    buffer = candidate
+    if len(buffer) >= min_length:
+        out.append(buffer)
+        buffer = ""
+    return out, buffer
+
+
 def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> List[str]:
     """Split text on sentence boundaries, merging short segments.
 
@@ -157,44 +203,81 @@ def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> Lis
     Returns:
         List of text chunks.
     """
-    raw_segments = []
-    start = 0
-    for match in _BOUNDARY_RE.finditer(text):
-        if not _is_sentence_end(text, match):
-            continue
-        segment = text[start : match.end()]
-        if segment.strip():
-            raw_segments.append(segment.strip())
-        start = match.end()
-    tail = text[start:]
-    if tail.strip():
-        raw_segments.append(tail.strip())
+    raw_segments = _extract_segments(text)
 
     chunks = []
     current_buffer = ""
     for segment in raw_segments:
-        candidate = current_buffer + " " + segment if current_buffer else segment
-        if len(candidate) > MAX_CHUNK_LENGTH and current_buffer:
-            # Merging would overshoot the cap: emit what is buffered and
-            # retry the segment on its own.
-            chunks.append(current_buffer)
-            current_buffer = ""
-            candidate = segment
-        if len(candidate) > MAX_CHUNK_LENGTH:
-            pieces = _split_overlong(candidate)
-            chunks.extend(pieces[:-1])
-            candidate = pieces[-1]
-            if len(candidate) >= min_length:
-                chunks.append(candidate)
-                current_buffer = ""
-                continue
-        current_buffer = candidate
-        if len(current_buffer) >= min_length:
-            chunks.append(current_buffer)
-            current_buffer = ""
+        new_chunks, current_buffer = _merge_step(current_buffer, segment, min_length)
+        chunks.extend(new_chunks)
     if current_buffer:
         chunks.append(current_buffer)
     return chunks
+
+
+class StreamingSentenceChunker:
+    """Incremental sibling of split_text_into_chunks.
+
+    Fed text deltas as they arrive (feed), it emits exactly the chunks
+    the batch function produces for the concatenated text (parity).
+    A chunk is emitted by feed only when no future delta can change it:
+    completed segments that crossed the merge threshold or were cap-cut.
+    A boundary touching the end of the pending text is HELD until the
+    next delta or flush decides it — its acceptance ("...") or even its
+    content ("3." + "5") depends on what comes next. flush applies
+    end-of-text semantics and returns the remaining chunks.
+
+    Pure logic: no I/O, no config, no logging.
+    """
+
+    def __init__(self, min_length: int = MIN_CHUNK_LENGTH) -> None:
+        self._min_length = min_length
+        self._pending = ""
+        self._buffer = ""
+        self._flushed = False
+
+    def feed(self, delta: str) -> List[str]:
+        """Add a delta, return the chunks it made final."""
+        if self._flushed:
+            raise RuntimeError("StreamingSentenceChunker already flushed")
+        self._pending += delta
+        chunks: List[str] = []
+        while True:
+            consumed = False
+            for match in _BOUNDARY_RE.finditer(self._pending):
+                if match.end() >= len(self._pending):
+                    # Trailing terminator run: hold until the next
+                    # delta or flush decides it.
+                    return chunks
+                if not _is_sentence_end(self._pending, match):
+                    continue
+                segment = self._pending[: match.end()].strip()
+                self._pending = self._pending[match.end() :].lstrip()
+                new_chunks, self._buffer = _merge_step(
+                    self._buffer, segment, self._min_length
+                )
+                chunks.extend(new_chunks)
+                consumed = True
+                break
+            if not consumed:
+                return chunks
+
+    def flush(self) -> List[str]:
+        """End of stream: emit the remaining chunks (may be several)."""
+        if self._flushed:
+            return []
+        self._flushed = True
+        chunks: List[str] = []
+        for segment in _extract_segments(self._pending):
+            new_chunks, self._buffer = _merge_step(
+                self._buffer, segment, self._min_length
+            )
+            chunks.extend(new_chunks)
+        if self._buffer:
+            chunks.append(self._buffer)
+            self._buffer = ""
+        self._pending = ""
+        return chunks
 
 
 def wav_to_pcm(wav_bytes: bytes) -> Tuple[int, bytes]:

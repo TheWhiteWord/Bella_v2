@@ -10,6 +10,7 @@ import pytest
 
 from src.inference.remote_tts import (
     RemoteTTS,
+    StreamingSentenceChunker,
     split_text_into_chunks,
     wav_to_pcm,
 )
@@ -397,3 +398,100 @@ async def test_streaming_unsupported_model_falls_back_to_whole_file():
     assert "stream_format" not in bodies[1]
     _, pcm = tts._playback_queue.get_nowait()
     assert pcm == b"\x01\x00" * 50
+
+
+# ----------------------------------------------------------------------
+# StreamingSentenceChunker: parity with the batch function
+# ----------------------------------------------------------------------
+
+CORPUS = [
+    "Hi there.",
+    "Hi. Ok! Sure?",
+    (
+        "This first sentence is deliberately long enough to stand on its own as one chunk. "
+        "And here comes a second sentence that is also comfortably above the chunk threshold."
+    ),
+    "no punctuation here",
+    "",
+    "The price is 3.5 dollars per unit. That is cheap and fair.",
+    "It costs exactly 12.75 dollars at the store today. The next item is 0.5 kg of flour.",
+    "The build v1.2.3 is now considered stable and good. Everyone agreed on it.",
+    "I saw Dr. Smith yesterday at the clinic downtown. He was great.",
+    "This works, e.g. with small numbers like these ones. It also handles lists, e.g. bullets.",
+    "Wait... what happened here exactly now? I do not know the answer.",
+    'He said "Stop that." Then he left the room quickly ok.',
+    "Hello.World this is a test of the chunker.",
+    " ".join(["word"] * 60),  # 300 chars, no punctuation
+    "x" * 300,  # single huge token
+    "Hi there friend. " + "b" * 240,  # merged-buffer overshoot
+    "Hi. How are you? I am fine thanks.",
+    (
+        "Sure thing. Let me think about what to say next for a while. "
+        "Dr. Smith mentioned that the value is 3.5 times higher than before! "
+        "That seems like a lot, e.g. compared to last year. "
+        "I will get back to you with more details and numbers soon, ok?"
+    ),
+]
+
+GRANULARITIES = [1, 3, 7, None]  # None = whole text as one delta
+
+
+def _feed_deltas(chunker, pieces):
+    out = []
+    for piece in pieces:
+        out.extend(chunker.feed(piece))
+    out.extend(chunker.flush())
+    return out
+
+
+@pytest.mark.parametrize("granularity", GRANULARITIES, ids=lambda g: f"delta{g or 'all'}")
+@pytest.mark.parametrize("text", CORPUS, ids=lambda t: (t[:32] or "empty") + "...")
+def test_chunker_parity_with_batch(text, granularity):
+    if granularity:
+        pieces = [text[i : i + granularity] for i in range(0, len(text), granularity)]
+    else:
+        pieces = [text]
+    assert _feed_deltas(StreamingSentenceChunker(), pieces) == split_text_into_chunks(text)
+
+
+def test_chunker_holds_trailing_terminator_run():
+    c = StreamingSentenceChunker()
+    assert c.feed("The value is 3.") == []
+    assert c.feed("5 more dollars.") == []
+    assert c.flush() == ["The value is 3.5 more dollars."]
+
+
+def test_chunker_holds_ellipsis_run_across_deltas():
+    c = StreamingSentenceChunker()
+    assert c.feed("Wait") == []
+    assert c.feed("...") == []
+    assert c.feed(" ok now what") == []
+    assert c.flush() == ["Wait... ok now what"]
+
+
+def test_chunker_trailing_question_emitted_by_flush_not_feed():
+    c = StreamingSentenceChunker()
+    assert c.feed("Ok. Sure?") == []
+    assert c.flush() == ["Ok. Sure?"]
+
+
+def test_chunker_300_char_clause_emitted_only_at_flush():
+    text = " ".join(["word"] * 60)
+    c = StreamingSentenceChunker()
+    assert c.feed(text) == []
+    assert c.flush() == split_text_into_chunks(text)
+
+
+def test_chunker_empty_delta_is_noop():
+    c = StreamingSentenceChunker()
+    assert c.feed("") == []
+    assert c.feed("Hi there.") == []
+    assert c.flush() == ["Hi there."]
+
+
+def test_chunker_feed_after_flush_raises():
+    c = StreamingSentenceChunker()
+    c.feed("done")
+    c.flush()
+    with pytest.raises(RuntimeError):
+        c.feed("more")
