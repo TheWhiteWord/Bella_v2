@@ -49,7 +49,7 @@ playback, no endpointing change, no echo gating (spec non-goals).
 - [x] **PH4TSK1 — `stream_chat()` config accessor**: the
   `BELLA_STREAM_CHAT` flag beside `chat_effort()`, default ON, with
   its env matrix tests.
-- [ ] **PH4TSK2 — streaming turn consumer**: `speak_streaming_response`
+- [x] **PH4TSK2 — streaming turn consumer**: `speak_streaming_response`
   in `main.py` + trace events + the full consumer test battery
   (assembly, cleaning, empty stream, mid-stream error, is_stopped,
   cancellation, history-in-finally).

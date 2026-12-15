@@ -129,6 +129,21 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH4 — Streaming consumer + turn-taking seams
 
+### PH4TSK2 — streaming turn consumer
+
+- `speak_streaming_response` is module-level in `main.py`; emits
+  `chat.first_token` (first delta), `state=SPEAKING` (first chunk
+  handed to TTS — the LOOP must not emit SPEAKING on the streaming
+  branch), `chat.chunk` (index, 80-char preview), `stream.complete`.
+- History append lives in the helper's `finally` (user + raw text,
+  once) — the LOOP must not append on the streaming branch.
+- Cancellation-test shape: a delta whose only boundary sits at its
+  END emits nothing (HOLD rule); slow generators must yield
+  `"sentence. "` (trailing space) so a chunk is spoken mid-stream
+  before the forever-wait.
+- Test tracer capture: monkeypatch the singleton's `path`/`enabled`
+  (`main_module.tracer`), not the env (import-time read).
+
 ### PH4TSK1 — stream_chat() accessor
 
 - `stream_chat()` default ON; falsy set is ("0", "false", "off", "no")

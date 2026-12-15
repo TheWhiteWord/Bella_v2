@@ -159,5 +159,34 @@ Consumer loop:
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `speak_streaming_response` in `main.py` exactly per the fixed design:
+  injectable deltas, lazy SPEAKING on first chunk handed to TTS,
+  `chat.first_token` on first delta, `chat.chunk` with running index +
+  80-char preview, `stream.complete` with the completed flag, history
+  (user + raw accumulated) appended exactly once in `finally`,
+  `is_stopped`/`is_active` checked before every handover, mid-stream
+  `Exception` caught (speak-what-arrived, completed=False, no raise),
+  CancelledError propagates (pending discarded by never flushing).
+- A chunk that cleans to empty is skipped but the raw text still
+  accumulates (raw history preserved) — tested with an
+  asterisk-wrapped chunk.
+- Two test-expectation bugs found in my own first draft (not
+  implementation bugs): `chat.first_token` precedes `state=SPEAKING`
+  (first delta vs first chunk — correct semantics), and a cancel test
+  hung because a delta whose only sentence boundary sits at its END
+  emits nothing (the HOLD rule) — the slow generator now yields
+  `"sentence. "` with a trailing space so the boundary is accepted
+  mid-pending. Recorded here because PH4TSK3's cancellation tests must
+  use the same shape.
+- Tests: 9 (assembly vs `split_text_into_chunks`, trace events, lazy
+  SPEAKING, cleaning + empty-clean skip, mid-stream error, is_stopped,
+  stale epoch, cancel (no hang, discard-not-flush, history-once),
+  empty stream). Tracer capture via monkeypatching the singleton's
+  `path`/`enabled`.
+- Evidence: `uv run pytest` -> 163 passed, 2 deselected (live).
+- For PH4TSK3: import `speak_streaming_response` from `main` (it is
+  module-level); the helper emits SPEAKING itself — the loop must NOT
+  emit it on the streaming branch; history is appended by the helper —
+  the loop must NOT append on the streaming branch.

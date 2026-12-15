@@ -12,7 +12,7 @@ import asyncio
 import argparse
 import logging
 import time
-from typing import Optional
+from typing import AsyncIterator, Callable, List, Optional, Tuple
 import os
 import sys
 import tempfile
@@ -32,7 +32,7 @@ from src.utility.audio_session_manager import AudioSessionManager
 from src.utility.buffered_recorder import BufferedRecorder
 from src.llm.chat_manager import generate_chat_response
 from src.inference import config as endpoint_config
-from src.inference.remote_tts import RemoteTTS
+from src.inference.remote_tts import RemoteTTS, StreamingSentenceChunker
 from src.inference.remote_stt import transcribe_audio
 from src.utility.response_cleaner import clean_response_for_tts
 from src.utility.tracer import tracer
@@ -191,6 +191,99 @@ async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
           f"(includes the one-time first-synthesis cost), "
           f"chat warm in {warm_times.get('chat', 0):.1f}s, "
           f"STT warm in {warm_times.get('stt', 0):.1f}s")
+
+async def speak_streaming_response(
+    tts_engine: RemoteTTS,
+    deltas: AsyncIterator[str],
+    *,
+    turn_started: float,
+    history: List[str],
+    user_input: str,
+    is_active: Callable[[], bool],
+) -> Tuple[str, bool]:
+    """Consume a chat token stream, speaking completed sentences as they arrive.
+
+    Joins the streaming chat layer and the incremental chunker: each delta
+    feeds the chunker; every completed chunk is cleaned and handed to TTS
+    immediately, so first audio plays after roughly the first sentence
+    instead of after the full response.
+
+    Cancellation seams (interrupt = discard, never flush):
+    - `is_active` (loop-owned turn epoch) and `tts_engine.is_stopped` are
+      checked BEFORE handing over each chunk — generate_speech resets
+      is_stopped at its start, so the flag is only trustworthy before a
+      handover.
+    - On cancellation (CancelledError) the chunker's pending text is
+      dropped, never spoken; history still records what was accumulated.
+    - History (user input + raw accumulated response) is appended exactly
+      once, in `finally` — normal end, error, and cancellation all record
+      the turn. The trace's stream.complete event is the incomplete marker.
+
+    Args:
+        tts_engine: TTS engine (sequential per-chunk synthesis is the
+            implicit backpressure — the stream cannot run far ahead).
+        deltas: Async iterator of clean text deltas (stream_chat_response).
+        turn_started: perf_counter zero-point at turn commit — the origin
+            of the chat.first_token trace event.
+        history: Conversation history list; receives one user + one
+            assistant entry (raw accumulated text) on exit.
+        user_input: What the user said this turn.
+        is_active: Closure over the loop-level turn epoch; False means a
+            newer turn owns the loop and late chunks must be discarded.
+
+    Returns:
+        (accumulated raw response text, completed flag)
+    """
+    chunker = StreamingSentenceChunker()
+    accumulated = ""
+    completed = False
+    speaking_state_emitted = False
+    chunk_index = 0
+
+    async def speak_chunk(chunk: str) -> bool:
+        """Hand one chunk to TTS; False when the turn must stop consuming."""
+        nonlocal speaking_state_emitted, chunk_index
+        if tts_engine.is_stopped or not is_active():
+            return False
+        cleaned = clean_response_for_tts(chunk)
+        if not cleaned:
+            return True  # nothing speakable; keep consuming
+        if not speaking_state_emitted:
+            # Lazy: a turn cancelled before first audio never marks SPEAKING.
+            tracer.event("state", state="SPEAKING")
+            speaking_state_emitted = True
+        await tts_engine.generate_speech(cleaned, stream=True)
+        tracer.event("chat.chunk", index=chunk_index, text=chunk[:80])
+        chunk_index += 1
+        return True
+
+    try:
+        first_token_seen = False
+        try:
+            async for delta in deltas:
+                if not first_token_seen:
+                    first_token_seen = True
+                    tracer.timed("chat.first_token", turn_started)
+                accumulated += delta
+                for chunk in chunker.feed(delta):
+                    if not await speak_chunk(chunk):
+                        return accumulated, False
+        except Exception as e:
+            # Mid-stream failure: speak what already arrived, mark the turn
+            # incomplete — no worse than today's error path.
+            logging.error(f"Streaming turn failed mid-stream: {e}")
+            completed = False
+        else:
+            for chunk in chunker.flush():
+                if not await speak_chunk(chunk):
+                    return accumulated, False
+            completed = True
+    finally:
+        history.append(user_input)
+        history.append(accumulated)
+        tracer.event("stream.complete", complete=completed)
+    return accumulated, completed
+
 
 async def main_interaction_loop(model: str = None, sink_name: Optional[str] = None, visualizer_proc: Optional[subprocess.Popen] = None) -> None:
     """Main loop for capturing speech, generating responses, and playing audio.
