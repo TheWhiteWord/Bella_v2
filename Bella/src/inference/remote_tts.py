@@ -66,6 +66,9 @@ ABBREVIATIONS = (
 _BOUNDARY_RE = re.compile(r"[.!?\n]+[\"')\]]*")
 # Word ending right before a terminator ("e.g", "U.S", "Dr", "12").
 _TOKEN_BEFORE_RE = re.compile(r"([\w.]+)\s*$")
+# Lowercase view of ABBREVIATIONS: the membership test lowercases the
+# token, so the comparison must be case-insensitive in both directions.
+_ABBREVIATIONS_LOWER = frozenset(a.lower() for a in ABBREVIATIONS)
 
 
 def _is_sentence_end(text: str, match: re.Match) -> bool:
@@ -73,14 +76,18 @@ def _is_sentence_end(text: str, match: re.Match) -> bool:
     run = match.group(0)
     end = match.end()
     after = text[end] if end < len(text) else ""
+    # A newline anywhere in the run is a deliberate break in the text —
+    # including a sentence-final period glued to a paragraph break
+    # ("face.\n\n"), which must split, not swallow the newlines.
+    if "\n" in run:
+        return True
     # A . ! ? run not followed by whitespace or end of text never splits:
     # this is what keeps "3.5", "v1.2.3" and "Hello.World" in one segment.
-    # Newline runs always split (a deliberate break in the text).
-    if run[0] != "\n" and after and not after.isspace():
+    if after and not after.isspace():
         return False
     if "." in run:
         token = _TOKEN_BEFORE_RE.search(text[: match.start()])
-        if token and token.group(1).lower() in ABBREVIATIONS:
+        if token and token.group(1).lower() in _ABBREVIATIONS_LOWER:
             return False
     return True
 

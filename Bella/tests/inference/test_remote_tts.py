@@ -425,6 +425,8 @@ CORPUS = [
     "x" * 300,  # single huge token
     "Hi there friend. " + "b" * 240,  # merged-buffer overshoot
     "Hi. How are you? I am fine thanks.",
+    'duster to "dust" his bewildered face.\n\nMr. Grumbleswick was fine. ',
+    "I saw Dr. Smith yesterday at the clinic downtown. He was great.",
     (
         "Sure thing. Let me think about what to say next for a while. "
         "Dr. Smith mentioned that the value is 3.5 times higher than before! "
@@ -495,3 +497,38 @@ def test_chunker_feed_after_flush_raises():
     c.flush()
     with pytest.raises(RuntimeError):
         c.feed("more")
+
+
+def test_abbreviation_guard_segment_level():
+    # The merge can hide a wrong abbreviation split, so the boundary
+    # itself is asserted here: one segment, "Dr." inside it.
+    from src.inference.remote_tts import _extract_segments
+    assert _extract_segments("I saw Dr. Smith there.") == ["I saw Dr. Smith there."]
+
+
+@pytest.mark.parametrize("token", ["Dr", "DR", "dr", "Mr", "MR", "Fig", "No"])
+def test_abbreviation_guard_case_insensitive(token):
+    from src.inference.remote_tts import _extract_segments
+    text = f"I saw {token}. Smith there at the clinic downtown ok."
+    assert _extract_segments(text) == [text.strip()]
+
+
+def test_paragraph_break_after_period_splits():
+    from src.inference.remote_tts import _extract_segments
+    # A sentence-final period glued to a paragraph break must split at
+    # the paragraph, not swallow the newlines (live PH5 bug).
+    text = 'He dusted the face.\n\nMr. Grumbleswick was speechless.'
+    segs = _extract_segments(text)
+    assert segs == ['He dusted the face.', 'Mr. Grumbleswick was speechless.']
+
+
+def test_no_chunk_strands_the_name():
+    # The live failure shape: never a bare "Mr." chunk, never a chunk
+    # ending in "Mr.", the name stays with its title.
+    text = (
+        'duster to "dust" his bewildered face.\n\nMr. Grumbleswick was '
+        'speechless, utterly defeated by the force of the enthusiasm.'
+    )
+    chunks = split_text_into_chunks(text)
+    assert not any(c.rstrip().endswith("Mr.") or c == "Mr." for c in chunks)
+    assert any("Mr. Grumbleswick" in c for c in chunks)

@@ -180,6 +180,29 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH5 — Live verification & acceptance
 
+### DEFECT (found live in PH5TSK2, fixed 2026-12-15, PH1 scope reopened)
+
+- **Abbreviation guard was dead for capitalized abbreviations**: the
+  membership test lowercased the token but not the tuple — `"mr" in
+  ("Dr", "Mr", ...)` is False. Only lowercase entries (e.g, etc, vs)
+  ever worked. Masked in all tests and probes by the 35-char merge,
+  which absorbs wrong abbreviation splits into identical-looking
+  output — output-level assertions cannot see this class of bug.
+  Fix: `_ABBREVIATIONS_LOWER` frozenset, membership case-insensitive
+  in both directions.
+- **Period glued to a paragraph break did not split**: the run
+  `.\n\n` starts with a period, so the period's whitespace rule
+  applied and rejected it — newlines swallowed, segment ran past the
+  paragraph, next boundary split after "Mr." (bare "Mr." chunks
+  live). Fix: any `\n` inside a terminator run is a deliberate break
+  → always accepts.
+- Regression tests added at the SEGMENT level (merge-proof):
+  `_extract_segments` assertions, case variants (Dr/DR/dr/Mr/MR/Fig/
+  No), the paragraph shape, a no-stranded-"Mr." chunk invariant, and
+  the live shape in the parity corpus (batch == incremental).
+- Lesson recorded: boundary-behavior changes must be tested at the
+  segment level; merged chunk output hides them.
+
 ### PH5TSK1 — flag docs + live smoke
 
 - Docs shipped: `.env.example` + README table row for
