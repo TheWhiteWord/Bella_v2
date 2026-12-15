@@ -23,6 +23,18 @@ consumes (context, already incorporated into the spec):
 
 ## PH1 — Jev decision client
 
+### PH1TSK2 — jev_client transport
+
+- **URL resolution moved into TSK2** (boundary shift, final brief has
+  the detail): `config.jev_tasks_url()` exists — `BELLA_JEV_BASE_URL`
+  override + plane-root derivation. PH1TSK3 = flag accessors only.
+- `_post(url, payload, timeout)` is the transport seam: PH3's decider
+  tests and PH4's detector tests can simulate server failures
+  (malformed body, wrong schema, delays) without the mock growing
+  knobs for each — monkeypatch `jev_client._post`.
+- The mock grew `JEV_TASK_DELAY_S` (handler sleep) for real-HTTP
+  timeout tests; the threaded server means only that request stalls.
+
 ### PH1TSK1 — mock /v1/tasks/run route
 
 - **Response parse path has a `data` level** (survey §1.3, easy to

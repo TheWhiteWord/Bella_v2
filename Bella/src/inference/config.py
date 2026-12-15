@@ -11,6 +11,10 @@ Environment variables:
     BELLA_CHAT_BASE_URL     Optional per-service override for the chat endpoint
     BELLA_TTS_BASE_URL      Optional per-service override for the TTS endpoint
     BELLA_STT_BASE_URL      Optional per-service override for the STT endpoint
+    BELLA_JEV_BASE_URL      Optional full base URL for the Jev decision route
+                            (tests and planes serving /v1/tasks/run directly);
+                            default derives from the plane root: llama-swap
+                            fronts upstream models at {root}/upstream/<id>/v1
     BELLA_CHAT_MODEL        Model id used for chat completions
     BELLA_CHAT_EFFORT       Reasoning effort for chat requests (see chat_effort)
     BELLA_STREAM_CHAT       Stream chat tokens to TTS sentence-by-sentence (default
@@ -130,6 +134,29 @@ def stt_model() -> Optional[str]:
     """Configured STT model id, or None if not set."""
     value = os.getenv("BELLA_STT_MODEL")
     return value.strip() if value and value.strip() else None
+
+
+def jev_tasks_url() -> str:
+    """Resolve the full URL of the Jev decision route (/v1/tasks/run).
+
+    BELLA_JEV_BASE_URL overrides the whole base (trailing "/v1" style
+    accepted; the route is appended) — for tests against a mock that
+    serves the route directly, and for planes that expose it without
+    the upstream prefix. The default derives from the plane root:
+    llama-swap fronts upstream models at {root}/upstream/<model-id>/v1,
+    where root is BELLA_BASE_URL without its "/v1" suffix.
+
+    Returns:
+        Absolute URL of the tasks/run route for qwen_audio_jev.
+    """
+    override = os.getenv("BELLA_JEV_BASE_URL")
+    if override:
+        return _clean(override) + "/tasks/run"
+    root = _clean(os.getenv("BELLA_BASE_URL", DEFAULT_BASE_URL))
+    suffix = "/v1"
+    if root.endswith(suffix):
+        root = root[: -len(suffix)]
+    return root + "/upstream/qwen_audio_jev" + suffix + "/tasks/run"
 
 
 async def list_models(service: Optional[str] = None) -> List[dict]:

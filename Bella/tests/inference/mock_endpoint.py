@@ -23,6 +23,7 @@ import math
 import struct
 import sys
 import threading
+import time
 import wave
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -47,6 +48,10 @@ CHAT_REQUESTS = []
 # audiocpp_server: custom_schema_output.data.answers[question_id].noul.
 JEV_TASK_RESPONSE_P = 0.95
 JEV_TASK_WALL_MS = 42.0
+# Handler delay for the tasks route, seconds; tests raise it to force
+# client-side timeouts. The server is threaded, so only this request
+# stalls.
+JEV_TASK_DELAY_S = 0.0
 
 # Request bodies seen by POST /v1/tasks/run, newest last; tests read
 # (and clear) this to assert what the client sent.
@@ -254,6 +259,8 @@ class _Handler(BaseHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(response)
         elif self.path == "/v1/tasks/run":
+            if JEV_TASK_DELAY_S:
+                time.sleep(JEV_TASK_DELAY_S)
             body = json.loads(raw)
             JEV_TASK_REQUESTS.append(body)
             error = jev_task_error(body)

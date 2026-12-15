@@ -14,7 +14,7 @@ phase trusts the wire and focuses on its own logic.
 - [x] **PH1TSK1 — mock `/v1/tasks/run` route**: controllable `p_true`,
   recorded request bodies, the unknown-option 400 trap — the offline
   test seam for the client and everything downstream.
-- [ ] **PH1TSK2 — `jev_client` transport + tests**: encode/POST/parse
+- [x] **PH1TSK2 — `jev_client` transport + tests**: encode/POST/parse
   against the mock; wire format pinned by tests; errors raise.
 - [ ] **PH1TSK3 — config accessors + live wire smoke**: `eou()` /
   `barge_in()` (default OFF); one real cls decision through the plane

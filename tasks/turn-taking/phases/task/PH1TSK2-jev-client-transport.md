@@ -67,9 +67,43 @@ mandatory (audiocpp_server rejects its absence).
 
 ## Checklist
 
-- [ ] `decide()` produces parsed decisions from the mock; wire pinned.
-- [ ] Both input types accepted; WAV/base64 encoding correct.
-- [ ] All error paths raise with clear messages.
-- [ ] No long-lived clients; transport seam patchable.
-- [ ] Full suite green (`uv run pytest`).
-- [ ] Final brief appended; discoveries filed to NOTES.md.
+- [x] `decide()` produces parsed decisions from the mock; wire pinned.
+- [x] Both input types accepted; WAV/base64 encoding correct.
+- [x] All error paths raise with clear messages.
+- [x] No long-lived clients; transport seam patchable.
+- [x] Full suite green (`uv run pytest`).
+- [x] Final brief appended; discoveries filed to NOTES.md.
+
+## Final brief (2026-12-16)
+
+**Done**: `Bella/src/inference/jev_client.py` — `decide(audio, question,
+decision_type="noul", timeout=0.5) -> JevDecision(p_true, wall_ms)`;
+strict int16-mono-16k input validation (ndarray or raw PCM bytes);
+plain-base64 WAV encoding (no data: URI, per survey §1.5); strict
+parse of `custom_schema_output.data.answers.q1.noul` (per the PH1TSK1
+NOTES entry — the `data` level) plus schema check, range check, and
+wall_ms requirement; errors raise (`JevClientError` for bad
+audio/question/response, httpx errors propagate for transport
+failures); `_post` is the patchable transport seam; fresh
+`httpx.AsyncClient` per request.
+
+**Boundary shift (recorded)**: the URL resolution landed here instead
+of PH1TSK3 — the client cannot be tested without it.
+`config.jev_tasks_url()` added: `BELLA_JEV_BASE_URL` override (mock
+points here), default derives the plane route from BELLA_BASE_URL.
+`BELLA_JEV_BASE_URL` documented in the config docstring. PH1TSK3
+adds only the flag accessors.
+
+**Files touched**: new `Bella/src/inference/jev_client.py`;
+`Bella/src/inference/config.py` (+`jev_tasks_url`, docstring line);
+`Bella/tests/inference/mock_endpoint.py` (+`JEV_TASK_DELAY_S` handler
+delay knob, needed for the timeout test); new
+`Bella/tests/inference/test_jev_client.py` (18 tests).
+
+**Test evidence**: 18 new tests green; full suite 217 passed, 2
+deselected (live) — `uv run pytest`, 2026-12-16.
+
+**Deviations**: none beyond the boundary shift above. The mock's
+`Connection: close` discipline was not needed for the tasks route
+(httpx clients close per request; the handler uses Content-Length
+keep-alive cleanly).
