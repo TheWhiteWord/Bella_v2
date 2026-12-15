@@ -53,3 +53,7 @@ phase-level entries of its own phase and every earlier phase.
 - Batch segment invariant (PH1TSK1): raw segments are stripped, so
   they contain no newlines and no accepted terminator runs; tests can
   rely on this.
+
+## PH2 — Streaming chat layer
+
+(No entries yet.)
