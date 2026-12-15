@@ -12,7 +12,7 @@ flag-independent: a strict improvement on both paths.
 
 ## Tasks (in order)
 
-- [ ] **PH1TSK1 — number-safety guards**: terminator-only-after-
+- [x] **PH1TSK1 — number-safety guards**: terminator-only-after-
   whitespace rule + abbreviation shortlist + regression tests.
 - [ ] **PH1TSK2 — max-length fallback**: cap chunk length with a
   backward boundary scan + tests.

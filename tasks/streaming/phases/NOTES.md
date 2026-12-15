@@ -17,4 +17,24 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH1 — Batch chunker fix
 
-(No entries yet.)
+### PH1TSK1 — number-safety guards
+
+- Rewritten as a boundary scanner (`_BOUNDARY_RE` +
+  `_is_sentence_end`): whitespace-guarded terminator rule, closing
+  quotes/brackets join, abbreviation guard via module constant
+  `ABBREVIATIONS` + token regex `([\w.]+)\s*$`. Merge loop untouched.
+- Deliberate deviation: newline runs always split (R2 §1.3's rule),
+  not subject to the whitespace check.
+- For PH1TSK2: the backward boundary scan must cut at a position that
+  `_is_sentence_end` would accept, and the abbreviation guard's token
+  regex must not be confused by a cut in the middle of a token.
+- For PH3 (parity): reuse `ABBREVIATIONS` and `_TOKEN_BEFORE_RE`
+  exactly; token extraction is case-insensitive on the match.
+
+### PH1 (phase-level, forward-looking)
+
+- The batch function is now a scanner, not `re.split` — any future
+  incremental chunker should implement the SAME two predicates
+  (boundary regex + `_is_sentence_end`) as pure functions shared by
+  both paths, rather than duplicating the rules. This makes parity a
+  structural property.

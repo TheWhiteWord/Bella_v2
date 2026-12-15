@@ -71,6 +71,25 @@ INTENTIONAL (it is the bug fix); everything else must stay identical.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations from the directives, and anything the next tasks
-must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `split_text_into_chunks` rewritten around a boundary scanner:
+  `_BOUNDARY_RE` (`[.!?\n]+["')\]]*` — terminator run plus joining
+  closers) + `_is_sentence_end` (whitespace/end-of-text rule +
+  abbreviation guard via `ABBREVIATIONS` and `_TOKEN_BEFORE_RE`).
+  Merge logic (35-char, strip, single-space join) untouched.
+- Docstring updated to describe the new rules.
+- 9 regression tests added (decimals x2 incl. the spec's `3.5` example,
+  versions, `Dr.`, `e.g.` x2, ellipsis, closing quote, `Hello.World`),
+  all asserting chunk text; the 5 existing chunker tests pass unchanged.
+- Evidence: `uv run pytest` -> 48 passed, 2 deselected (live).
+- Deviation (one, deliberate): newline runs ALWAYS split (no
+  whitespace check on the char after `\n`), per R2 §1.3's measured
+  rule (`[.!?]+["')\]]*\s+|\n+`); the task text lumps `\n` into the
+  whitespace rule, but that would change today's behavior for
+  `"line1\nline2"` and newlines are deliberate breaks. The resulting
+  segments still merge as today.
+- For PH3: the token-extraction regex is `([\w.]+)\s*$` on the text
+  before the terminator — it yields `e.g`, `U.S`, `12`, `that`; the
+  incremental chunker must use the same rule and the same
+  `ABBREVIATIONS` constant for parity.

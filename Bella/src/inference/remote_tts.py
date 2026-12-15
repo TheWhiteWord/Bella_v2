@@ -37,13 +37,62 @@ logger = logging.getLogger("remote_tts")
 
 MIN_CHUNK_LENGTH = 35  # Target characters per TTS request for natural prosody
 
+# Abbreviations whose trailing period must not end a sentence, even with
+# whitespace after it ("Dr. Smith", "e.g. of this"). Case-insensitive;
+# entries with inner dots keep them ("e.g", "i.e", "U.S").
+ABBREVIATIONS = (
+    "Dr",
+    "Mr",
+    "Mrs",
+    "Ms",
+    "Prof",
+    "Sr",
+    "Jr",
+    "St",
+    "vs",
+    "etc",
+    "e.g",
+    "i.e",
+    "Fig",
+    "No",
+    "Inc",
+    "Ltd",
+    "Co",
+    "U.S",
+)
+
+# A terminator run plus any closing quotes/brackets that belong to it.
+_BOUNDARY_RE = re.compile(r"[.!?\n]+[\"')\]]*")
+# Word ending right before a terminator ("e.g", "U.S", "Dr", "12").
+_TOKEN_BEFORE_RE = re.compile(r"([\w.]+)\s*$")
+
+
+def _is_sentence_end(text: str, match: re.Match) -> bool:
+    """True if a terminator-run match actually ends a sentence there."""
+    run = match.group(0)
+    end = match.end()
+    after = text[end] if end < len(text) else ""
+    # A . ! ? run not followed by whitespace or end of text never splits:
+    # this is what keeps "3.5", "v1.2.3" and "Hello.World" in one segment.
+    # Newline runs always split (a deliberate break in the text).
+    if run[0] != "\n" and after and not after.isspace():
+        return False
+    if "." in run:
+        token = _TOKEN_BEFORE_RE.search(text[: match.start()])
+        if token and token.group(1).lower() in ABBREVIATIONS:
+            return False
+    return True
+
 
 def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> List[str]:
     """Split text on sentence boundaries, merging short segments.
 
-    Keeps boundary punctuation attached to the preceding segment. Segments are
-    merged until they reach min_length characters so the synthesizer gets
-    reasonably sized, naturally paced chunks.
+    A terminator run (. ? ! or newline, plus any closing quote/bracket that
+    joins it) ends a segment only when followed by whitespace or end of
+    text, and only when the word before it is not a known abbreviation —
+    so "3.5", "v1.2.3", "Hello.World", "Dr. Smith" and "e.g." stay inside
+    one segment. Segments are merged until they reach min_length characters
+    so the synthesizer gets reasonably sized, naturally paced chunks.
 
     Args:
         text: The text to split.
@@ -52,15 +101,18 @@ def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> Lis
     Returns:
         List of text chunks.
     """
-    parts = re.split(r"([.!?\n]+)", text)
-
     raw_segments = []
-    for i in range(0, len(parts) - 1, 2):
-        chunk = parts[i] + parts[i + 1]
-        if chunk.strip():
-            raw_segments.append(chunk.strip())
-    if len(parts) % 2 != 0 and parts[-1].strip():
-        raw_segments.append(parts[-1].strip())
+    start = 0
+    for match in _BOUNDARY_RE.finditer(text):
+        if not _is_sentence_end(text, match):
+            continue
+        segment = text[start : match.end()]
+        if segment.strip():
+            raw_segments.append(segment.strip())
+        start = match.end()
+    tail = text[start:]
+    if tail.strip():
+        raw_segments.append(tail.strip())
 
     chunks = []
     current_buffer = ""

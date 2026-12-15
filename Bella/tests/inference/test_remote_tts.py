@@ -68,6 +68,77 @@ def test_split_empty():
     assert split_text_into_chunks("") == []
 
 
+def test_split_decimals_stay_intact():
+    text = "The price is 3.5 dollars per unit. That is cheap and fair."
+    chunks = split_text_into_chunks(text)
+    assert chunks == ["The price is 3.5 dollars per unit. That is cheap and fair."]
+
+
+def test_split_decimals_in_long_sentences_stay_intact():
+    text = (
+        "It costs exactly 12.75 dollars at the store today. "
+        "The next item is 0.5 kg of flour."
+    )
+    chunks = split_text_into_chunks(text)
+    assert chunks == [
+        "It costs exactly 12.75 dollars at the store today.",
+        "The next item is 0.5 kg of flour.",
+    ]
+
+
+def test_split_versions_stay_intact():
+    text = (
+        "The build v1.2.3 is now considered stable and good. "
+        "Everyone agreed on it."
+    )
+    chunks = split_text_into_chunks(text)
+    assert chunks == [
+        "The build v1.2.3 is now considered stable and good.",
+        "Everyone agreed on it.",
+    ]
+
+
+def test_split_abbreviation_dr_keeps_sentence():
+    text = "I saw Dr. Smith yesterday at the clinic downtown. He was great."
+    chunks = split_text_into_chunks(text)
+    assert chunks == [
+        "I saw Dr. Smith yesterday at the clinic downtown.",
+        "He was great.",
+    ]
+
+
+def test_split_abbreviation_eg_keeps_sentence():
+    text = (
+        "This works, e.g. with small numbers like these ones. "
+        "It also handles lists, e.g. bullets in text."
+    )
+    chunks = split_text_into_chunks(text)
+    assert chunks == [
+        "This works, e.g. with small numbers like these ones.",
+        "It also handles lists, e.g. bullets in text.",
+    ]
+
+
+def test_split_ellipsis_run_stays_attached():
+    text = "Wait... what happened here exactly now? I do not know the answer."
+    chunks = split_text_into_chunks(text)
+    assert chunks == [
+        "Wait... what happened here exactly now?",
+        "I do not know the answer.",
+    ]
+
+
+def test_split_closing_quote_joins_sentence():
+    text = 'He said "Stop that." Then he left the room quickly ok.'
+    chunks = split_text_into_chunks(text)
+    assert chunks == ['He said "Stop that." Then he left the room quickly ok.']
+
+
+def test_split_no_whitespace_after_period_never_splits():
+    text = "Hello.World this is a test of the chunker."
+    assert split_text_into_chunks(text) == [text]
+
+
 # ----------------------------------------------------------------------
 # WAV decoding
 # ----------------------------------------------------------------------
