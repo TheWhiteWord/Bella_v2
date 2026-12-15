@@ -98,6 +98,26 @@ with the CLI before any server involvement.
 5. Stage 3 (backchannels) fits the single TTS queue + epoch discipline;
    no structural obstacle created by streaming.
 
+### Go/no-go criteria (measurable; apply when spikes return data)
+
+Stage 2 (Jev EOU, offline cls per candidate turn-end):
+- Accuracy: on recorded real conversations, EOU decisions at least as good
+  as the fixed 1.5 s timer (fewer premature turn-cuts AND fewer missed
+  ends) — evaluated in Spike C.
+- Latency: decision < 500 ms at rest (it ADDS to effective endpointing
+  delay: effective turn-end = silence window + decision time).
+- Under TTS load (Spike B): decision < 1000 ms — the plane may be idle
+  during user speech, but measure the worst case anyway.
+
+Stage 1 (Jev VAD via rolling offline windows, if no live route):
+- Accuracy: offline "is anyone speaking?" on rolling 1-2 s windows over
+  real mic recordings >= ~90% balanced accuracy — below that, false
+  barge-ins make the feature feel broken (the killer failure).
+- Latency under concurrent chat+TTS load (the hot path, Spike B):
+  decision < 500 ms, i.e. decidable within one query interval
+  (300-500 ms polling), or the rolling scheme falls behind real time.
+- If either fails: stage 1 contingency is Silero (decided, not built).
+
 ## Next steps (when turn-taking work starts)
 
 - Research tasks (researcher): Jev-Tiny HTTP streaming route survey;
