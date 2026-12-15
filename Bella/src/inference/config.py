@@ -20,6 +20,11 @@ Environment variables:
     BELLA_STREAM_CHAT       Stream chat tokens to TTS sentence-by-sentence (default
                             ON; "0"/"false"/"off" disables it — reverting streaming
                             is a config change, not a code change)
+    BELLA_EOU               Jev end-of-utterance decisions replace the fixed
+                            BELLA_TURN_SILENCE timer (default OFF; falls back to
+                            the timer when the decision endpoint is unreachable)
+    BELLA_BARGE_IN          Keep the microphone live while Bella speaks and
+                            interrupt playback on user speech (default OFF)
     BELLA_TTS_MODEL         Model id used for speech synthesis
     BELLA_TTS_VOICE         Voice name requested from the TTS endpoint
     BELLA_TTS_SAMPLE_RATE   Sample rate (Hz) of streamed TTS PCM audio
@@ -104,6 +109,43 @@ def stream_chat() -> bool:
     value = os.getenv("BELLA_STREAM_CHAT")
     if value is None or not value.strip():
         return True
+    return value.strip().lower() not in ("0", "false", "off", "no")
+
+
+def eou() -> bool:
+    """Whether Jev end-of-utterance decisions decide turn ends.
+
+    Default OFF: with BELLA_EOU unset (or blank) the recorder uses the
+    fixed BELLA_TURN_SILENCE timer, exactly as before the feature. A
+    truthy value enables Jev EOU endpointing; "0"/"false"/"off"/"no"
+    (case-insensitive) keep the timer. Reverting is a config change,
+    not a code change.
+
+    Returns:
+        True when Jev EOU endpointing is enabled (not the default).
+    """
+    value = os.getenv("BELLA_EOU")
+    if value is None or not value.strip():
+        return False
+    return value.strip().lower() not in ("0", "false", "off", "no")
+
+
+def barge_in() -> bool:
+    """Whether the user can interrupt Bella's playback with speech.
+
+    Default OFF: with BELLA_BARGE_IN unset (or blank) the recorder
+    stays paused while Bella thinks and speaks, exactly as before the
+    feature. A truthy value keeps the microphone live during Bella's
+    turn so user speech interrupts playback; "0"/"false"/"off"/"no"
+    (case-insensitive) keep the old behavior. Reverting is a config
+    change, not a code change.
+
+    Returns:
+        True when barge-in is enabled (not the default).
+    """
+    value = os.getenv("BELLA_BARGE_IN")
+    if value is None or not value.strip():
+        return False
     return value.strip().lower() not in ("0", "false", "off", "no")
 
 

@@ -46,10 +46,38 @@ Files:
 
 ## Checklist
 
-- [ ] Accessors default OFF, falsy convention, docstrings updated.
-- [ ] Accessor tests green.
-- [ ] Live smoke passes against the plane; numbers recorded in the
+- [x] Accessors default OFF, falsy convention, docstrings updated.
+- [x] Accessor tests green.
+- [x] Live smoke passes against the plane; numbers recorded in the
       final brief.
-- [ ] Full suite green (`uv run pytest`); live markers still
+- [x] Full suite green (`uv run pytest`); live markers still
       deselected by default.
-- [ ] Final brief appended; discoveries filed to NOTES.md.
+- [x] Final brief appended; discoveries filed to NOTES.md.
+
+## Final brief (2026-12-16)
+
+**Done**: `eou()` / `barge_in()` accessors in
+`Bella/src/inference/config.py` — same truthy convention as
+`stream_chat()` but default OFF (unset/blank = off, plainly stated in
+the docstrings); both documented in the module env-var docstring.
+Accessor tests (6) appended to `Bella/tests/inference/test_config.py`
+mirroring the stream_chat block. Live smoke
+(`test_jev_decision_live_smoke`) added to
+`Bella/tests/inference/test_live_endpoint.py` (module-level live +
+reachability-skip conventions).
+
+**Live numbers** (plane via llama-swap, warm Jev): silence (0.5 s
+digital zeros) p=0.197, 27.1 ms; 220 Hz tone p=0.037, 15.1 ms.
+
+**Deviation — direction assertion removed from the smoke**: the task
+directed asserting silence vs burst separation. Live data refuted the
+premise: the synthetic tone scored BELOW digital silence — Jev judges
+content, and a sine tone is not speech. The smoke now pins the wire
+(parse + range + logging) only; discrimination belongs to Spike C on
+real mic audio. Finding filed as a phase-level NOTES entry.
+
+**Test evidence**: offline suite 223 passed, 3 live deselected;
+`-m live` 3 passed (incl. the smoke) — 2026-12-16.
+
+**Deviations**: the URL-resolution boundary shift recorded in
+PH1TSK2's brief; otherwise none.

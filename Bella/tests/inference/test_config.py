@@ -97,3 +97,49 @@ def test_stream_chat_truthy_values_on(monkeypatch):
     for value in ("1", "true", "on", "yes", "stream", "whatever"):
         monkeypatch.setenv("BELLA_STREAM_CHAT", value)
         assert config.stream_chat() is True, value
+
+
+def test_eou_default_off(monkeypatch):
+    monkeypatch.delenv("BELLA_EOU", raising=False)
+    assert config.eou() is False
+
+    monkeypatch.setenv("BELLA_EOU", "")
+    assert config.eou() is False
+
+    monkeypatch.setenv("BELLA_EOU", "   ")
+    assert config.eou() is False
+
+
+def test_eou_falsy_values_off(monkeypatch):
+    for value in ("0", "false", "off", "no", "FALSE", "Off", " 0 ", " off "):
+        monkeypatch.setenv("BELLA_EOU", value)
+        assert config.eou() is False, value
+
+
+def test_eou_truthy_values_on(monkeypatch):
+    for value in ("1", "true", "on", "yes", "eou", "whatever"):
+        monkeypatch.setenv("BELLA_EOU", value)
+        assert config.eou() is True, value
+
+
+def test_barge_in_default_off(monkeypatch):
+    monkeypatch.delenv("BELLA_BARGE_IN", raising=False)
+    assert config.barge_in() is False
+
+    monkeypatch.setenv("BELLA_BARGE_IN", "")
+    assert config.barge_in() is False
+
+    monkeypatch.setenv("BELLA_BARGE_IN", "   ")
+    assert config.barge_in() is False
+
+
+def test_barge_in_falsy_values_off(monkeypatch):
+    for value in ("0", "false", "off", "no", "FALSE", "Off", " 0 ", " off "):
+        monkeypatch.setenv("BELLA_BARGE_IN", value)
+        assert config.barge_in() is False, value
+
+
+def test_barge_in_truthy_values_on(monkeypatch):
+    for value in ("1", "true", "on", "yes", "barge", "whatever"):
+        monkeypatch.setenv("BELLA_BARGE_IN", value)
+        assert config.barge_in() is True, value

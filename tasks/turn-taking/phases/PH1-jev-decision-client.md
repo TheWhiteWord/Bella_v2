@@ -16,11 +16,11 @@ phase trusts the wire and focuses on its own logic.
   test seam for the client and everything downstream.
 - [x] **PH1TSK2 — `jev_client` transport + tests**: encode/POST/parse
   against the mock; wire format pinned by tests; errors raise.
-- [ ] **PH1TSK3 — config accessors + live wire smoke**: `eou()` /
+- [x] **PH1TSK3 — config accessors + live wire smoke**: `eou()` /
   `barge_in()` (default OFF); one real cls decision through the plane
   (`-m live`) to pin the wire against the actual server.
 
-## Phase exit criteria
+## Phase exit criteria (met 2026-12-16)
 
 - The client produces a parsed decision from the mock route and from
   the live plane; wire details (model key placement, base64 encoding,
@@ -28,5 +28,5 @@ phase trusts the wire and focuses on its own logic.
 - Error paths (unreachable, bad schema, timeout) raise cleanly.
 - Accessors exist, default OFF, documented in the config module
   docstring.
-- The full suite is green (`uv run pytest`); the live smoke passes
-  (`-m live`, plane up).
+- The full suite is green (`uv run pytest`: 223 passed, 3 live
+  deselected by default; `-m live`: 3 passed).

@@ -76,3 +76,34 @@ async def test_chat_completion_latency():
     assert response, f"empty response from model '{model}'"
     assert not response.startswith("Error"), f"generation failed: {response}"
     logger.info("chat completion from '%s' in %.2fs: %s", model, elapsed, response)
+
+
+async def test_jev_decision_live_smoke():
+    """One real cls decision pair through the plane: wire end-to-end.
+
+    Pins the client against the actual server (the offline suite pins
+    it against the mock): the route resolves, the request is accepted,
+    the response parses. Direction is NOT asserted: a synthetic tone
+    is not speech, and Jev judges content — live it scored a sine tone
+    BELOW digital silence. Discrimination is measured on real mic
+    audio by the Spike C evaluation, not here.
+    """
+    import numpy as np
+
+    from src.inference.jev_client import decide
+
+    rate = 16000
+    silence = np.zeros(rate // 2, dtype=np.int16)
+    ramp = np.arange(rate // 2)
+    tone = (10000 * np.sin(2 * np.pi * 220 * ramp / rate)).astype(np.int16)
+    question = "Is anyone speaking in this audio?"
+
+    quiet = await decide(silence, question)
+    loud = await decide(tone, question)
+
+    logger.info(
+        "jev live smoke: silence p=%.3f (%.1f ms), tone p=%.3f (%.1f ms)",
+        quiet.p_true, quiet.wall_ms, loud.p_true, loud.wall_ms,
+    )
+    assert 0.0 <= quiet.p_true <= 1.0
+    assert 0.0 <= loud.p_true <= 1.0

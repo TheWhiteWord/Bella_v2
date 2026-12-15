@@ -23,6 +23,25 @@ consumes (context, already incorporated into the spec):
 
 ## PH1 — Jev decision client
 
+### PH1 (phase-level, forward-looking)
+
+- **Synthetic audio is NOT a discrimination test — PH2 must use real
+  mic captures end to end.** Live smoke (2026-12-16): a 220 Hz sine
+  tone scored p=0.037 and 0.5 s of digital zeros p=0.197 on "Is anyone
+  speaking in this audio?" — the tone scored BELOW silence. Jev
+  judges content, not energy: a synthetic tone is not speech, and
+  digital zeros are not captured room silence (the assessment's real
+  probe scored silence 0.004). Two consequences for PH2: (a) the
+  harness's stage-1 corpus and threshold tuning must run on real
+  headset captures only; (b) the go/no-go baseline for "no speech"
+  windows must be measured, not assumed near zero — digital silence
+  sits at ~0.2, real captured silence may sit elsewhere.
+- Accessors and URL resolution are ready for PH2's harness:
+  `config.eou()`, `config.barge_in()` (default OFF),
+  `config.jev_tasks_url()` (honors `BELLA_JEV_BASE_URL`). The
+  harness runs outside the app, so it should set the override or call
+  `jev_client.decide` directly.
+
 ### PH1TSK2 — jev_client transport
 
 - **URL resolution moved into TSK2** (boundary shift, final brief has
