@@ -100,3 +100,7 @@ phase-level entries of its own phase and every earlier phase.
   processing time between yields — same semantics as today's
   full-response wait. If PH4 wants per-delta idle timeouts instead,
   that is a change to `generate_stream`, decide then.
+
+## PH3 — Incremental sentence chunker
+
+(No entries yet.)
