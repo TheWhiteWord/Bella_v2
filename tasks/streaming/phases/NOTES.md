@@ -126,3 +126,7 @@ phase-level entries of its own phase and every earlier phase.
   shared helpers; its observable behavior is unchanged (existing tests
   untouched). Any future edit to chunking rules must keep
   `test_chunker_parity_with_batch` green.
+
+## PH4 — Streaming consumer + turn-taking seams
+
+(No entries yet.)
