@@ -139,5 +139,35 @@ plugs into.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- Streaming branch inserted BEFORE the untouched non-streaming block,
+  ending in `continue` — the flag-OFF path is byte-identical (diff:
+  only the import line extended). SPEAKING/history stay on the
+  non-streaming block exactly as before.
+- `cancel_turn_task(task, ceiling=0.5)` in main.py: done->True;
+  cancel+await within ceiling; TimeoutError -> warning + False (epoch
+  discard handles the straggler). Used by the loop's `finally` for
+  shutdown cancellation (turn task pre-initialized before the `try`,
+  matching the existing tts_engine/recorder pattern — a NameError trap
+  caught before it shipped).
+- Loop-level `turn_epoch` incremented per streaming turn; the consumer
+  gets `lambda: turn_epoch == epoch` — loop-owned, shared with the
+  future interrupt caller.
+- Deviation (deliberate): `chat.first_token`'s zero-point is a FRESH
+  `turn_committed = perf_counter()` at the THINKING point, not the
+  loop-top `turn_started` (which is the LISTENING start and would
+  inflate first_token by the whole listening window). The spec's
+  zero-point is turn commit — the fresh counter is the honest reading.
+- Empty streaming response speaks `_EMPTY_RESPONSE_APOLOGY` (module
+  constant, same text as chat_manager's non-streaming apology).
+- Tests added (5): cancel already-done / within-ceiling / stuck-task
+  (shield-absorbed cancel -> False, no hang, cleanup cancel), e2e
+  streaming ON against the mock (chunks == batch split, history pair,
+  first_token/stream.complete), e2e non-streaming OFF path
+  (`generate_chat_response` intact).
+- Epoch/double-speak: the stale-epoch guard itself is covered by
+  PH4TSK2's consumer test (is_active flips mid-turn, late chunk
+  discarded); the loop's closure adds no new logic, so no separate
+  test — noted here as a coverage decision.
+- Evidence: `uv run pytest` -> 168 passed, 2 deselected (live).

@@ -66,8 +66,9 @@ below are verified against the current tree.
   - Exit: parity property tests green; chunker has no dependency on
     anything but its input (pure logic, no I/O).
 
-- [ ] **PH4 — Streaming consumer + turn-taking seams** (spec design
-  piece 4, seams 1-11)
+- [x] **PH4 — Streaming consumer + turn-taking seams** (spec design
+  piece 4, seams 1-11) — done 2026-12-16, 168 tests green; see
+  `phases/PH4-streaming-consumer.md` and NOTES.md.
   - `stream_chat()` accessor in `Bella/src/inference/config.py` beside
     `chat_effort()`; `BELLA_STREAM_CHAT` documented in the module
     docstring. Default ON.

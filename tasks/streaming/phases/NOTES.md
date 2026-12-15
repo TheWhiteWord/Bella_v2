@@ -129,6 +129,12 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH4 — Streaming consumer + turn-taking seams
 
+### PH4TSK1 — stream_chat() accessor
+
+- `stream_chat()` default ON; falsy set is ("0", "false", "off", "no")
+  case-insensitive. The docstring env-var list now also covers
+  BELLA_CHAT_EFFORT (was missing).
+
 ### PH4TSK2 — streaming turn consumer
 
 - `speak_streaming_response` is module-level in `main.py`; emits
@@ -144,8 +150,30 @@ phase-level entries of its own phase and every earlier phase.
 - Test tracer capture: monkeypatch the singleton's `path`/`enabled`
   (`main_module.tracer`), not the env (import-time read).
 
-### PH4TSK1 — stream_chat() accessor
+### PH4TSK3 — loop integration + cancel ceiling
 
-- `stream_chat()` default ON; falsy set is ("0", "false", "off", "no")
-  case-insensitive. The docstring env-var list now also covers
-  BELLA_CHAT_EFFORT (was missing).
+- The streaming branch ends in `continue` ahead of the byte-identical
+  non-streaming block; the flag-OFF path is the old code exactly.
+- `chat.first_token` zero-point = fresh `turn_committed` at the
+  THINKING point (NOT the loop-top listening-start `turn_started`) —
+  the spec's "turn commit" reading; PH5 must interpret first_token
+  accordingly.
+
+### PH4 (phase-level, forward-looking)
+
+- For PH5 (live verification): run with `--panel`; long answers must
+  show `chat.chunk` + `tts.chunk` DURING generation; measure first
+  audio streaming vs `BELLA_STREAM_CHAT=0` on the same prompts
+  (sequential-sum vs measured, R2 §4.4); walk the spec acceptance
+  checklist; update `.env` example / README flag docs; re-measure Jev
+  cls latency with chat streaming + TTS live concurrently.
+- For turn-taking stage 1 (future feature): the interrupt caller
+  needs `turn_epoch += 1` + `tts_engine.stop()` +
+  `await cancel_turn_task(turn_task)` — everything else (HTTP stream
+  close, pending discard, history append) is already inside
+  `generate_stream` / `speak_streaming_response`. The loop exposes
+  `turn_task` at function scope for exactly this.
+- `cancel_turn_task` swallows CancelledError belonging to the awaited
+  task; if the CALLER itself gets cancelled mid-`cancel_turn_task`
+  that cancellation is absorbed — acceptable for loop-shutdown use;
+  revisit if the future interrupt caller runs in a cancellable task.

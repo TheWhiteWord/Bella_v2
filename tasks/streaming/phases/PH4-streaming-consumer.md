@@ -53,13 +53,13 @@ playback, no endpointing change, no echo gating (spec non-goals).
   in `main.py` + trace events + the full consumer test battery
   (assembly, cleaning, empty stream, mid-stream error, is_stopped,
   cancellation, history-in-finally).
-- [ ] **PH4TSK3 — loop integration + cancel ceiling**: wire the
+- [x] **PH4TSK3 — loop integration + cancel ceiling**: wire the
   consumer into `main_interaction_loop` behind the flag (turn task,
   epoch, lazy SPEAKING, history via the consumer), the
   `cancel_turn_task` helper (500 ms ceiling), loop-shutdown
   cancellation, dispatch/matrix tests.
 
-## Phase exit criteria
+## Phase exit criteria (met 2026-12-16)
 
 - Flag ON: a streaming turn speaks chunk-by-chunk with the trace
   showing `chat.chunk`/`tts.chunk` during generation; history gets

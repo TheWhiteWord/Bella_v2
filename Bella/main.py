@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "src"
 
 from src.utility.audio_session_manager import AudioSessionManager
 from src.utility.buffered_recorder import BufferedRecorder
-from src.llm.chat_manager import generate_chat_response
+from src.llm.chat_manager import generate_chat_response, stream_chat_response
 from src.inference import config as endpoint_config
 from src.inference.remote_tts import RemoteTTS, StreamingSentenceChunker
 from src.inference.remote_stt import transcribe_audio
@@ -192,6 +192,45 @@ async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
           f"chat warm in {warm_times.get('chat', 0):.1f}s, "
           f"STT warm in {warm_times.get('stt', 0):.1f}s")
 
+_EMPTY_RESPONSE_APOLOGY = (
+    "I apologize, but I'm having trouble generating a response. "
+    "Please make sure the inference endpoint is running."
+)
+
+
+async def cancel_turn_task(task: asyncio.Task, ceiling: float = 0.5) -> bool:
+    """Cancel a live turn task and await it within a time ceiling.
+
+    stop() is a request, not a barrier: a caller that needs synchronous
+    cancellation awaits the turn task here. The ceiling is budgeted, not
+    guessed (measured worst cases: Jev decision 60 ms under TTS load,
+    TTS stop is a queue drain) — exceeding it means the task is
+    genuinely stuck: log it, report False, and let the turn-epoch
+    discipline discard its late chunks.
+
+    Args:
+        task: The streaming turn task.
+        ceiling: Maximum seconds to wait for the cancellation to land.
+
+    Returns:
+        True when the task ended (or was already done), False if it
+        refused to cancel within the ceiling.
+    """
+    if task.done():
+        return True
+    task.cancel()
+    try:
+        await asyncio.wait_for(task, ceiling)
+    except asyncio.CancelledError:
+        return True
+    except TimeoutError:
+        logging.warning(
+            f"Turn task {task.get_name()} did not cancel within {ceiling}s; "
+            "leaving it to the epoch discard"
+        )
+        return False
+
+
 async def speak_streaming_response(
     tts_engine: RemoteTTS,
     deltas: AsyncIterator[str],
@@ -309,6 +348,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
     tts_engine = None
     recorder = None
     vis_monitor_task = None
+    turn_task = None
 
     try:
         # Construct the TTS client (fast; no requests yet)
@@ -349,6 +389,10 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
 
         # Conversation history
         conversation_history = []
+        # Turn-taking seams: loop-owned epoch (stale-turn discard) and the
+        # live streaming turn task (cancelled on shutdown; the interrupt
+        # caller arrives with turn-taking stage 1).
+        turn_epoch = 0
 
         while True:
             try:
@@ -390,6 +434,49 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 print(f"\nThinking... (using {model or endpoint_config.chat_model()})")
                 tracer.event("state", state="THINKING")
                 chat_started = time.perf_counter()
+
+                if endpoint_config.stream_chat():
+                    # Streaming turn: sentences speak while generation runs.
+                    # The turn epoch is loop-level state shared with any
+                    # future interrupt source; the consumer discards late
+                    # chunks of a stale turn.
+                    turn_epoch += 1
+                    epoch = turn_epoch
+                    turn_committed = time.perf_counter()
+                    deltas = stream_chat_response(
+                        user_input=transcribed_text,
+                        history_context="\n".join(conversation_history[-10:]),
+                        model=model,
+                        timeout=120.0
+                    )
+                    turn_task = asyncio.create_task(speak_streaming_response(
+                        tts_engine, deltas,
+                        turn_started=turn_committed,
+                        history=conversation_history,
+                        user_input=transcribed_text,
+                        is_active=lambda: turn_epoch == epoch,
+                    ))
+                    speaking_started = time.perf_counter()
+                    try:
+                        response, stream_completed = await turn_task
+                    except Exception as e:
+                        print(f"\nError during streaming turn: {e}")
+                        continue
+                    finally:
+                        turn_task = None
+
+                    print(f"\nAssistant: {response}")
+                    if not response:
+                        # Same empty-response behavior as the non-streaming path
+                        await tts_engine.generate_speech(_EMPTY_RESPONSE_APOLOGY)
+                    if not stream_completed:
+                        print("\nNote: response was incomplete; what arrived was spoken.")
+
+                    await tts_engine.wait_until_done()
+                    tracer.timed("speaking", speaking_started,
+                                 total_ms=round((time.perf_counter() - turn_started) * 1000))
+                    print("\n" + "="*50)
+                    continue
 
                 # Simple generation
                 response = await generate_chat_response(
@@ -436,6 +523,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
     finally:
         # Ensure everything is properly cleaned up
         print("\nCleaning up...")
+
+        if turn_task:
+            await cancel_turn_task(turn_task)
 
         if vis_monitor_task:
             vis_monitor_task.cancel()

@@ -178,3 +178,97 @@ async def test_consumer_empty_stream(trace_file):
     assert (text, completed) == ("", True)
     assert tts.spoken == []
     assert history == ["what is up", ""]
+
+
+# ----------------------------------------------------------------------
+# Loop integration: cancel_turn_task + end-to-end paths
+# ----------------------------------------------------------------------
+
+from main import cancel_turn_task  # noqa: E402
+from src.llm.chat_manager import generate_chat_response, stream_chat_response  # noqa: E402
+
+
+async def test_cancel_turn_task_already_done():
+    task = asyncio.ensure_future(asyncio.sleep(0))
+    await task
+    assert await cancel_turn_task(task) is True
+
+
+async def test_cancel_turn_task_cancels_within_ceiling():
+    async def slow_turn():
+        await asyncio.sleep(3600)
+
+    task = asyncio.ensure_future(slow_turn())
+    await asyncio.sleep(0.01)
+    started = asyncio.get_event_loop().time()
+    assert await cancel_turn_task(task, ceiling=5.0) is True
+    assert asyncio.get_event_loop().time() - started < 1.0
+
+
+async def test_cancel_turn_task_stuck_task_returns_false():
+    async def stubborn_turn():
+        # Absorbs the first cancellation (shielded work), then idles.
+        try:
+            await asyncio.shield(asyncio.sleep(5))
+        except asyncio.CancelledError:
+            await asyncio.sleep(2)
+
+    task = asyncio.ensure_future(stubborn_turn())
+    await asyncio.sleep(0.01)
+    started = asyncio.get_event_loop().time()
+    assert await cancel_turn_task(task, ceiling=0.1) is False
+    assert asyncio.get_event_loop().time() - started < 1.0
+    # Cleanup: a second cancel lands on the plain sleep
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await asyncio.wait_for(task, 5.0)
+
+
+@pytest.fixture()
+def mock_chat(monkeypatch):
+    from mock_endpoint import CHAT_REQUESTS, MockEndpoint
+
+    CHAT_REQUESTS.clear()
+    server = MockEndpoint().start()
+    monkeypatch.setenv("BELLA_BASE_URL", server.base_url)
+    monkeypatch.setenv("BELLA_CHAT_MODEL", "mock-chat")
+    yield server
+    server.stop()
+
+
+async def test_e2e_streaming_turn_on(mock_chat, monkeypatch, trace_file):
+    import mock_endpoint
+    from src.inference.remote_tts import split_text_into_chunks as batch_split
+
+    text = (
+        "This is the first sentence and it is comfortably long enough alone. "
+        "And here comes a second sentence that is also above the threshold."
+    )
+    monkeypatch.setattr(mock_endpoint, "CHAT_RESPONSE_TEXT", text)
+    tts = FakeTTS()
+    history = []
+    response, completed = await speak_streaming_response(
+        tts,
+        stream_chat_response(user_input="hello there", history_context="", timeout=10.0),
+        turn_started=123.0,
+        history=history,
+        user_input="hello there",
+        is_active=lambda: True,
+    )
+    assert completed is True
+    assert response == text
+    assert tts.spoken == batch_split(text)
+    assert history == ["hello there", text]
+    events = read_events(trace_file)
+    kinds = [e["kind"] for e in events]
+    assert kinds[0] == "chat.first_token"
+    assert kinds[-1] == "stream.complete" and events[-1]["complete"] is True
+
+
+async def test_e2e_non_streaming_chat_off_path(mock_chat):
+    # The flag-OFF loop path runs on generate_chat_response: verify the
+    # non-streaming chat layer still returns the full response intact.
+    response = await generate_chat_response(
+        user_input="hello there", history_context="", timeout=10.0)
+    from mock_endpoint import CHAT_RESPONSE_TEXT
+    assert response == CHAT_RESPONSE_TEXT
