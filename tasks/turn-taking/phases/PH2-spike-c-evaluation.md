@@ -22,7 +22,7 @@ GO/NO-GO decisions. Corpus audio is NOT committed (gitignored);
   `harness/record_corpus.py` (interactive, five corpus classes,
   post-roll capture, labeled WAVs + manifest) and
   `harness/SESSION-GUIDE.md` for the user.
-- [ ] **PH2TSK2 — evaluation runner**: `harness/run_evaluation.py`
+- [x] **PH2TSK2 — evaluation runner**: `harness/run_evaluation.py`
   — EOU-vs-timer simulation over turn/pause files, rolling-window
   stage-1 metrics over playback files, parameter sweeps, results
   tables.

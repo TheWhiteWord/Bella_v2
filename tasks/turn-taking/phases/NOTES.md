@@ -42,6 +42,31 @@ consumes (context, already incorporated into the spec):
   harness runs outside the app, so it should set the override or call
   `jev_client.decide` directly.
 
+## PH2 — Spike C: real-audio evaluation
+
+### PH2TSK2 — evaluation runner
+
+- **Corpus contract is 16 kHz mono int16** — the runner asserts it.
+  Mic captures are 16 kHz by construction; the playback STORY is
+  24 kHz (TTS rate) and will fail loudly if dropped in as a corpus
+  file (that is the contract working, not a bug). PH2TSK3: corpus
+  takes come only from `record_corpus.py`.
+- **webrtcvad rejects steady tones entirely** (3/66 frames at
+  aggressiveness 3) and 5 Hz amplitude dips break its 10-frame
+  debounce — the self-test's synthetic speech is 6 Hz-modulated,
+  formant-shaped noise (66/66, full runs). Relevant only to the
+  self-test; real corpus audio is the user's voice.
+- **Decision-count estimate for the real session (PH2TSK3)**:
+  stage 2 ~ 180 EOU polls (10 turn + 8 pause takes, ~7-11 polls
+  each); stage 1 ~ 8,000-9,000 window decisions with the default
+  window configs (19 playback takes, ~140-430 windows each, 2
+  questions). At the measured 28 ms median that is roughly
+  4-5 minutes of plane time — run it once; `--reuse` then re-runs
+  any sweep offline. `--limit` exists for trial runs.
+- The runner's window truth uses >= 3 voice frames per window
+  (stray single frames at aggressiveness 3 are not user speech);
+  the EOU simulation uses the app's exact 10-frame debounce.
+
 ### PH1TSK2 — jev_client transport
 
 - **URL resolution moved into TSK2** (boundary shift, final brief has

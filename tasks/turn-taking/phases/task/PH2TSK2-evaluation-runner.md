@@ -62,3 +62,50 @@ Files:
    (`--self-test`: writes tones/silence to a temp dir, labels them,
    runs the pipeline) — this validates plumbing, NOT accuracy
    (PH1's finding: synthetic audio measures nothing about Jev).
+
+## Checklist
+
+- [x] Stage-2 simulation: VAD boundaries, candidate gaps, one
+      decision per poll point (cached; sweeps replay offline),
+      threshold sweep + timer baseline, premature/delay metrics.
+- [x] Stage-1: rolling windows, both questions cached, webrtcvad
+      window truth, balanced accuracy, trigger sweep with silent/
+      reaction false-fire rates and interrupt delay, chooser.
+- [x] `--limit`, `--full-windows`, `--reuse` (decision cache),
+      `--out-dir`; stdout tables + evaluation_results.json
+      (gitignored) + evaluation_summary.json (committed).
+- [x] Self-test: synthetic corpus, fake decider, structural
+      assertions; runs green.
+- [x] Live plumbing trial against the real plane.
+- [x] No app code changes; app suite green.
+
+## Final brief (2026-12-16)
+
+**Done**: `harness/run_evaluation.py` (~600 lines). Stage 2: reads
+each take, mirrors the recorder (webrtcvad aggressiveness 3, 10-frame
+debounce), derives debounced speech periods and candidate gaps,
+collects ONE EOU decision per poll point (0.4 s candidate delay,
+0.4 s poll, 5 s ceiling, 8 s tail), then replays thresholds
+0.3-0.7 offline against the cached points plus the fixed-timer
+baseline. Stage 1: rolling windows (default 1.0/1.5/2.0 s lengths at
+0.5 s hop; `--full-windows` adds 1.5 s at 0.3 s hop), both questions
+per window, truth = >= 3 voice frames inside the window, balanced
+accuracy sweep, trigger replay (threshold x consecutive), best-config
+chooser ranked by silent false-fires, reaction false-fires, interrupt
+detection, then delay. Decisions cached to evaluation_results.json
+(`--reuse` re-runs sweeps without re-querying).
+
+**Validation**: self-test green (synthetic corpus: 6 Hz-modulated
+formant noise as deterministic speech — webrtcvad REJECTS steady
+tones entirely, so the naive synth failed; energy-based fake decider;
+structural assertions on the timer baseline). Live plumbing trial
+against the plane: Bella's story resampled to 16 kHz as a turn file
+→ 46 gaps, 12 real decisions under `--limit`, commit + summary
+produced. App suite 223 passed.
+
+**Files touched**: new `tasks/turn-taking/research/harness/
+run_evaluation.py`. No app code.
+
+**Discoveries filed to NOTES.md**: the 16 kHz corpus contract; the
+VAD-rejects-steady-tones quirk; decision-count estimates for the
+session (planning the real run's duration).
