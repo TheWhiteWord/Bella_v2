@@ -149,14 +149,29 @@ below are verified against the current tree.
 - Each task leaves the tree green (tests pass, app runs with flag OFF
   behaving as before).
 
-## Working agreement (for task files)
+## Working agreement (process — refined 2026-12-15)
 
-- One task at a time, in phase order; a task is done when its file's
-  checklist is complete and the suite is green.
-- Before starting any task: read `phases/NOTES.md` for entries filed
-  against that task; they override nothing in the plan but carry
-  findings the code needs to respect.
-- After finishing any task: append a **final brief** to the task file
-  (what was done, files touched, test evidence, deviations) and file any
-  discovery to `phases/NOTES.md` under the phase/task that most needs it
-  — including future tasks not yet started.
+**One phase at a time.** Only the current phase has task files. A phase is
+tasked (phase file + task files written) only when the previous phase is
+implemented, so future tasks are written against actual state, not
+predictions — no stale directives.
+
+The agent executing a task reads exactly three documents:
+1. **The plan** (`tasks/streaming/plan.md`) — to know the phases, the
+   practices, and where the current task fits.
+2. **The phase file** (`tasks/streaming/phases/PHn-<name>.md`) — the
+   phase's task list in general terms and its exit criteria.
+3. **The task file** (`tasks/streaming/phases/task/PHnTSKm-<name>.md`) —
+   the detailed directives for the task at hand.
+
+Per task:
+- One task at a time, in the phase file's order; a task is done when its
+  checklist is complete and the full suite is green.
+- Before starting: read `phases/NOTES.md` — entries filed against this
+  task, plus any phase-level entries of this or earlier phases.
+- After finishing: append a **final brief** to the task file (what was
+  done, files touched, test evidence, deviations), and file discoveries
+  to `phases/NOTES.md` — under an existing task of this phase if that
+  precise, otherwise as a **phase-level entry** naming the future phase
+  it concerns (future tasks don't exist yet; when the next phase is
+  tasked, its writer must incorporate the phase-level entries first).
