@@ -46,7 +46,7 @@ playback, no endpointing change, no echo gating (spec non-goals).
 
 ## Tasks (in order)
 
-- [ ] **PH4TSK1 — `stream_chat()` config accessor**: the
+- [x] **PH4TSK1 — `stream_chat()` config accessor**: the
   `BELLA_STREAM_CHAT` flag beside `chat_effort()`, default ON, with
   its env matrix tests.
 - [ ] **PH4TSK2 — streaming turn consumer**: `speak_streaming_response`

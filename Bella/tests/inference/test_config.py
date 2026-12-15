@@ -74,3 +74,26 @@ def test_chat_effort(monkeypatch):
     for value in ("on", "auto", ""):
         monkeypatch.setenv("BELLA_CHAT_EFFORT", value)
         assert config.chat_effort() is None
+
+
+def test_stream_chat_default_on(monkeypatch):
+    monkeypatch.delenv("BELLA_STREAM_CHAT", raising=False)
+    assert config.stream_chat() is True
+
+    monkeypatch.setenv("BELLA_STREAM_CHAT", "")
+    assert config.stream_chat() is True
+
+    monkeypatch.setenv("BELLA_STREAM_CHAT", "   ")
+    assert config.stream_chat() is True
+
+
+def test_stream_chat_falsy_values_off(monkeypatch):
+    for value in ("0", "false", "off", "no", "FALSE", "Off", " 0 ", " off "):
+        monkeypatch.setenv("BELLA_STREAM_CHAT", value)
+        assert config.stream_chat() is False, value
+
+
+def test_stream_chat_truthy_values_on(monkeypatch):
+    for value in ("1", "true", "on", "yes", "stream", "whatever"):
+        monkeypatch.setenv("BELLA_STREAM_CHAT", value)
+        assert config.stream_chat() is True, value

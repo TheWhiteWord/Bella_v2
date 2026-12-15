@@ -12,6 +12,10 @@ Environment variables:
     BELLA_TTS_BASE_URL      Optional per-service override for the TTS endpoint
     BELLA_STT_BASE_URL      Optional per-service override for the STT endpoint
     BELLA_CHAT_MODEL        Model id used for chat completions
+    BELLA_CHAT_EFFORT       Reasoning effort for chat requests (see chat_effort)
+    BELLA_STREAM_CHAT       Stream chat tokens to TTS sentence-by-sentence (default
+                            ON; "0"/"false"/"off" disables it — reverting streaming
+                            is a config change, not a code change)
     BELLA_TTS_MODEL         Model id used for speech synthesis
     BELLA_TTS_VOICE         Voice name requested from the TTS endpoint
     BELLA_TTS_SAMPLE_RATE   Sample rate (Hz) of streamed TTS PCM audio
@@ -77,6 +81,26 @@ def chat_effort() -> Optional[str]:
     if not value or value.strip().lower() in ("on", "auto"):
         return None
     return value.strip().lower()
+
+
+def stream_chat() -> bool:
+    """Whether chat responses stream to TTS sentence-by-sentence.
+
+    Default ON: the streaming pipeline speaks each completed sentence
+    while the response is still being generated, so long answers start
+    playing after roughly the first sentence. Setting BELLA_STREAM_CHAT
+    to a falsy value ("0", "false", "off", "no" — case-insensitive)
+    reverts to waiting for the full response — a config change, not a
+    code change, the same containment philosophy as the planned
+    BELLA_BARGE_IN flag.
+
+    Returns:
+        True when streaming chat is enabled (the default).
+    """
+    value = os.getenv("BELLA_STREAM_CHAT")
+    if value is None or not value.strip():
+        return True
+    return value.strip().lower() not in ("0", "false", "off", "no")
 
 
 def tts_model() -> Optional[str]:

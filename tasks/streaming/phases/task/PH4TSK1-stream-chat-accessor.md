@@ -63,5 +63,15 @@ scattered `os.getenv` in the loop).
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `stream_chat() -> bool` in `config.py`, directly after `chat_effort()`
+  (verified placement): unset/empty/whitespace -> True; "0", "false",
+  "off", "no" (case-insensitive, whitespace-tolerant) -> False;
+  everything else -> True.
+- `BELLA_STREAM_CHAT` added to the module docstring's env-var list
+  (also added the missing `BELLA_CHAT_EFFORT` line to that list — a
+  docstring omission found while there; noted as a micro-deviation).
+- Tests: default-on (unset/empty/whitespace), falsy matrix (8 values
+  incl. padding/case), truthy matrix.
+- Evidence: `uv run pytest` -> 154 passed, 2 deselected (live).

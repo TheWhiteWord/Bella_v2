@@ -129,4 +129,8 @@ phase-level entries of its own phase and every earlier phase.
 
 ## PH4 — Streaming consumer + turn-taking seams
 
-(No entries yet.)
+### PH4TSK1 — stream_chat() accessor
+
+- `stream_chat()` default ON; falsy set is ("0", "false", "off", "no")
+  case-insensitive. The docstring env-var list now also covers
+  BELLA_CHAT_EFFORT (was missing).
