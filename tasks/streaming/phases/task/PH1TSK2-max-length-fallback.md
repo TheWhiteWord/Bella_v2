@@ -70,5 +70,27 @@ revisit PH1TSK1's rules; build on the function as you receive it.
 
 ## Final brief (append after completing the task)
 
-(To be filled by the performer: what was done, files touched, test
-evidence, deviations, and anything the next phases must know.)
+**Done 2026-12-16 (Vibe, directly).**
+
+- `MAX_CHUNK_LENGTH = 250` added beside `MIN_CHUNK_LENGTH`.
+- `_cut_position(text)` — backward scan from the cap: accepted
+  terminator run (reuses `_is_sentence_end`, so abbreviation/number
+  guards apply to cut points) -> semicolon/colon -> comma (both require
+  whitespace after, excluding `localhost:8000` / `1,000`) -> word
+  boundary -> returns 0 (no safe boundary).
+- `_split_overlong(segment)` — repeatedly cuts until within cap; hard
+  split at 250 with a `logger.debug` line when no boundary exists.
+- Merge loop: candidate overshooting the cap flushes the buffer first
+  (buffer is always < min_length there, so the flush matches today's
+  tail behavior), then a lone over-long segment is cut; cut remainders
+  < min_length stay pending for the normal merge.
+- Docstring updated (cap behavior).
+- 6 tests added: 300-char unpunctuated clause (2 chunks, lengths,
+  reconstruction), comma-beats-word-boundary, `e.g.` period never a
+  cut point (abbrev guard respected in cuts), merged-buffer overshoot,
+  fitting chunk never cut, 300-char single token hard split 250/50.
+  Existing 14 chunker tests pass unchanged.
+- Evidence: `uv run pytest` -> 54 passed, 2 deselected (live).
+- Deviation (noted for PH3): newline is dropped from the scan priority —
+  segments can never contain newlines (they end at them), so it was
+  dead code in the batch path.

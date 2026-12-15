@@ -19,7 +19,8 @@ below are verified against the current tree.
 
 ## Phases
 
-- [ ] **PH1 — Batch chunker fix** (spec design piece 0)
+- [x] **PH1 — Batch chunker fix** (spec design piece 0) — done 2026-12-16,
+  54 tests green; see `phases/PH1-batch-chunker-fix.md` and NOTES.md.
   - `split_text_into_chunks` in `Bella/src/inference/remote_tts.py`:
     number/abbreviation guards (terminator splits only when followed by
     whitespace or a closing quote/bracket that joins the chunk) +

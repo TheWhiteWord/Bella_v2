@@ -139,6 +139,50 @@ def test_split_no_whitespace_after_period_never_splits():
     assert split_text_into_chunks(text) == [text]
 
 
+def test_split_long_unpunctuated_clause_gets_capped():
+    text = " ".join(["word"] * 60)  # 300 chars, no punctuation
+    chunks = split_text_into_chunks(text)
+    assert len(chunks) == 2
+    assert all(len(chunk) <= 250 for chunk in chunks)
+    assert all(len(chunk) >= 35 for chunk in chunks)
+    assert " ".join(chunks) == text
+
+
+def test_split_cap_cut_prefers_comma_over_word_boundary():
+    text = "a" * 100 + ", " + "b" * 100 + " " + "c" * 97  # 300 chars
+    chunks = split_text_into_chunks(text)
+    assert chunks == ["a" * 100 + ",", "b" * 100 + " " + "c" * 97]
+
+
+def test_split_cap_never_cuts_at_abbreviation():
+    # The "e.g." period is a rejected boundary; the comma must win.
+    text = "e.g. " + "a" * 96 + ", " + "b" * 150  # 253 chars, one segment
+    chunks = split_text_into_chunks(text)
+    assert chunks == ["e.g. " + "a" * 96 + ",", "b" * 150]
+
+
+def test_split_cap_on_merged_buffer():
+    short = "Hi there friend."  # 17 chars, below min_length
+    long_segment = "b" * 240  # fits alone, but merged with short it overshoots
+    text = short + " " + long_segment
+    chunks = split_text_into_chunks(text)
+    assert chunks == [short, long_segment]
+
+
+def test_split_fitting_chunk_never_cut():
+    text = (
+        "This text has no sentence terminators at all, just a comma, "
+        "and it fits well under the cap limit of the chunker here."
+    )
+    assert split_text_into_chunks(text) == [text]
+
+
+def test_split_huge_single_token_hard_split():
+    text = "x" * 300
+    chunks = split_text_into_chunks(text)
+    assert [len(chunk) for chunk in chunks] == [250, 50]
+
+
 # ----------------------------------------------------------------------
 # WAV decoding
 # ----------------------------------------------------------------------

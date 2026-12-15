@@ -14,10 +14,10 @@ flag-independent: a strict improvement on both paths.
 
 - [x] **PH1TSK1 — number-safety guards**: terminator-only-after-
   whitespace rule + abbreviation shortlist + regression tests.
-- [ ] **PH1TSK2 — max-length fallback**: cap chunk length with a
+- [x] **PH1TSK2 — max-length fallback**: cap chunk length with a
   backward boundary scan + tests.
 
-## Phase exit criteria
+## Phase exit criteria (met 2026-12-16)
 
 - The batch path no longer splits decimals, versions, or known
   abbreviations (verified by tests; today it FAILS the decimal case).

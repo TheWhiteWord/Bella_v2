@@ -31,10 +31,25 @@ phase-level entries of its own phase and every earlier phase.
 - For PH3 (parity): reuse `ABBREVIATIONS` and `_TOKEN_BEFORE_RE`
   exactly; token extraction is case-insensitive on the match.
 
+### PH1TSK2 — max-length fallback
+
+- Cap = `MAX_CHUNK_LENGTH = 250`; `_cut_position` (backward scan,
+  PH1TSK1 guards reused) + `_split_overlong` (hard split + debug log).
+- Cap applies to the merged buffer too: an overshoot flushes the
+  buffer (always < min_length there) before cutting the lone segment.
+
 ### PH1 (phase-level, forward-looking)
 
-- The batch function is now a scanner, not `re.split` — any future
-  incremental chunker should implement the SAME two predicates
-  (boundary regex + `_is_sentence_end`) as pure functions shared by
-  both paths, rather than duplicating the rules. This makes parity a
-  structural property.
+- **PH3 parity requirement — cap semantics**: cap-cut pieces are
+  emitted IMMEDIATELY, bypassing the 35-char merge; only a remainder
+  below min_length stays pending. The incremental chunker must do the
+  same or parity tests will diverge on run-on inputs.
+- **PH3 must reuse, not restate**: `_is_sentence_end`, `_cut_position`,
+  `_split_overlong`, `ABBREVIATIONS`, `_TOKEN_BEFORE_RE` are shared
+  predicates — the incremental chunker should call them so parity is
+  structural. Note: in batch, segments never contain accepted
+  terminators (they end at them) — the incremental chunker feeding
+  arbitrary deltas WILL hit that branch of `_cut_position`; keep it.
+- Batch segment invariant (PH1TSK1): raw segments are stripped, so
+  they contain no newlines and no accepted terminator runs; tests can
+  rely on this.

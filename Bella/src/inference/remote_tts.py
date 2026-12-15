@@ -36,6 +36,7 @@ from src.utility.tracer import tracer
 logger = logging.getLogger("remote_tts")
 
 MIN_CHUNK_LENGTH = 35  # Target characters per TTS request for natural prosody
+MAX_CHUNK_LENGTH = 250  # Chunk cap so audio never starves on run-on text
 
 # Abbreviations whose trailing period must not end a sentence, even with
 # whitespace after it ("Dr. Smith", "e.g. of this"). Case-insensitive;
@@ -84,6 +85,58 @@ def _is_sentence_end(text: str, match: re.Match) -> bool:
     return True
 
 
+def _cut_position(text: str) -> int:
+    """Cut point for an over-long chunk, scanning backwards from the cap.
+
+    Priority: a sentence terminator run the boundary rules accept, then
+    semicolon/colon, then comma (both requiring whitespace after), then a
+    word boundary. Never cuts inside a number, version, URL or delimiter
+    run: terminators reuse _is_sentence_end, and colon/comma cuts require
+    whitespace after, which excludes "localhost:8000" and "1,000".
+    """
+    limit = min(MAX_CHUNK_LENGTH, len(text))
+    for match in reversed(list(_BOUNDARY_RE.finditer(text))):
+        if match.end() > limit or match.end() >= len(text):
+            continue
+        if _is_sentence_end(text, match):
+            return match.end()
+    for pattern in (r"[;:]", r","):
+        cut = 0
+        for match in re.finditer(pattern, text):
+            end = match.end()
+            if end <= limit and (end == len(text) or text[end].isspace()):
+                cut = end
+        if cut:
+            return cut
+    for i in range(limit - 1, 0, -1):
+        if text[i].isspace():
+            return i
+    return 0
+
+
+def _split_overlong(segment: str) -> List[str]:
+    """Split a single over-long segment into pieces within the cap."""
+    pieces = []
+    rest = segment
+    while len(rest) > MAX_CHUNK_LENGTH:
+        pos = _cut_position(rest)
+        if pos <= 0:
+            # One huge token with no safe boundary: a prosody break is
+            # better than audio starvation.
+            logger.debug(
+                "chunker hard split at %d chars (no safe boundary)",
+                MAX_CHUNK_LENGTH,
+            )
+            pos = MAX_CHUNK_LENGTH
+        piece = rest[:pos].strip()
+        if piece:
+            pieces.append(piece)
+        rest = rest[pos:].lstrip()
+    if rest.strip():
+        pieces.append(rest.strip())
+    return pieces
+
+
 def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> List[str]:
     """Split text on sentence boundaries, merging short segments.
 
@@ -92,7 +145,10 @@ def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> Lis
     text, and only when the word before it is not a known abbreviation —
     so "3.5", "v1.2.3", "Hello.World", "Dr. Smith" and "e.g." stay inside
     one segment. Segments are merged until they reach min_length characters
-    so the synthesizer gets reasonably sized, naturally paced chunks.
+    so the synthesizer gets reasonably sized, naturally paced chunks, and
+    capped at max length: an over-long segment is cut at the safest
+    boundary before the cap (terminator, semicolon/colon, comma, word),
+    and the merge never produces a chunk past the cap.
 
     Args:
         text: The text to split.
@@ -117,10 +173,22 @@ def split_text_into_chunks(text: str, min_length: int = MIN_CHUNK_LENGTH) -> Lis
     chunks = []
     current_buffer = ""
     for segment in raw_segments:
-        if current_buffer:
-            current_buffer += " " + segment
-        else:
-            current_buffer = segment
+        candidate = current_buffer + " " + segment if current_buffer else segment
+        if len(candidate) > MAX_CHUNK_LENGTH and current_buffer:
+            # Merging would overshoot the cap: emit what is buffered and
+            # retry the segment on its own.
+            chunks.append(current_buffer)
+            current_buffer = ""
+            candidate = segment
+        if len(candidate) > MAX_CHUNK_LENGTH:
+            pieces = _split_overlong(candidate)
+            chunks.extend(pieces[:-1])
+            candidate = pieces[-1]
+            if len(candidate) >= min_length:
+                chunks.append(candidate)
+                current_buffer = ""
+                continue
+        current_buffer = candidate
         if len(current_buffer) >= min_length:
             chunks.append(current_buffer)
             current_buffer = ""
