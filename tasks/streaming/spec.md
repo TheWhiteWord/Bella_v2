@@ -164,6 +164,34 @@ barge-in behavior:
 8. **Epoch/turn-id is loop-level state**: owned by the interaction loop,
    shared with any future interrupt source — not private to the streaming
    consumer.
+9. **Interrupts apply from generation start, not just playback start**
+   [added after Jev confirmation]: streaming creates a silent window the
+   old loop never had — the user may barge in while the chat stream runs
+   and no audio has played. Cancellation must work pre-first-audio: cancel
+   the stream, no TTS to stop, no start marker emitted [R2 §5.4 "stop
+   before first audio"]. The interrupt source (Jev rolling-window VAD)
+   polls from turn start to turn end, not only during playback.
+10. **Flag matrix** [added]: `BELLA_STREAM_CHAT` x `BELLA_BARGE_IN` —
+    ON/ON: full cancellation path (seams 1-5 exercised live);
+    ON/OFF: seams exist but no interrupt source (this feature's default);
+    OFF/ON: barge-in against non-streaming playback — generation is
+    already complete when Bella speaks, so `tts.stop()` alone is a
+    complete interrupt, no stream to close;
+    OFF/OFF: today's loop. Tests must cover all four.
+11. **Cancellation timeout is budgeted, not guessed** [added]: measured
+    Jev decision worst-case under TTS load is 60 ms and TTS stop is a
+    queue drain, so awaiting the cancelled turn task with a 500 ms
+    ceiling is generous; exceeding it means something is genuinely stuck
+    (log it, force cleanup per R2 §2.4).
+
+Post-Jev note for verification: the contention measurement so far covers
+cls during TTS synthesis only. Once streaming lands, re-measure cls
+latency with chat streaming + TTS + VAD live concurrently (expected fine:
+quartet co-residency 10350 <= 15500 with huge latency headroom).
+
+Trace zero-point note: `chat.first_token` measures from turn commit —
+today the silence timer, from stage 2 the Jev EOU decision. The trace
+event must record which source committed the turn when EOU lands.
 
 Explicitly out of scope for this feature: VAD during playback, any
 endpointing change, echo gating — only the seams above.
