@@ -1,6 +1,6 @@
 # Spec: Turn-taking — Jev endpointing + barge-in (roadmap priority 3)
 
-Status: DRAFT v1 — builds on the approved approach assessment
+Status: APPROVED 2026-12-16 — builds on the approved approach assessment
 (`approach-assessment.md`, cited [A]) and the verified Jev route survey
 (`research/jev-http-route-survey.md`, cited [J]). Findings were measured
 live against the running plane, not inferred. The streaming feature's
