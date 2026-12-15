@@ -148,10 +148,3 @@ double-speak, pending discarded), and the mock endpoint's chat route in
   short segments merge anyway. Regression tests for boundary rules must
   therefore assert at segment level, on inputs below the merge
   threshold.
-- A stale `LD_LIBRARY_PATH` inherited by the process breaks the
-  inference servers. If the app cannot reach its endpoints, rerun with
-  the variable unset (`env -u LD_LIBRARY_PATH ...`).
-- llama-swap evicts Bella's whole model quartet when a larger model
-  claims the GPU; warmups then queue and look hung. Check
-  `llama-swap.log` for eviction lines and `nvidia-smi` before assuming a
-  Bella bug.
