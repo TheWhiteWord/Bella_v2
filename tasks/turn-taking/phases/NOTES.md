@@ -20,3 +20,23 @@ consumes (context, already incorporated into the spec):
   `cancel_turn_task` — everything else is inside the streaming code.
 - Jev cls under quartet load: median 28 ms, p95 36 ms, max 52 ms —
   the latency budget is measured, not assumed.
+
+## PH1 — Jev decision client
+
+### PH1TSK1 — mock /v1/tasks/run route
+
+- **Response parse path has a `data` level** (survey §1.3, easy to
+  miss from the assessment's summary): P(true) lives at
+  `custom_schema_output.data.answers[question_id].noul` — NOT
+  directly under `custom_schema_output.answers`. PH1TSK2's parser
+  and its tests must use the full path.
+- **URL-resolution seam for PH1TSK2/3**: the plane serves the route
+  at `{plane_root}/upstream/qwen_audio_jev/v1/tasks/run` (plane_root
+  = BELLA_BASE_URL minus its `/v1` suffix), but the mock serves it
+  directly at `{mock}/v1/tasks/run`. The client needs a resolvable
+  URL with an override (e.g. a `BELLA_JEV_BASE_URL` accessor or a
+  client argument) so offline tests point at the mock without
+  faking the upstream path shape. Decide in PH1TSK2, document in the
+  config docstring in PH1TSK3.
+- The mock records request bodies even on 400s — client error-path
+  tests can assert what was sent, not just the status.

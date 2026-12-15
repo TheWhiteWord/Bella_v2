@@ -11,7 +11,7 @@ phase trusts the wire and focuses on its own logic.
 
 ## Tasks (in order)
 
-- [ ] **PH1TSK1 — mock `/v1/tasks/run` route**: controllable `p_true`,
+- [x] **PH1TSK1 — mock `/v1/tasks/run` route**: controllable `p_true`,
   recorded request bodies, the unknown-option 400 trap — the offline
   test seam for the client and everything downstream.
 - [ ] **PH1TSK2 — `jev_client` transport + tests**: encode/POST/parse

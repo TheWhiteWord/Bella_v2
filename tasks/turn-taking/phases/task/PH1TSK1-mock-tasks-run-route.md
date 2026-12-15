@@ -59,8 +59,38 @@ Wire format (survey, `tasks/turn-taking/research/jev-http-route-survey.md`
 
 ## Checklist
 
-- [ ] Mock route responds per the survey wire format (§1.1-1.3).
-- [ ] Options-as-strings tolerated; unknown option 400s (§1.5).
-- [ ] Request recorder + controllable probability constants.
-- [ ] Tests green; full suite green (`uv run pytest`).
-- [ ] Final brief appended; discoveries filed to NOTES.md.
+- [x] Mock route responds per the survey wire format (§1.1-1.3).
+- [x] Options-as-strings tolerated; unknown option 400s (§1.5).
+- [x] Request recorder + controllable probability constants.
+- [x] Tests green; full suite green (`uv run pytest`).
+- [x] Final brief appended; discoveries filed to NOTES.md.
+
+## Final brief (2026-12-16)
+
+**Done**: `/v1/tasks/run` route on the mock (`Bella/tests/inference/
+mock_endpoint.py`), wire-shaped per survey §1.1-1.3: 200 responds
+`custom_schema_output.schema = qwen_audio_jev.decision.v1`,
+`data.answers[question_id].noul`, `timing.wall_ms`. Rejects mimic the
+server's traps: missing `model`, missing/badly-typed `request`, missing
+or empty question, conflicting `text` vs `options.question`, unknown
+option (400 naming the option and `model_specs/qwen_audio_jev.json`),
+`audio` + `audio_base64` together. Constants `JEV_TASK_RESPONSE_P` /
+`JEV_TASK_WALL_MS` (monkeypatch-overridable), recorder
+`JEV_TASK_REQUESTS` (newest last, captures 400s too), `question_id`
+option honored in the answer key.
+
+**Files touched**: `Bella/tests/inference/mock_endpoint.py` (route,
+constants, `jev_task_error` validator; docstring route list), new
+`Bella/tests/inference/test_mock_tasks_route.py`.
+
+**Test evidence**: 13 new tests, all green; full suite 199 passed,
+2 deselected (live) — `uv run pytest`, 2026-12-16.
+
+**Deviations**: none. The mock does not decode `audio_base64` (any
+string accepted) — deliberate, per the task directive; the client's
+encoding correctness is pinned by the live smoke in PH1TSK3.
+
+**Findings filed to NOTES.md** (for PH1TSK2): the `data` level in the
+response path, and the URL-resolution seam the client needs (mock
+serves `/v1/tasks/run` directly; the plane serves it under
+`/upstream/qwen_audio_jev/`).

@@ -8,6 +8,9 @@ Implements the subset of the OpenAI-compatible wire format the app relies on:
                                        PCM) when "stream_format": "sse" is
                                        requested, whole WAV otherwise
   POST /v1/audio/transcriptions    -> {"text": ...} (multipart)
+  POST /v1/chat/completions        -> chat completion / SSE chunks
+  POST /v1/tasks/run               -> qwen_audio_jev decision (task cls,
+                                       decision_type noul)
 
 Usage:
     as a library:  server = MockEndpoint(); server.start(); ... server.stop()
@@ -38,6 +41,62 @@ CHAT_RESPONSE_TEXT = "This is a mock chat response with several words."
 # Chat request bodies seen by POST /v1/chat/completions, newest last;
 # tests read (and clear) this to assert prompt construction.
 CHAT_REQUESTS = []
+
+# Decision served by POST /v1/tasks/run (task cls, decision_type noul);
+# tests override this per case via monkeypatch. The wire shape mirrors
+# audiocpp_server: custom_schema_output.data.answers[question_id].noul.
+JEV_TASK_RESPONSE_P = 0.95
+JEV_TASK_WALL_MS = 42.0
+
+# Request bodies seen by POST /v1/tasks/run, newest last; tests read
+# (and clear) this to assert what the client sent.
+JEV_TASK_REQUESTS = []
+
+# Options the qwen_audio_jev model spec declares; anything else is a 400
+# on the real server, naming the option and the model spec file.
+JEV_TASK_OPTIONS = (
+    "question",
+    "decision_type",
+    "criteria",
+    "pad_final_chunk",
+    "question_id",
+    "audio_roles",
+    "score_values",
+)
+
+
+def jev_task_error(body) -> str | None:
+    """Validation error message for a /v1/tasks/run body, or None.
+
+    Mimics the real server's rejects: the top-level model key is
+    required, the request must carry a question, inline and path audio
+    are mutually exclusive, and unknown options name themselves.
+    """
+    if not body.get("model"):
+        return "request body must include the model to run (top-level \"model\")"
+    request = body.get("request")
+    if not isinstance(request, dict):
+        return "request body must include a \"request\" object"
+    options = request.get("options") or {}
+    if not isinstance(options, dict):
+        return "request.options must be an object"
+    text = request.get("text")
+    question = options.get("question")
+    if text is None and question is None:
+        return "request must include \"text\" (the question to answer)"
+    if text is not None and question is not None and text != question:
+        return "request.text and options.question differ; provide only one"
+    if isinstance(text, str) and not text.strip():
+        return "request.text must not be empty"
+    for key in options:
+        if key not in JEV_TASK_OPTIONS:
+            return (
+                f"unknown option '{key}' for model family qwen_audio_jev "
+                f"(declared options are in model_specs/qwen_audio_jev.json)"
+            )
+    if "audio" in request and "audio_base64" in request:
+        return "provide only one of audio or audio_base64"
+    return None
 
 SAMPLE_RATE = 24000
 TONE_SECONDS = 0.2
@@ -194,6 +253,31 @@ class _Handler(BaseHTTPRequestHandler):
                 self.send_header("Content-Length", str(len(response)))
                 self.end_headers()
                 self.wfile.write(response)
+        elif self.path == "/v1/tasks/run":
+            body = json.loads(raw)
+            JEV_TASK_REQUESTS.append(body)
+            error = jev_task_error(body)
+            if error:
+                self._json({"error": {"message": error}}, status=400)
+                return
+            options = body["request"].get("options") or {}
+            question_id = options.get("question_id", "q1")
+            self._json({
+                "custom_schema_output": {
+                    "schema": "qwen_audio_jev.decision.v1",
+                    "data": {
+                        "model": "qwen-audio-3.1-jev-tiny",
+                        "answers": {
+                            question_id: {
+                                "type": "noul",
+                                "noul": JEV_TASK_RESPONSE_P,
+                            },
+                        },
+                    },
+                },
+                "timing": {"wall_ms": JEV_TASK_WALL_MS},
+            })
+
         else:
             self._json({"error": {"message": f"unknown path {self.path}"}}, status=404)
 
