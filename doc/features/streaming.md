@@ -58,7 +58,7 @@ Emitted on the existing tracer timeline (`--panel` renders them):
 
 | Event | Meaning |
 |-------|---------|
-| `chat.first_token` | Timed from turn commit (state `THINKING`) to the first visible delta. The zero-point is the turn commit — today the silence timer; once an end-of-utterance model decides turn ends (see the [interaction roadmap](../../Bella/docs/interaction_roadmap.md)), that decision. The event records which source committed the turn |
+| `chat.first_token` | Timed from turn commit (state `THINKING`) to the first visible delta. The zero-point is the turn commit — today the silence timer; once an end-of-utterance model decides turn ends, that decision. The event records which source committed the turn |
 | `chat.chunk` | One chunk handed to TTS (`index`, 80-char preview) — shows generation and synthesis overlapping |
 | `stream.complete` | End of turn: `complete=true` on normal end, `false` on mid-stream failure or cancellation |
 | `state=SPEAKING` | Emitted lazily on the first chunk handed to TTS — a turn cancelled before first audio never marks SPEAKING |
@@ -104,9 +104,8 @@ ahead of audio. No watermark bookkeeping needed — the natural shape of
 Bella's existing playback queue is the bound.
 
 **Cancellation seams now, barge-in later.** Streaming creates an overlap
-between generation and playback that future barge-in (see the
-[interaction roadmap](../../Bella/docs/interaction_roadmap.md)) plugs
-into. The seams are built but inert:
+between generation and playback that future barge-in plugs into. The
+seams are built but inert:
 
 - The streaming turn runs as a cancellable `asyncio.Task`; the loop owns
   a turn epoch, and stale chunks are discarded at the source (a

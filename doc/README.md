@@ -18,8 +18,7 @@ These folders serve different audiences; keep the split clean:
   reference (`.env` variables), component overview.
 - [`Bella/docs/`](../Bella/docs/) — development working notes:
   research summaries and evaluations (TTS options, turn-taking model
-  notes, GUI internals), and the interaction roadmap that sequences
-  planned features.
+  notes, GUI internals).
 
 ## Documenting conventions
 
