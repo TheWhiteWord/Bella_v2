@@ -72,6 +72,28 @@ HTTP transport. Two candidate paths, both pending verification:
 Spike A reports on (ii)'s feasibility; Spike C measures (i)'s accuracy
 with the CLI before any server involvement.
 
+### HARD BLOCKER: plane runtime predates Jev (found 2026-12-15, live-probed)
+
+- The plane (llama-swap :8080, started 2026-12-15 18:28) fronts ALL audio
+  services with /mnt/AI/AI_Runtimes/audio.cpp/audiocpp_server — build
+  **0.9.7** (git unknown, gcc 13.4.0, cpu+cuda).
+- A disposable spike instance on :8199 with
+  `--family qwen_audio_jev --task cls` fails at startup:
+  "audiocpp_server failed: unsupported model family hint: qwen_audio_jev".
+- The downloaded weights (/mnt/AI/Models/GGUF/qwen-audio-3.1-jev-tiny-q8_0.gguf,
+  1.26 GB Q8) cannot be served by this build. No llama-swap entry exists
+  yet.
+- Consequence: the ENTIRE Jev path (stage 1 AND stage 2) is gated on an
+  audio.cpp runtime update past 0.9.7. Since the same binary serves the
+  STT and TTS of the trio, the update must be regression-checked (Bella
+  warmup + a TTS/STT sanity pass) — it touches the whole audio plane.
+- Spike commands are prepared and proven to launch; once a Jev-capable
+  build replaces the binary, rerun: spare-port server with the model, then
+  /v1/tasks/run wire-format probe, latency at rest and under TTS load, and
+  the accuracy harness.
+- Spike A (researcher, running) is expected to return the minimum audio.cpp
+  version for qwen_audio_jev and the upgrade/install path.
+
 ### Cut (with reasons)
 
 - webrtcvad as the shipping barge-in VAD (false-trigger rate undermines
