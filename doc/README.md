@@ -28,3 +28,12 @@ These folders serve different audiences; keep the split clean:
   measured and against what.
 - When a decision documented here changes, update the doc in the same
   change — the doc is part of the feature, not an afterthought.
+- **Self-contained**: no links to development scaffolding (`tasks/`,
+  roadmap files) — it will be removed; docs must stand alone.
+- **Workflow-agnostic**: no references to how the feature was built
+  (debugging history, tooling quirks) — describe the system, not the
+  process that produced it.
+- **Setup-agnostic**: no notes tied to a particular deployment
+  (model management, server quirks, paths) — users run Bella against
+  their own endpoints. Environment-specific findings live in the dev
+  notes, not here.
