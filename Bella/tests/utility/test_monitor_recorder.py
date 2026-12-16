@@ -3,8 +3,11 @@
 Synthetic frames + FakeVad, same patterns as test_buffered_recorder.py
 and test_eou_recorder.py. No live audio, no endpoint: the detector that
 consumes these windows is PH4TSK2's; these pin the RECORDER's side —
-suppression, bounded buffer, snapshot, and the interrupt-clip harvest.
+suppression, bounded buffer, snapshot, the interrupt-clip harvest, and
+the promote path (session 4: interrupt speech becomes the live turn
+instead of being harvested mid-sentence).
 """
+import time
 import wave
 
 import numpy as np
@@ -44,6 +47,14 @@ def clip_duration(path):
         return wf.getnframes() / wf.getframerate()
 
 
+@pytest.fixture
+def trace_events(monkeypatch):
+    events = []
+    monkeypatch.setattr(tracer_module.tracer, "event",
+                        lambda kind, **fields: events.append((kind, fields)))
+    return events
+
+
 class TestSuppression:
     def test_monitor_captures_without_turn_pipeline(self):
         recorder = monitor_recorder()
@@ -78,15 +89,15 @@ class TestSuppression:
 class TestBoundedBuffer:
     def test_buffer_trimmed_to_bound(self):
         recorder = monitor_recorder()
-        feed(recorder, n_silence=200)  # 6 s
-        max_frames = int(5.0 / (FRAME_MS / 1000.0))
+        feed(recorder, n_silence=300)  # 9 s
+        max_frames = int(8.0 / (FRAME_MS / 1000.0))
         assert len(recorder.recording_buffer) == max_frames
 
     def test_boundary_indices_shift_with_trim(self):
         recorder = monitor_recorder()
         feed(recorder, n_silence=100)       # 3 s
         feed(recorder, n_voice=5)           # frames 100-104
-        feed(recorder, n_silence=100)       # pushes past the 5 s bound
+        feed(recorder, n_silence=200)       # pushes past the 8 s bound
         # The voice frames must still be identified after the trim.
         assert recorder.speech_start_idx is not None
         idx = recorder.last_voice_idx
@@ -149,6 +160,55 @@ class TestHarvest:
         feed(recorder, n_silence=20)
         assert recorder.speech_start_idx is None
         assert recorder.harvest_interrupt_clip() is None
+
+
+class TestPromote:
+    """Session 4's fix: the detector fires ~1.0-1.5 s after speech
+    onset — mid-utterance. Promote keeps the speech LIVE as the
+    in-progress turn (committed by the EOU path when the user actually
+    finishes) instead of harvesting a mid-sentence fragment."""
+
+    def test_promote_with_ongoing_speech(self, trace_events):
+        recorder = monitor_recorder()
+        feed(recorder, n_silence=10)
+        feed(recorder, n_voice=20)
+        assert recorder.promote_monitor_to_recording() is True
+        assert recorder.monitor_mode is False
+        assert recorder.voice_detected is True
+        # Speech ongoing: the clock is armed on the first silent frame.
+        assert recorder.silence_start_time is None
+        assert len(recorder.recording_buffer) == 30  # nothing wiped
+        assert recorder.speech_start_idx is not None
+        assert recorder.last_recording is None  # no WAV at trigger time
+        kinds = [k for k, _ in trace_events if k == "interrupt.promote"]
+        assert len(kinds) == 1
+
+    def test_promote_with_ended_speech_arms_silence_clock(self):
+        recorder = monitor_recorder()
+        feed(recorder, n_voice=20)
+        feed(recorder, n_silence=10)  # 0.3 s since the last voice frame
+        before = time.time()
+        assert recorder.promote_monitor_to_recording() is True
+        silent_s = time.time() - recorder.silence_start_time
+        # The clock starts at the last voice frame, not at promote time
+        # (candidate pacing and the force ceiling see true silence).
+        assert 0.25 <= silent_s <= 0.45, silent_s
+
+    def test_promote_without_speech_resets(self):
+        recorder = monitor_recorder()
+        feed(recorder, n_silence=20)
+        assert recorder.promote_monitor_to_recording() is False
+        assert recorder.monitor_mode is False
+        assert recorder.recording_buffer == []
+        assert recorder.voice_detected is False
+
+    def test_promote_when_not_recording_resets(self):
+        recorder = monitor_recorder()
+        feed(recorder, n_voice=10)
+        recorder.is_recording = False
+        assert recorder.promote_monitor_to_recording() is False
+        assert recorder.recording_buffer == []
+        assert recorder.voice_detected is False
 
 
 class TestFlagOffRegression:

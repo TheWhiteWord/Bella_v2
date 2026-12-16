@@ -6,7 +6,9 @@ decider module itself is covered by test_turn_end_decider.py; these
 tests pin the RECORDER's side: candidate pacing, commit paths,
 fallback to the fixed timer, and the turn.commit trace.
 """
+import os
 import time
+import wave
 
 import numpy as np
 import pytest
@@ -18,6 +20,7 @@ from src.utility.turn_end_decider import CommitDecision
 from .test_buffered_recorder import FakeVad
 
 SILENCE_FRAME = np.zeros(480, dtype=np.int16).tobytes()
+VOICE_FRAME = np.full(480, 5000, dtype=np.int16).tobytes()
 
 
 class FakeDecider:
@@ -189,6 +192,86 @@ class TestFallback:
         recorder._process_audio_chunk(SILENCE_FRAME)  # timer commits
         assert recorder.should_stop is True
         assert len(decider.calls) == 1  # one failure, no retry storm
+
+
+class TestPromotedInterruptTurn:
+    """Live session 4: an interrupt PROMOTES the monitored speech to the
+    live recording turn; the EOU path then commits it exactly like a
+    normal turn — candidate on silence, decider commit, saved clip
+    containing the monitored speech."""
+
+    def _monitored(self, voice_frames=20):
+        recorder = BufferedRecorder()
+        recorder.vad = FakeVad([False])
+        recorder.is_recording = True
+        recorder.enter_monitor_mode()
+        recorder.vad = FakeVad([True])
+        for _ in range(voice_frames):
+            recorder._process_audio_chunk(VOICE_FRAME)
+        return recorder
+
+    def test_promoted_silence_raises_eou_candidate(self, trace_events):
+        recorder = self._monitored()
+        feed_silence_after_voice = 10  # 0.3 s: speech ended pre-promote
+        recorder.vad = FakeVad([False])
+        for _ in range(feed_silence_after_voice):
+            recorder._process_audio_chunk(SILENCE_FRAME)
+        recorder.turn_end_decider = FakeDecider()
+        assert recorder.promote_monitor_to_recording() is True
+        assert recorder.silence_start_time is not None  # armed at last voice
+
+        # The silence clock is real-time; frames fed in a tight test
+        # loop do not advance it, so the 0.4 s boundary is backdated the
+        # way live silence would have reached it.
+        recorder.silence_start_time = time.time() - 0.41
+        recorder._process_audio_chunk(SILENCE_FRAME)
+        assert recorder._eou_candidate is True
+
+    def test_promoted_ongoing_speech_holds_candidates(self, trace_events):
+        """The user is still mid-utterance at promote time: continued
+        speech must not raise candidates (no premature commit)."""
+        recorder = self._monitored()
+        recorder.turn_end_decider = FakeDecider()
+        assert recorder.promote_monitor_to_recording() is True
+
+        recorder.vad = FakeVad([True])
+        for _ in range(30):
+            recorder._process_audio_chunk(VOICE_FRAME)
+        assert recorder._eou_candidate is False
+        assert recorder.silence_start_time is None
+
+    @pytest.mark.asyncio
+    async def test_promoted_turn_commits_and_saves_monitored_speech(
+            self, trace_events):
+        decider = FakeDecider(CommitDecision(commit=True, source="eou",
+                                             p_true=0.95, wall_ms=12.0))
+        recorder = self._monitored(voice_frames=20)
+        recorder.vad = FakeVad([False])
+        for _ in range(10):
+            recorder._process_audio_chunk(SILENCE_FRAME)
+        recorder.turn_end_decider = decider
+        assert recorder.promote_monitor_to_recording() is True
+
+        # Real-time clock: backdate to the candidate boundary the way
+        # live silence reaches it, then let the decider commit.
+        recorder.silence_start_time = time.time() - 0.45
+        recorder._process_audio_chunk(SILENCE_FRAME)
+        assert recorder._eou_candidate is True
+        await recorder._decide_turn_end()
+        assert recorder.should_stop is True
+        assert commit_events(trace_events)[0]["source"] == "eou"
+
+        path = await recorder.stop_recording()
+        try:
+            assert path is not None
+            assert recorder.last_recording == path
+            # 20 voice frames + 10 post-roll = 0.9 s of monitored speech.
+            with wave.open(path, "rb") as wf:
+                duration = wf.getnframes() / wf.getframerate()
+            assert 0.8 <= duration <= 1.0, duration
+        finally:
+            if path:
+                os.unlink(path)
 
 
 class TestTraceDiscipline:

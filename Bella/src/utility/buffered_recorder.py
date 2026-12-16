@@ -86,7 +86,11 @@ class BufferedRecorder:
         # Bella thinks/speaks, suppress the turn pipeline — the
         # interrupt detector owns interpretation of the windows.
         self.monitor_mode = False
-        self.monitor_buffer_seconds = 5.0
+        # 8 s (was 5): the monitor window bounds the HEAD of an
+        # interrupting utterance at trigger time; live clips measured
+        # 2.5-4.4 s with the user still speaking (session 4), so the
+        # old bound clipped real utterances.
+        self.monitor_buffer_seconds = 8.0
 
         # Speech boundary tracking: clips are trimmed to the detected speech
         # (plus padding below) before being sent to STT, so leading silence
@@ -372,6 +376,51 @@ class BufferedRecorder:
         tracer.event("interrupt.clip",
                      seconds=round(audio.size / self.sample_rate, 2))
         return temp_file.name
+
+    def promote_monitor_to_recording(self) -> bool:
+        """Exit monitor mode INTO the recording state (stage 1
+        interrupt routing): the monitored speech becomes the
+        in-progress turn.
+
+        The detector fires ~1.0-1.5 s after speech onset — MID-utterance,
+        not at its end (live session 4: the harvest-at-trigger split
+        "could you tell me a short story about a cat" into two
+        fragment turns, answered separately). Instead of harvesting at
+        the trigger, the turn stays live: silence tracking is armed from
+        the last monitored voice frame and the normal listening path —
+        EOU candidates, decider, force ceiling, trimming — commits the
+        turn when the utterance has actually finished.
+
+        Returns True when monitored speech was promoted; False when
+        nothing was captured (state fully reset — the caller takes the
+        plain resume path).
+        """
+        self.monitor_mode = False
+        if (self.speech_start_idx is None or self.last_voice_idx is None
+                or not self.is_recording):
+            self.reset_state()
+            return False
+
+        self.voice_detected = True
+        self.valid_frame_count = 0
+        self._eou_candidate = False
+        self._eou_polls_done = 0
+        self._eou_fallback = False
+        frames_since_voice = (len(self.recording_buffer) - 1
+                              - self.last_voice_idx)
+        silent_s = frames_since_voice * (self.frame_duration_ms / 1000.0)
+        if silent_s > 0.0:
+            # Speech already ended: the silence clock starts at the last
+            # voice frame, so candidate pacing and the force ceiling see
+            # the true elapsed silence, not promote-time.
+            self.silence_start_time = time.time() - silent_s
+        else:
+            # Speech ongoing: armed by the normal path on the first
+            # silent frame after the user stops.
+            self.silence_start_time = None
+        tracer.event("interrupt.promote",
+                     silent_s=round(silent_s, 2))
+        return True
 
     def _eou_decider_active(self) -> bool:
         """True while the decider owns turn commits (attached, not failed)."""

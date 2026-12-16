@@ -462,3 +462,41 @@ are PH5's; the offline seams pin everything PH5 will observe.
   minute on the mic is the real integration test. PH5's remaining
   live items: reactions-at-consec-2, interrupt+digression+"continue",
   degradation with the endpoint stopped.
+
+### PH5 (live session 4, 2026-12-17 — harvest-at-trigger split interrupting utterances mid-sentence)
+
+- **Session 3's fix held**: post-interrupt turns speak; every turn of
+  the session answered. New defect found one layer deeper.
+- **What happened**: the trigger fired ~1.5 s after speech onset —
+  correct, that is the budget — but the ACTION harvested the clip
+  while the user was still speaking. "Could you tell me a short story
+  about a cat" became two turns: STT read "Um, listen. Could you tell
+  me a short." (Bella answered the fragment), the continuation fired a
+  SECOND interrupt ("Tory about a cat" — cut mid-word), answered
+  separately. One utterance, two fragment turns, two answers.
+- **Fix — promote, not harvest**: `promote_monitor_to_recording()` on
+  the recorder: exit monitor mode INTO the recording state, seed the
+  monitored speech as the in-progress turn, arm the silence clock from
+  the last voice frame. The stop action is unchanged (epoch bump ->
+  tts.stop -> cancel, all fast); the ROUTING now waits for the user to
+  actually finish, decided by the same EOU path as every other turn —
+  thinking-pause holds, fast commits, 5 s force ceiling. The bespoke
+  `pending_input` routing path is DELETED (aligns with the standing
+  direction: the branch is the revert; old seams that complicate go).
+  The loop's promoted turn skips `resume_session()` (it would
+  stop+reset+wipe the live turn) and polls `start_session()` directly.
+- **Also measured live (kept for the record)**: natural laughs during
+  playback peaked p 0.82-0.98 as single windows but never 2
+  consecutive — consec-2 protected every reaction in the session (the
+  PH5 live reaction item has its first data point). Gappy interrupt
+  speech (pauses between phrases) resets the streak: one interrupt
+  took ~4.7 s to fire — the same strictness that protects reactions;
+  recorded cost, not a defect. A post-story laugh was EOU-committed
+  as a real turn (she answered it) — reaction-awareness is recorded
+  stage-3 future work. Monitor buffer bound 5 s -> 8 s: live interrupt
+  clips measured 2.5-4.4 s with speech still ongoing at harvest.
+- **Session pattern, four for four**: each live session caught one
+  defect the offline suite could not see. This one (mid-utterance
+  harvest) was a design-time semantic error, not a coding bug — the
+  trigger marks "the user wants the turn", not "the utterance is
+  complete". Promote encodes that distinction.

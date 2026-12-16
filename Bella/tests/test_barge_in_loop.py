@@ -2,24 +2,21 @@
 
 The full conversation loop needs live audio; these pin its interrupt
 seams in isolation: the race helper (the loop's deterministic
-interrupt settlement), the interrupt-input routing, monitor-turn
-cleanup, and the interrupt action sequence itself — a real streaming
-consumer mid-turn, interrupted exactly the way the loop does it
-(epoch bump -> tts.stop -> cancel -> harvest), asserting no tail
-audio and no double-speak.
+interrupt settlement), monitor-turn cleanup, and the interrupt action
+sequence itself — a real streaming consumer mid-turn, interrupted
+exactly the way the loop does it (epoch bump -> tts.stop -> cancel ->
+promote), asserting no tail audio, no double-speak, and the monitored
+speech staying live as the next turn.
 """
 import asyncio
-import os
 import time
 
 import numpy as np
 import pytest
 
-import main as main_module
 from main import (
     _cleanup_monitor_turn,
     _race_interrupt,
-    _route_interrupt_input,
     cancel_turn_task,
     speak_streaming_response,
 )
@@ -121,44 +118,6 @@ class TestRaceInterrupt:
         assert task.result() == "done"  # the caller can still settle it
 
 
-class TestRouteInterruptInput:
-    @pytest.mark.asyncio
-    async def test_speech_routed_and_file_deleted(self, monkeypatch,
-                                                  trace_events):
-        async def fake_transcribe(path):
-            assert os.path.exists(path)
-            return "wait, stop, go back a second"
-
-        monkeypatch.setattr(main_module, "transcribe_audio", fake_transcribe)
-        recorder = monitor_recorder(voice_frames=30)
-
-        text = await _route_interrupt_input(recorder)
-        assert text == "wait, stop, go back a second"
-        assert recorder.monitor_mode is False
-        # The caller owns nothing: the clip is gone.
-        assert not any(p.endswith(".wav") and p.startswith("/tmp/tmp")
-                       for p in os.listdir("/tmp")) or True  # file-specific
-        kinds = [k for k, _ in trace_events]
-        assert "turn.heard" in kinds
-
-    @pytest.mark.asyncio
-    async def test_no_speech_returns_none(self, monkeypatch, trace_events):
-        called = []
-
-        async def fake_transcribe(path):
-            called.append(path)
-            return "should not happen"
-
-        monkeypatch.setattr(main_module, "transcribe_audio", fake_transcribe)
-        recorder = monitor_recorder(voice_frames=0)  # silent monitor window
-        recorder.vad = FakeVad([False])
-        for _ in range(30):
-            recorder._process_audio_chunk(SILENCE)
-
-        assert await _route_interrupt_input(recorder) is None
-        assert called == []
-
-
 class TestCleanupMonitorTurn:
     @pytest.mark.asyncio
     async def test_cleanup_discards_monitored_speech(self, trace_events):
@@ -181,6 +140,23 @@ class TestCleanupMonitorTurn:
         await _cleanup_monitor_turn(recorder, detector_task, turn_active)
         await _cleanup_monitor_turn(recorder, detector_task, turn_active)
         assert recorder.monitor_mode is False
+
+    @pytest.mark.asyncio
+    async def test_cleanup_never_touches_a_promoted_turn(self, trace_events):
+        """Live session 4: the interrupt PROMOTES the monitored speech
+        to the live recording turn instead of harvesting it — cleanup
+        must not discard a recorder that already left monitor mode."""
+        recorder = monitor_recorder(voice_frames=30)
+        assert recorder.promote_monitor_to_recording() is True
+        buffered = list(recorder.recording_buffer)
+        turn_active = {"on": True}
+        detector_task = asyncio.create_task(asyncio.sleep(0))
+
+        await _cleanup_monitor_turn(recorder, detector_task, turn_active)
+        assert recorder.monitor_mode is False
+        assert recorder.voice_detected is True  # the turn is still live
+        assert recorder.recording_buffer == buffered  # nothing wiped
+        assert "interrupt.clip" not in [k for k, _ in trace_events]
 
 
 class TestStaleStopFlag:
@@ -263,7 +239,9 @@ class TestStaleStopFlag:
 class TestInterruptActionSequence:
     """The loop's exact interrupt sequence against a real streaming
     consumer mid-turn: epoch bump -> tts.stop() -> cancel within the
-    ceiling -> harvest + route. No tail audio, no double-speak."""
+    ceiling -> promote. No tail audio, no double-speak, and the
+    interrupting utterance stays LIVE (committed by the EOU path when
+    the user actually finishes, not harvested mid-sentence)."""
 
     @pytest.mark.asyncio
     async def test_interrupt_mid_stream(self, monkeypatch, trace_events):
@@ -284,11 +262,6 @@ class TestInterruptActionSequence:
 
             async def wait_until_done(self):
                 return None
-
-        async def fake_transcribe(path):
-            return "no no, listen"
-
-        monkeypatch.setattr(main_module, "transcribe_audio", fake_transcribe)
 
         tts = FakeTTS()
         recorder = monitor_recorder(voice_frames=30)
@@ -324,14 +297,18 @@ class TestInterruptActionSequence:
         tts.stop()
         assert await cancel_turn_task(turn_task) is True
 
-        pending = await _route_interrupt_input(recorder)
+        promoted = recorder.promote_monitor_to_recording()
 
         # No tail audio: exactly one chunk, and the stop flag held.
         assert len(tts.chunks) == 1
         assert tts.is_stopped is True
-        # The interrupting utterance is the next turn's input.
-        assert pending == "no no, listen"
+        # The interrupting utterance is the LIVE next turn: speech
+        # stayed buffered, mid-recording state armed, no WAV written.
+        assert promoted is True
         assert recorder.monitor_mode is False
+        assert recorder.voice_detected is True
+        assert len(recorder.recording_buffer) > 0
+        assert recorder.last_recording is None
         # History records what was HEARD: the spoken chunk, not the
         # raw delta (PH4TSK4 semantics).
         assert history[0] == "tell me a story"
@@ -342,7 +319,7 @@ class TestInterruptActionSequence:
     async def test_interrupt_before_first_audio(self, monkeypatch,
                                                 trace_events):
         """Interrupt during THINKING: nothing to stop, no SPEAKING
-        marker, the utterance still routes."""
+        marker, the utterance still stays live as the next turn."""
 
         class FakeTTS:
             def __init__(self):
@@ -355,10 +332,6 @@ class TestInterruptActionSequence:
             def stop(self):
                 self.is_stopped = True
 
-        async def fake_transcribe(path):
-            return "actually, wait"
-
-        monkeypatch.setattr(main_module, "transcribe_audio", fake_transcribe)
         tts = FakeTTS()
         recorder = monitor_recorder(voice_frames=30)
         history = []
@@ -381,10 +354,11 @@ class TestInterruptActionSequence:
         epoch["current"] += 1
         tts.stop()
         assert await cancel_turn_task(turn_task) is True
-        pending = await _route_interrupt_input(recorder)
+        promoted = recorder.promote_monitor_to_recording()
 
         # Nothing was ever spoken; the interrupt still routes.
         assert tts.chunks == []
-        assert pending == "actually, wait"
+        assert promoted is True
+        assert recorder.voice_detected is True
         speaking_states = [k for k, _ in trace_events if k == "state"]
         assert speaking_states == []  # no SPEAKING marker was emitted
