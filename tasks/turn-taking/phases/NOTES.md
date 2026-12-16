@@ -593,3 +593,27 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - EOU note: "Hey." + 4.8 s silence committed via eou query (p 0.53
   over threshold, just under the 5 s force ceiling) — the ceiling
   bounds real hesitations as designed.
+
+### PH5 (live session 8, 2026-12-17 — Case C rerun: first reaction false-fire; confident-follower path removed)
+
+- The interrupt.discard instrumentation (run 4's fix) paid off
+  immediately: every monitored playback utterance now lands in the
+  trace with its words, making reaction-vs-attempt classification
+  factual instead of remembered.
+- **Sympathy held**: "Oh, that's sad." -> single high window
+  (p 0.89), no fire, discard traced. The live reaction ledger now
+  covers laughs, sympathy, amused words, sparse singles — ALL held
+  under the streak grammar.
+- **The amused reaction FALSE-FIRED via confident-follower**
+  (p 0.92 + tail >= 0.4): the story stopped mid-flow and the
+  reaction was routed as a turn (STT garble "More bad hits heard."),
+  which she then answered with confusion. The exact cost predicted
+  when the path was added; live sample found.
+- **The live ledger decided the removal** (user confirmed): no live
+  stop EVER depended on the follower path — every working stop
+  across sessions 3-8 fired via streak (or would have, one poll
+  earlier). Its only live effect in eight sessions was this false
+  stop. Per the spec's failure asymmetry (false interrupt = killer,
+  missed soft burst = recoverable, and firm bursts fire in ~1 s via
+  streak — Case B proved it), the path was removed. Trigger is
+  streak-only again: p >= 0.6, 2 consecutive, window 1.0 s.

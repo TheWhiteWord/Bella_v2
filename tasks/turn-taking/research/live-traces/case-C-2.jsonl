@@ -1,0 +1,193 @@
+{"t": 1797450407.317, "kind": "state", "state": "WARMUP"}
+{"t": 1797450407.505, "kind": "warmup.jev", "ms": 53, "model": "qwen_audio_jev"}
+{"t": 1797450407.589, "kind": "stt.clip", "ms": 141, "text": "I."}
+{"t": 1797450407.589, "kind": "warmup.stt", "ms": 141, "model": "qwen3_asr_gpu"}
+{"t": 1797450407.657, "kind": "warmup.chat", "ms": 334, "model": "Gemma-4-E2B"}
+{"t": 1797450408.245, "kind": "tts.chunk", "ms": 927, "text": "TTS system initialized.", "deltas": 6, "ttft_ms": 209.743}
+{"t": 1797450408.245, "kind": "warmup.tts", "ms": 927, "model": "qwen3_tts"}
+{"t": 1797450410.11, "kind": "tts.chunk", "ms": 862, "text": "Voice Assistant ready! Start speaking when ready.", "deltas": 7, "ttft_ms": 96.3101}
+{"t": 1797450411.112, "kind": "state", "state": "LISTENING"}
+{"t": 1797450420.348, "kind": "eou.query", "p_true": 0.0005, "wall_ms": 23.0, "threshold": 0.5}
+{"t": 1797450421.918, "kind": "eou.query", "p_true": 0.936, "wall_ms": 17.6, "threshold": 0.5}
+{"t": 1797450421.918, "kind": "turn.commit", "source": "eou", "silence_ms": 454}
+{"t": 1797450421.919, "kind": "recorder.clip", "seconds": 6.72, "captured": 10.71}
+{"t": 1797450422.107, "kind": "stt.clip", "ms": 116, "text": "Hello, Bella Darling. Can you tell me a short story about a old lady?"}
+{"t": 1797450422.107, "kind": "turn.heard", "text": "Hello, Bella Darling. Can you tell me a short story about a old lady?"}
+{"t": 1797450422.108, "kind": "state", "state": "THINKING"}
+{"t": 1797450422.143, "kind": "chat.first_token", "ms": 35}
+{"t": 1797450422.2, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450422.655, "kind": "interrupt.detect", "p_true": 0.1824, "window_s": 1.0, "streak": 0}
+{"t": 1797450423.198, "kind": "interrupt.detect", "p_true": 0.6344, "window_s": 1.0, "streak": 1}
+{"t": 1797450423.734, "kind": "interrupt.detect", "p_true": 0.0457, "window_s": 1.0, "streak": 0}
+{"t": 1797450424.264, "kind": "interrupt.detect", "p_true": 0.0237, "window_s": 1.0, "streak": 0}
+{"t": 1797450424.806, "kind": "tts.chunk", "ms": 2606, "text": "Oh, another request for my creative services.", "deltas": 8, "ttft_ms": 161.692}
+{"t": 1797450424.807, "kind": "chat.chunk", "index": 0, "text": "Oh, another request for my creative services."}
+{"t": 1797450424.815, "kind": "interrupt.detect", "p_true": 0.0402, "window_s": 1.0, "streak": 0}
+{"t": 1797450425.348, "kind": "interrupt.detect", "p_true": 0.0743, "window_s": 1.0, "streak": 0}
+{"t": 1797450425.885, "kind": "interrupt.detect", "p_true": 0.056, "window_s": 1.0, "streak": 0}
+{"t": 1797450426.408, "kind": "interrupt.detect", "p_true": 0.4656, "window_s": 1.0, "streak": 0}
+{"t": 1797450426.934, "kind": "interrupt.detect", "p_true": 0.0997, "window_s": 1.0, "streak": 0}
+{"t": 1797450427.457, "kind": "interrupt.detect", "p_true": 0.1788, "window_s": 1.0, "streak": 0}
+{"t": 1797450427.982, "kind": "interrupt.detect", "p_true": 0.5704, "window_s": 1.0, "streak": 0}
+{"t": 1797450428.352, "kind": "tts.chunk", "ms": 3542, "text": "Fine. Here's one for ya: Once upon a time in a small village", "deltas": 17, "ttft_ms": 150.471}
+{"t": 1797450428.352, "kind": "chat.chunk", "index": 1, "text": "Fine. Here's one for ya: Once upon a time in a small village nestled between rol"}
+{"t": 1797450428.519, "kind": "interrupt.detect", "p_true": 0.0917, "window_s": 1.0, "streak": 0}
+{"t": 1797450429.04, "kind": "interrupt.detect", "p_true": 0.114, "window_s": 1.0, "streak": 0}
+{"t": 1797450429.564, "kind": "interrupt.detect", "p_true": 0.026, "window_s": 1.0, "streak": 0}
+{"t": 1797450430.099, "kind": "interrupt.detect", "p_true": 0.0349, "window_s": 1.0, "streak": 0}
+{"t": 1797450430.623, "kind": "interrupt.detect", "p_true": 0.0439, "window_s": 1.0, "streak": 0}
+{"t": 1797450430.727, "kind": "tts.chunk", "ms": 2371, "text": "Her backyard was a riot of color and fragrance with countles", "deltas": 15, "ttft_ms": 91.6778}
+{"t": 1797450430.727, "kind": "chat.chunk", "index": 2, "text": "Her backyard was a riot of color and fragrance with countless blooms that danced"}
+{"t": 1797450431.148, "kind": "interrupt.detect", "p_true": 0.9421, "window_s": 1.0, "streak": 1}
+{"t": 1797450431.688, "kind": "interrupt.detect", "p_true": 0.6873, "window_s": 1.0, "streak": 2}
+{"t": 1797450431.688, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 1, "trigger": "streak"}
+{"t": 1797450431.688, "kind": "turn.remainder", "text": "Oh, another request for my creative services. Fine. Here's one for ya:\n\nOnce upon a time in a small village nestled between rolling green hills lived an elderly woman named Agnes who loved gardening more than anything else. Her backyard was a riot of color and fragrance with countless blooms that danced in the breeze like happy fairies, but her heart felt as withered as the wilted roses by her gate. She had only one grandchild, little Timmy, who often came to visit.\n\nTim"}
+{"t": 1797450431.688, "kind": "stream.complete", "complete": false}
+{"t": 1797450431.688, "kind": "interrupt.promote", "silent_s": 0.6}
+{"t": 1797450431.688, "kind": "state", "state": "LISTENING"}
+{"t": 1797450431.758, "kind": "eou.query", "p_true": 0.2545, "wall_ms": 23.2, "threshold": 0.5}
+{"t": 1797450432.821, "kind": "eou.query", "p_true": 0.9438, "wall_ms": 19.6, "threshold": 0.5}
+{"t": 1797450432.821, "kind": "turn.commit", "source": "eou", "silence_ms": 434}
+{"t": 1797450432.822, "kind": "recorder.clip", "seconds": 8.94, "captured": 9.09}
+{"t": 1797450432.974, "kind": "stt.clip", "ms": 75, "text": "I I know I."}
+{"t": 1797450432.974, "kind": "turn.heard", "text": "I I know I."}
+{"t": 1797450432.975, "kind": "state", "state": "THINKING"}
+{"t": 1797450433.015, "kind": "chat.first_token", "ms": 40}
+{"t": 1797450433.173, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450433.501, "kind": "interrupt.detect", "p_true": 0.2474, "window_s": 1.0, "streak": 0}
+{"t": 1797450434.028, "kind": "interrupt.detect", "p_true": 0.0393, "window_s": 1.0, "streak": 0}
+{"t": 1797450434.564, "kind": "interrupt.detect", "p_true": 0.0621, "window_s": 1.0, "streak": 0}
+{"t": 1797450435.033, "kind": "tts.chunk", "ms": 1860, "text": "Well, she had her gardens, sure, but Agnes's life seemed to ", "deltas": 11, "ttft_ms": 159.353}
+{"t": 1797450435.033, "kind": "chat.chunk", "index": 0, "text": "Well, she had her gardens, sure, but Agnes's life seemed to have lost its bloom "}
+{"t": 1797450435.108, "kind": "interrupt.detect", "p_true": 0.0215, "window_s": 1.0, "streak": 0}
+{"t": 1797450435.63, "kind": "interrupt.detect", "p_true": 0.0336, "window_s": 1.0, "streak": 0}
+{"t": 1797450436.151, "kind": "interrupt.detect", "p_true": 0.0888, "window_s": 1.0, "streak": 0}
+{"t": 1797450436.261, "kind": "tts.chunk", "ms": 1225, "text": "It was a sad tale of beauty on the outside and emptiness wit", "deltas": 9, "ttft_ms": 102.2}
+{"t": 1797450436.261, "kind": "chat.chunk", "index": 1, "text": "It was a sad tale of beauty on the outside and emptiness within, wasn't it?"}
+{"t": 1797450436.673, "kind": "interrupt.detect", "p_true": 0.3353, "window_s": 1.0, "streak": 0}
+{"t": 1797450437.06, "kind": "tts.chunk", "ms": 797, "text": "What else do you think happens next in this story?", "deltas": 7, "ttft_ms": 93.0759}
+{"t": 1797450437.06, "kind": "chat.chunk", "index": 2, "text": "What else do you think happens next in this story?"}
+{"t": 1797450437.06, "kind": "stream.complete", "complete": true}
+{"t": 1797450437.191, "kind": "interrupt.detect", "p_true": 0.272, "window_s": 1.0, "streak": 0}
+{"t": 1797450437.716, "kind": "interrupt.detect", "p_true": 0.1875, "window_s": 1.0, "streak": 0}
+{"t": 1797450438.234, "kind": "interrupt.detect", "p_true": 0.5849, "window_s": 1.0, "streak": 0}
+{"t": 1797450438.752, "kind": "interrupt.detect", "p_true": 0.2052, "window_s": 1.0, "streak": 0}
+{"t": 1797450439.271, "kind": "interrupt.detect", "p_true": 0.1241, "window_s": 1.0, "streak": 0}
+{"t": 1797450439.789, "kind": "interrupt.detect", "p_true": 0.1726, "window_s": 1.0, "streak": 0}
+{"t": 1797450440.308, "kind": "interrupt.detect", "p_true": 0.0788, "window_s": 1.0, "streak": 0}
+{"t": 1797450440.827, "kind": "interrupt.detect", "p_true": 0.1246, "window_s": 1.0, "streak": 0}
+{"t": 1797450441.344, "kind": "interrupt.detect", "p_true": 0.3556, "window_s": 1.0, "streak": 0}
+{"t": 1797450441.863, "kind": "interrupt.detect", "p_true": 0.0449, "window_s": 1.0, "streak": 0}
+{"t": 1797450442.381, "kind": "interrupt.detect", "p_true": 0.0648, "window_s": 1.0, "streak": 0}
+{"t": 1797450442.905, "kind": "interrupt.detect", "p_true": 0.0857, "window_s": 1.0, "streak": 0}
+{"t": 1797450443.425, "kind": "interrupt.detect", "p_true": 0.8935, "window_s": 1.0, "streak": 1}
+{"t": 1797450443.943, "kind": "interrupt.detect", "p_true": 0.3248, "window_s": 1.0, "streak": 0}
+{"t": 1797450444.461, "kind": "interrupt.detect", "p_true": 0.4625, "window_s": 1.0, "streak": 0}
+{"t": 1797450444.98, "kind": "interrupt.detect", "p_true": 0.0592, "window_s": 1.0, "streak": 0}
+{"t": 1797450445.498, "kind": "interrupt.detect", "p_true": 0.0444, "window_s": 1.0, "streak": 0}
+{"t": 1797450446.017, "kind": "interrupt.detect", "p_true": 0.1992, "window_s": 1.0, "streak": 0}
+{"t": 1797450446.534, "kind": "interrupt.detect", "p_true": 0.0916, "window_s": 1.0, "streak": 0}
+{"t": 1797450447.053, "kind": "interrupt.detect", "p_true": 0.0674, "window_s": 1.0, "streak": 0}
+{"t": 1797450447.571, "kind": "interrupt.detect", "p_true": 0.0281, "window_s": 1.0, "streak": 0}
+{"t": 1797450448.094, "kind": "interrupt.detect", "p_true": 0.4832, "window_s": 1.0, "streak": 0}
+{"t": 1797450448.613, "kind": "interrupt.detect", "p_true": 0.0526, "window_s": 1.0, "streak": 0}
+{"t": 1797450448.806, "kind": "speaking", "ms": 15830, "total_ms": 17117}
+{"t": 1797450448.806, "kind": "interrupt.clip", "seconds": 1.71}
+{"t": 1797450448.886, "kind": "stt.clip", "ms": 79, "text": "Oh, that's sad."}
+{"t": 1797450448.886, "kind": "interrupt.discard", "text": "Oh, that's sad."}
+{"t": 1797450448.886, "kind": "state", "state": "LISTENING"}
+{"t": 1797450453.444, "kind": "eou.query", "p_true": 0.9907, "wall_ms": 14.5, "threshold": 0.5}
+{"t": 1797450453.444, "kind": "turn.commit", "source": "eou", "silence_ms": 428}
+{"t": 1797450453.445, "kind": "recorder.clip", "seconds": 1.32, "captured": 4.5}
+{"t": 1797450453.57, "kind": "stt.clip", "ms": 55, "text": "You tell me."}
+{"t": 1797450453.57, "kind": "turn.heard", "text": "You tell me."}
+{"t": 1797450453.571, "kind": "state", "state": "THINKING"}
+{"t": 1797450453.604, "kind": "chat.first_token", "ms": 33}
+{"t": 1797450453.655, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450454.116, "kind": "interrupt.detect", "p_true": 0.0628, "window_s": 1.0, "streak": 0}
+{"t": 1797450454.655, "kind": "interrupt.detect", "p_true": 0.0239, "window_s": 1.0, "streak": 0}
+{"t": 1797450455.194, "kind": "interrupt.detect", "p_true": 0.0207, "window_s": 1.0, "streak": 0}
+{"t": 1797450455.522, "kind": "tts.chunk", "ms": 1867, "text": "Agnes decided to try something new.", "deltas": 6, "ttft_ms": 205.382}
+{"t": 1797450455.523, "kind": "chat.chunk", "index": 0, "text": "Agnes decided to try something new."}
+{"t": 1797450455.726, "kind": "interrupt.detect", "p_true": 0.0281, "window_s": 1.0, "streak": 0}
+{"t": 1797450456.246, "kind": "interrupt.detect", "p_true": 0.0159, "window_s": 1.0, "streak": 0}
+{"t": 1797450456.773, "kind": "interrupt.detect", "p_true": 0.0577, "window_s": 1.0, "streak": 0}
+{"t": 1797450456.823, "kind": "tts.chunk", "ms": 1299, "text": "She decided to open her little garden center right in her ba", "deltas": 8, "ttft_ms": 153.08}
+{"t": 1797450456.823, "kind": "chat.chunk", "index": 1, "text": "She decided to open her little garden center right in her backyard."}
+{"t": 1797450457.294, "kind": "interrupt.detect", "p_true": 0.1161, "window_s": 1.0, "streak": 0}
+{"t": 1797450457.443, "kind": "tts.chunk", "ms": 619, "text": "The first few months were a disaster.", "deltas": 6, "ttft_ms": 92.4518}
+{"t": 1797450457.443, "kind": "chat.chunk", "index": 2, "text": "The first few months were a disaster."}
+{"t": 1797450457.827, "kind": "interrupt.detect", "p_true": 0.0387, "window_s": 1.0, "streak": 0}
+{"t": 1797450458.355, "kind": "interrupt.detect", "p_true": 0.1954, "window_s": 1.0, "streak": 0}
+{"t": 1797450458.875, "kind": "interrupt.detect", "p_true": 0.0419, "window_s": 1.0, "streak": 0}
+{"t": 1797450459.083, "kind": "tts.chunk", "ms": 1637, "text": "Her plants withered under the harsh midday sun, and customer", "deltas": 11, "ttft_ms": 89.4305}
+{"t": 1797450459.083, "kind": "chat.chunk", "index": 3, "text": "Her plants withered under the harsh midday sun, and customers didn't seem intere"}
+{"t": 1797450459.396, "kind": "interrupt.detect", "p_true": 0.0571, "window_s": 1.0, "streak": 0}
+{"t": 1797450459.916, "kind": "interrupt.detect", "p_true": 0.1841, "window_s": 1.0, "streak": 0}
+{"t": 1797450460.442, "kind": "interrupt.detect", "p_true": 0.0503, "window_s": 1.0, "streak": 0}
+{"t": 1797450460.551, "kind": "tts.chunk", "ms": 1465, "text": "But Agnes refused to give up. She started by growing herbs a", "deltas": 10, "ttft_ms": 90.2407}
+{"t": 1797450460.551, "kind": "chat.chunk", "index": 4, "text": "But Agnes refused to give up. She started by growing herbs and vegetables that s"}
+{"t": 1797450460.963, "kind": "interrupt.detect", "p_true": 0.1054, "window_s": 1.0, "streak": 0}
+{"t": 1797450461.474, "kind": "tts.chunk", "ms": 922, "text": "Soon enough, her garden was buzzing with activity.", "deltas": 7, "ttft_ms": 90.3326}
+{"t": 1797450461.474, "kind": "chat.chunk", "index": 5, "text": "Soon enough, her garden was buzzing with activity."}
+{"t": 1797450461.485, "kind": "interrupt.detect", "p_true": 0.1088, "window_s": 1.0, "streak": 0}
+{"t": 1797450462.007, "kind": "interrupt.detect", "p_true": 0.0704, "window_s": 1.0, "streak": 0}
+{"t": 1797450462.534, "kind": "interrupt.detect", "p_true": 0.111, "window_s": 1.0, "streak": 0}
+{"t": 1797450462.715, "kind": "tts.chunk", "ms": 1240, "text": "Neighbors came over for tea, admiring her progress and offer", "deltas": 9, "ttft_ms": 90.2435}
+{"t": 1797450462.716, "kind": "chat.chunk", "index": 6, "text": "Neighbors came over for tea, admiring her progress and offering tips on pest con"}
+{"t": 1797450463.056, "kind": "interrupt.detect", "p_true": 0.9154, "window_s": 1.0, "streak": 1}
+{"t": 1797450463.576, "kind": "interrupt.detect", "p_true": 0.4364, "window_s": 1.0, "streak": 0}
+{"t": 1797450463.576, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 4, "trigger": "confident-follower"}
+{"t": 1797450463.576, "kind": "turn.remainder", "text": "Agnes decided to try something new. She decided to open her little garden center right in her backyard. The first few months were a disaster. Her plants withered under the harsh midday sun, and customers didn't seem interested in Agnes's quirky approach to gardening. But Agnes refused to give up.\n\nShe started by growing herbs and vegetables that she knew people liked. Soon enough, her garden was buzzing with activity. Neighbors came over for tea, admiring her progress and offering tips on pest control. One day, a young couple stopped by, mesmerized by the vibrant array of flowers in Agnes's yard. They"}
+{"t": 1797450463.576, "kind": "stream.complete", "complete": false}
+{"t": 1797450463.577, "kind": "interrupt.promote", "silent_s": 0.0}
+{"t": 1797450463.577, "kind": "state", "state": "LISTENING"}
+{"t": 1797450464.285, "kind": "eou.query", "p_true": 0.9631, "wall_ms": 16.0, "threshold": 0.5}
+{"t": 1797450464.285, "kind": "turn.commit", "source": "eou", "silence_ms": 432}
+{"t": 1797450464.286, "kind": "recorder.clip", "seconds": 1.62, "captured": 8.67}
+{"t": 1797450464.445, "kind": "stt.clip", "ms": 63, "text": "More bad hits heard."}
+{"t": 1797450464.445, "kind": "turn.heard", "text": "More bad hits heard."}
+{"t": 1797450464.446, "kind": "state", "state": "THINKING"}
+{"t": 1797450464.483, "kind": "chat.first_token", "ms": 37}
+{"t": 1797450464.541, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450464.99, "kind": "interrupt.detect", "p_true": 0.1106, "window_s": 1.0, "streak": 0}
+{"t": 1797450465.52, "kind": "interrupt.detect", "p_true": 0.0298, "window_s": 1.0, "streak": 0}
+{"t": 1797450465.568, "kind": "tts.chunk", "ms": 1026, "text": "Oh honey, what are you talking about?", "deltas": 7, "ttft_ms": 148.167}
+{"t": 1797450465.568, "kind": "chat.chunk", "index": 0, "text": "Oh honey, what are you talking about?"}
+{"t": 1797450466.05, "kind": "interrupt.detect", "p_true": 0.0392, "window_s": 1.0, "streak": 0}
+{"t": 1797450466.231, "kind": "tts.chunk", "ms": 663, "text": "There were no bad hits in that story.", "deltas": 6, "ttft_ms": 90.0693}
+{"t": 1797450466.232, "kind": "chat.chunk", "index": 1, "text": "There were no bad hits in that story."}
+{"t": 1797450466.577, "kind": "interrupt.detect", "p_true": 0.2083, "window_s": 1.0, "streak": 0}
+{"t": 1797450467.098, "kind": "interrupt.detect", "p_true": 0.3051, "window_s": 1.0, "streak": 0}
+{"t": 1797450467.476, "kind": "tts.chunk", "ms": 1242, "text": "The only thing that's withered is Agnes's heart, not her gar", "deltas": 9, "ttft_ms": 92.5354}
+{"t": 1797450467.476, "kind": "chat.chunk", "index": 2, "text": "The only thing that's withered is Agnes's heart, not her garden or the neighborh"}
+{"t": 1797450467.631, "kind": "interrupt.detect", "p_true": 0.1369, "window_s": 1.0, "streak": 0}
+{"t": 1797450468.157, "kind": "interrupt.detect", "p_true": 0.6139, "window_s": 1.0, "streak": 1}
+{"t": 1797450468.219, "kind": "tts.chunk", "ms": 741, "text": "What do you think happens next for poor Agnes?", "deltas": 6, "ttft_ms": 90.5121}
+{"t": 1797450468.219, "kind": "chat.chunk", "index": 3, "text": "What do you think happens next for poor Agnes?"}
+{"t": 1797450468.219, "kind": "stream.complete", "complete": true}
+{"t": 1797450468.675, "kind": "interrupt.detect", "p_true": 0.9489, "window_s": 1.0, "streak": 2}
+{"t": 1797450468.675, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 6, "trigger": "streak"}
+{"t": 1797450469.676, "kind": "state", "state": "LISTENING"}
+{"t": 1797450839.106, "kind": "tts.chunk", "ms": 8, "text": "Hello from the mock endpoint.", "deltas": 2, "ttft_ms": 42.0}
+{"t": 1797450839.617, "kind": "tts.chunk", "ms": 8, "text": "Hello again.", "deltas": null, "ttft_ms": null}
+{"t": 1797450840.129, "kind": "tts.chunk", "ms": 8, "text": "One sentence here that is long enough on its own.", "deltas": 2, "ttft_ms": 42.0}
+{"t": 1797450840.136, "kind": "tts.chunk", "ms": 7, "text": "And a second sentence that is also long enough to stand alon", "deltas": 2, "ttft_ms": 42.0}
+{"t": 1797450840.65, "kind": "stt.clip", "ms": 9, "text": "mock transcription of the recording"}
+{"t": 1797450848.032, "kind": "stt.clip", "ms": 0, "text": "hello world"}
+{"t": 1797450848.057, "kind": "tts.chunk", "ms": 1, "text": "hello world", "deltas": 3, "ttft_ms": 42.0}
+{"t": 1797450848.063, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": 2, "ttft_ms": null}
+{"t": 1797450848.069, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": 1, "ttft_ms": 42.0}
+{"t": 1797450848.076, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": null, "ttft_ms": null}
+{"t": 1797450848.082, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": null, "ttft_ms": null}
+{"t": 1797450848.089, "kind": "tts.chunk", "ms": 0, "text": "Hello there, this is a test.", "deltas": null, "ttft_ms": null}
+{"t": 1797450848.095, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": null, "ttft_ms": null}
+{"t": 1797450855.409, "kind": "chat.first_token", "ms": 0}
+{"t": 1797450855.41, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450855.41, "kind": "chat.chunk", "index": 0, "text": "First long sentence that is definitely long enough to be spoken aloud here."}
+{"t": 1797450855.41, "kind": "turn.remainder", "text": "First long sentence that is definitely long enough to be spoken aloud here. And more"}
+{"t": 1797450855.41, "kind": "stream.complete", "complete": false}
+{"t": 1797450855.41, "kind": "chat.first_token", "ms": 0}
+{"t": 1797450855.41, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450855.41, "kind": "chat.chunk", "index": 0, "text": "A fresh turn sentence that is long enough for the  chunker to speak aloud comple"}
+{"t": 1797450855.41, "kind": "stream.complete", "complete": true}
