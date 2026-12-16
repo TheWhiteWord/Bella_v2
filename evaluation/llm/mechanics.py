@@ -1,4 +1,8 @@
-"""LLM behavioral suite — Bella-implementation cases. PROVISIONAL.
+"""LLM mechanics suite — Bella internal-mechanics cases. PROVISIONAL.
+
+Cases tied to Bella's INTERNAL PIPELINE (interrupt handling,
+turn states), not to the system persona. Behavioral (system-prompt
+compliance, human-reviewed) lives in behavioral.py.
 
 Replays recorded live failure cases (exact conversation histories)
 plus persona controls against a candidate chat model, under its
@@ -30,7 +34,7 @@ from pathlib import Path
 import httpx
 
 HERE = Path(__file__).resolve().parent
-RESULTS_DIR = HERE / "results" / "behavioral"
+RESULTS_DIR = HERE / "results" / "mechanics"
 BASE_URL = "http://localhost:8080/v1/chat/completions"
 REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(REPO_ROOT / "Bella"))
@@ -128,7 +132,7 @@ async def one_generation(client, model, system_prompt, prompt, params):
 async def run(model: str, args) -> dict:
     registry = json.loads((HERE / "models.json").read_text())
     params = registry[model]["params"]
-    cases = json.loads((HERE / "cases.json").read_text())["cases"]
+    cases = json.loads((HERE / "mechanics_cases.json").read_text())["cases"]
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 
     prompt_config = PromptConfig()

@@ -6,7 +6,9 @@ the model slot and one for the test set:
   --type   which slot to evaluate. `llm` today; `tts`, `stt`, `decision`
            are future slots — each gets its own subpackage.
   --suite  which test set: `technical` (boot time, TTFT, tokens/s,
-           VRAM), `behavioral` (Bella-implementation cases), or `all`.
+           VRAM), `behavioral` (system-prompt compliance; generates +
+           emits a fillable human review sheet), `mechanics`
+           (Bella-pipeline cases, provisional), or `all`.
 
 Run from the repo root:
 
@@ -33,7 +35,7 @@ EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-SUITES = ("technical", "behavioral")
+SUITES = ("technical", "behavioral", "mechanics")
 
 
 def load_registry(model_type: str) -> dict:
@@ -79,7 +81,19 @@ async def main():
     ap.add_argument("--cold", action="store_true",
                     help="technical: kill a resident model first so "
                          "boot time is a true cold start")
+    ap.add_argument("--collect", action="store_true",
+                    help="behavioral: aggregate every filled review.md "
+                         "into a compliance matrix (no model needed)")
     args = ap.parse_args()
+
+    if args.collect:
+        import importlib.util
+        module_path = EVAL_ROOT / args.type / "behavioral.py"
+        spec = importlib.util.spec_from_file_location(
+            f"evaluation.{args.type}.behavioral", module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.collect(args)
 
     registry = load_registry(args.type)
     if not registry:

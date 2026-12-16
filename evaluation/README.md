@@ -12,10 +12,11 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | flag | values | meaning |
 |---|---|---|
 | `--type` | `llm` (only one today) | which slot to evaluate; one subpackage per type |
-| `--suite` | `technical`, `behavioral`, `all` | which test set to run |
+| `--suite` | `technical`, `behavioral`, `mechanics`, `all` | which test set to run |
 | `--model` | id from `models.json`, or omit for all | which model |
 | `--samples` | int (default 3) | samples per latency probe / per case |
 | `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
+| `--collect` | flag | behavioral: aggregate filled review sheets into a compliance matrix |
 
 ## Test sets
 
@@ -28,16 +29,27 @@ co-residency budget or not). Boot needs the model NOT resident: pass
 `--cold`, or run when the model is unloaded. Results:
 `llm/results/technical/<model>.json`.
 
-### behavioral — Bella-implementation cases
+### behavioral — system-prompt compliance (human-evaluated)
 
-Replays recorded live failure cases (exact histories) plus persona
-controls under the app-exact prompt, two arms (persona, persona +
-interrupt-handling line). **The case set and the keyword auto-verdicts
-are provisional and known to be fragile** — they exist so the
-framework is complete and comparable with the PH5 digression
-results; a rethink of the cases is tracked work. The human-review
-digest (`llm/results/behavioral/review.md`) is the real verdict
-source. Results: `llm/results/behavioral/<model>.json`.
+Generates replies to the scripted test set (`behavioral_cases.yaml`)
+and judges NOTHING itself. The persona prompt is decomposed into
+categories x units (unit texts live in `src/config/prompts.yaml`,
+shared with the app via `PromptConfig.get_unit()` — one source of
+truth). Each test declares which units it probes; the output review
+sheet asks, per probed unit, one generic question: "A speaker was
+told: <unit>. Does their reply follow it?" You answer yes/no on the
+`A:` lines; `--collect` then aggregates every filled sheet into a
+per-unit / per-category compliance matrix. Later, Jev gets the same
+questions over TTS-rendered replies and is scored against the human
+ground truth. Results:
+`llm/results/behavioral/<model>/{replies.json,review.md,scores.json}`.
+
+### mechanics — Bella internal-pipeline cases (PROVISIONAL)
+
+Cases tied to the internal turn-taking pipeline (interrupt handling,
+turn states), ported from the PH5 digression. **The keyword
+auto-verdicts are provisional and known to be fragile**; a rethink of
+this suite is tracked work. Results: `llm/results/mechanics/`.
 
 ## Contracts
 
