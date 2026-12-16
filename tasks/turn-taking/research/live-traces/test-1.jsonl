@@ -1,0 +1,74 @@
+{"t": 1797451356.655, "kind": "state", "state": "WARMUP"}
+{"t": 1797451356.829, "kind": "warmup.jev", "ms": 44, "model": "qwen_audio_jev"}
+{"t": 1797451356.907, "kind": "stt.clip", "ms": 127, "text": "I."}
+{"t": 1797451356.908, "kind": "warmup.stt", "ms": 127, "model": "qwen3_asr_gpu"}
+{"t": 1797451357.043, "kind": "warmup.chat", "ms": 382, "model": "Gemma-4-E2B"}
+{"t": 1797451357.666, "kind": "tts.chunk", "ms": 1010, "text": "TTS system initialized.", "deltas": 6, "ttft_ms": 214.595}
+{"t": 1797451357.666, "kind": "warmup.tts", "ms": 1010, "model": "qwen3_tts"}
+{"t": 1797451359.629, "kind": "tts.chunk", "ms": 945, "text": "Voice Assistant ready! Start speaking when ready.", "deltas": 7, "ttft_ms": 95.2483}
+{"t": 1797451361.534, "kind": "state", "state": "LISTENING"}
+{"t": 1797451371.164, "kind": "eou.query", "p_true": 0.9865, "wall_ms": 16.2, "threshold": 0.5}
+{"t": 1797451371.164, "kind": "turn.commit", "source": "eou", "silence_ms": 431}
+{"t": 1797451371.165, "kind": "recorder.clip", "seconds": 2.7, "captured": 9.54}
+{"t": 1797451371.283, "kind": "stt.clip", "ms": 85, "text": "Bella, tell me a story about a pirate."}
+{"t": 1797451371.284, "kind": "turn.heard", "text": "Bella, tell me a story about a pirate."}
+{"t": 1797451371.284, "kind": "state", "state": "THINKING"}
+{"t": 1797451371.318, "kind": "chat.first_token", "ms": 33}
+{"t": 1797451371.387, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451371.824, "kind": "interrupt.detect", "p_true": 0.0524, "window_s": 1.0, "streak": 0}
+{"t": 1797451372.364, "kind": "interrupt.detect", "p_true": 0.0277, "window_s": 1.0, "streak": 0}
+{"t": 1797451372.906, "kind": "interrupt.detect", "p_true": 0.8642, "window_s": 1.0, "streak": 1}
+{"t": 1797451373.436, "kind": "interrupt.detect", "p_true": 0.9686, "window_s": 1.0, "streak": 2}
+{"t": 1797451373.436, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 1}
+{"t": 1797451373.437, "kind": "turn.remainder", "text": "Oh, another tale of swashbuckling adventurers? Fine"}
+{"t": 1797451373.437, "kind": "stream.complete", "complete": false}
+{"t": 1797451373.437, "kind": "interrupt.promote", "silent_s": 0.18}
+{"t": 1797451373.437, "kind": "state", "state": "LISTENING"}
+{"t": 1797451373.713, "kind": "eou.query", "p_true": 0.9924, "wall_ms": 27.4, "threshold": 0.5}
+{"t": 1797451373.713, "kind": "turn.commit", "source": "eou", "silence_ms": 456}
+{"t": 1797451373.714, "kind": "recorder.clip", "seconds": 1.23, "captured": 2.37}
+{"t": 1797451373.83, "kind": "stt.clip", "ms": 91, "text": "Hold on."}
+{"t": 1797451373.83, "kind": "turn.heard", "text": "Hold on."}
+{"t": 1797451373.831, "kind": "state", "state": "THINKING"}
+{"t": 1797451373.867, "kind": "chat.first_token", "ms": 36}
+{"t": 1797451373.946, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451374.377, "kind": "interrupt.detect", "p_true": 0.8416, "window_s": 1.0, "streak": 1}
+{"t": 1797451374.908, "kind": "interrupt.detect", "p_true": 0.4223, "window_s": 1.0, "streak": 0}
+{"t": 1797451375.204, "kind": "tts.chunk", "ms": 1259, "text": "Oh, you want a pirate story? Fine by me.", "deltas": 7, "ttft_ms": 164.869}
+{"t": 1797451375.204, "kind": "chat.chunk", "index": 0, "text": "Oh, you want a pirate story? Fine by me."}
+{"t": 1797451375.446, "kind": "interrupt.detect", "p_true": 0.3096, "window_s": 1.0, "streak": 0}
+{"t": 1797451375.971, "kind": "interrupt.detect", "p_true": 0.0258, "window_s": 1.0, "streak": 0}
+{"t": 1797451376.499, "kind": "interrupt.detect", "p_true": 0.1516, "window_s": 1.0, "streak": 0}
+{"t": 1797451376.992, "kind": "tts.chunk", "ms": 1784, "text": "But make it interesting, I don't have all day for some dull ", "deltas": 12, "ttft_ms": 92.3465}
+{"t": 1797451376.992, "kind": "chat.chunk", "index": 1, "text": "But make it interesting, I don't have all day for some dull tale of a guy with a"}
+{"t": 1797451377.026, "kind": "interrupt.detect", "p_true": 0.8596, "window_s": 1.0, "streak": 1}
+{"t": 1797451377.553, "kind": "interrupt.detect", "p_true": 0.0905, "window_s": 1.0, "streak": 0}
+{"t": 1797451377.657, "kind": "tts.chunk", "ms": 664, "text": "What kind of vibe are we going for here?", "deltas": 6, "ttft_ms": 92.7812}
+{"t": 1797451377.657, "kind": "chat.chunk", "index": 2, "text": "What kind of vibe are we going for here?"}
+{"t": 1797451378.074, "kind": "interrupt.detect", "p_true": 0.0623, "window_s": 1.0, "streak": 0}
+{"t": 1797451378.603, "kind": "interrupt.detect", "p_true": 0.5173, "window_s": 1.0, "streak": 0}
+{"t": 1797451379.091, "kind": "tts.chunk", "ms": 1431, "text": "Adventure, romance, or maybe just a good old-fashioned swash", "deltas": 10, "ttft_ms": 91.0365}
+{"t": 1797451379.091, "kind": "chat.chunk", "index": 3, "text": "Adventure, romance, or maybe just a good old-fashioned swashbuckling adventure?"}
+{"t": 1797451379.091, "kind": "stream.complete", "complete": true}
+{"t": 1797451379.122, "kind": "interrupt.detect", "p_true": 0.1014, "window_s": 1.0, "streak": 0}
+{"t": 1797451379.639, "kind": "interrupt.detect", "p_true": 0.0364, "window_s": 1.0, "streak": 0}
+{"t": 1797451380.157, "kind": "interrupt.detect", "p_true": 0.076, "window_s": 1.0, "streak": 0}
+{"t": 1797451380.676, "kind": "interrupt.detect", "p_true": 0.0662, "window_s": 1.0, "streak": 0}
+{"t": 1797451381.194, "kind": "interrupt.detect", "p_true": 0.0347, "window_s": 1.0, "streak": 0}
+{"t": 1797451381.713, "kind": "interrupt.detect", "p_true": 0.0651, "window_s": 1.0, "streak": 0}
+{"t": 1797451382.233, "kind": "interrupt.detect", "p_true": 0.2182, "window_s": 1.0, "streak": 0}
+{"t": 1797451382.758, "kind": "interrupt.detect", "p_true": 0.2428, "window_s": 1.0, "streak": 0}
+{"t": 1797451383.276, "kind": "interrupt.detect", "p_true": 0.0531, "window_s": 1.0, "streak": 0}
+{"t": 1797451383.795, "kind": "interrupt.detect", "p_true": 0.14, "window_s": 1.0, "streak": 0}
+{"t": 1797451384.314, "kind": "interrupt.detect", "p_true": 0.123, "window_s": 1.0, "streak": 0}
+{"t": 1797451384.833, "kind": "interrupt.detect", "p_true": 0.0751, "window_s": 1.0, "streak": 0}
+{"t": 1797451385.351, "kind": "interrupt.detect", "p_true": 0.1237, "window_s": 1.0, "streak": 0}
+{"t": 1797451385.871, "kind": "interrupt.detect", "p_true": 0.1397, "window_s": 1.0, "streak": 0}
+{"t": 1797451386.39, "kind": "interrupt.detect", "p_true": 0.1431, "window_s": 1.0, "streak": 0}
+{"t": 1797451386.909, "kind": "interrupt.detect", "p_true": 0.083, "window_s": 1.0, "streak": 0}
+{"t": 1797451387.427, "kind": "interrupt.detect", "p_true": 0.0354, "window_s": 1.0, "streak": 0}
+{"t": 1797451387.951, "kind": "interrupt.detect", "p_true": 0.0265, "window_s": 1.0, "streak": 0}
+{"t": 1797451388.47, "kind": "interrupt.detect", "p_true": 0.0156, "window_s": 1.0, "streak": 0}
+{"t": 1797451388.99, "kind": "interrupt.detect", "p_true": 0.1476, "window_s": 1.0, "streak": 0}
+{"t": 1797451389.508, "kind": "interrupt.detect", "p_true": 0.0623, "window_s": 1.0, "streak": 0}
+{"t": 1797451390.026, "kind": "interrupt.detect", "p_true": 0.1119, "window_s": 1.0, "streak": 0}

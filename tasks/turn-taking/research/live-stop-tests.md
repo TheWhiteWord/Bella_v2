@@ -64,7 +64,7 @@ TERMINAL so you can see her state live ("Waiting for voice...",
 | B (short firm) | 2026-12-17 | "hey, stop." streak fire ~1.0 s; response read it as criticism (recorded cost) | PASS (mechanism) | none | done |
 | C (bursts+reactions) | 2026-12-17 | sympathy held; amused reaction FALSE-FIRED via follower path -> path REMOVED | follower path removed | see NOTES s8 | done |
 | D-improvised | 2026-12-17 | repeat-after-me game hit both design seams (staging pause committed p 0.975; mid-playback neutral sentence discarded) | not a test — game behavior | none | done |
-| 1 | | | | | pending |
+| 1 | 2026-12-17 | Thinking-phase stop FIRED pre-first-audio (p 0.86/0.97, ~1.5 s from onset, streak); her turn cut with zero audio played; line routed ("Hold on."). FELT miss: chat model answered the bare "Hold on." by starting the pirate story — the recorded response-layer cost, third appearance. Verdicts from here on are TRACE-based | PASS (mechanism) | response layer recorded | done |
 | 2 | | | | | pending |
 | 3 | | | | | pending |
 
