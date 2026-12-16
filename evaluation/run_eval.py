@@ -82,18 +82,23 @@ async def main():
                     help="technical: kill a resident model first so "
                          "boot time is a true cold start")
     ap.add_argument("--collect", action="store_true",
-                    help="behavioral: aggregate every filled review.md "
-                         "into a compliance matrix (no model needed)")
+                    help="behavioral: aggregate every evaluator's answers "
+                         "into compliance matrices (no model needed)")
+    ap.add_argument("--report", action="store_true",
+                    help="behavioral: write a deterministic score report "
+                         "per model per evaluator (no model needed)")
     args = ap.parse_args()
 
-    if args.collect:
+    if args.collect or args.report:
         import importlib.util
         module_path = EVAL_ROOT / args.type / "behavioral.py"
         spec = importlib.util.spec_from_file_location(
             f"evaluation.{args.type}.behavioral", module_path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        return module.collect(args)
+        if args.collect:
+            return module.collect(args)
+        return module.report(args)
 
     registry = load_registry(args.type)
     if not registry:

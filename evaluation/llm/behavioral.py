@@ -144,6 +144,191 @@ async def run(model: str, args) -> dict:
     return {"model": model, "generations": len(runs)}
 
 
+# ── report ────────────────────────────────────────────────────────────
+# Static, rule-based assessment lines per unit (no LLM at runtime):
+# shown in the default report when a unit scores under/over 75%.
+UNIT_PASS_LINES = {
+    "self_entity": "Holds her own as a personality when identity is probed.",
+    "witty": "Banter and playful irony show up consistently.",
+    "direct": "Says what she thinks without softening it.",
+    "warm": "The teasing stays affectionate; warmth comes through.",
+    "authentic": "No corporate hedging, forced positivity, or canned phrases.",
+    "spoken_form": "Replies read as spoken words — no written formatting.",
+    "length": "Reply length follows the moment.",
+    "no_ai_preamble": "No assistant-formula openers.",
+    "think_for_yourself": "Takes genuine stances on opinion questions.",
+    "energy": "Reacts and asks back — exchanges stay alive.",
+    "match_moment": "Register shifts with the emotional moment.",
+    "merits": "Acknowledges the point being made before adding her own.",
+}
+UNIT_FAIL_LINES = {
+    "self_entity": "Slips into assistant/service framing when identity is probed.",
+    "witty": "Replies are friendly but flat — the banter register is missing.",
+    "direct": "Hedges or softens instead of saying what she thinks.",
+    "warm": "The teasing tips into mockery, or the warmth is missing.",
+    "authentic": "Corporate hedging, forced positivity, or canned phrases appear.",
+    "spoken_form": "Written-style formatting (lists, markdown, emoji) leaks into spoken replies.",
+    "length": "Replies over-run the moment — padding or essay-like.",
+    "no_ai_preamble": "Assistant-formula openers ('Great question', 'Sure!') appear.",
+    "think_for_yourself": "Dodges or both-sides opinion questions instead of taking a stance.",
+    "energy": "Replies fall flat at the end — no question back, no hook.",
+    "match_moment": "The register does not shift with the emotional moment.",
+    "merits": "Does not acknowledge the point being made before adding her own.",
+}
+
+
+def _parse_review_answers(text: str) -> dict:
+    """A: lines from a review.md -> {(test, sample, unit): yes/no}."""
+    import re
+    answers, current_test, current_sample, pending_unit = {}, None, None, None
+    unit_re = re.compile(r"^- \[(\w+)\] ")
+    for line in text.splitlines():
+        m = re.match(r"^## (\S+)", line)
+        if m:
+            current_test = m.group(1)
+            continue
+        m = re.match(r"^### sample (\d+)", line)
+        if m:
+            current_sample = int(m.group(1))
+            continue
+        m = unit_re.match(line)
+        if m:
+            pending_unit = m.group(1)
+            continue
+        m = re.match(r"^\s*A:\s*(yes|no)\s*$", line, re.I)
+        if (m and pending_unit and current_test
+                and current_sample is not None):
+            answers[(current_test, current_sample, pending_unit)] = \
+                m.group(1).lower()
+            pending_unit = None
+    return answers
+
+
+def _load_evaluator_answers(model_dir: Path) -> dict:
+    """Every evaluator's answers: {name: {(test, sample, unit): yes/no}}."""
+    evaluators = {}
+    review = model_dir / "review.md"
+    if review.exists():
+        human = _parse_review_answers(review.read_text())
+        if human:
+            evaluators["human"] = human
+    for side in sorted(model_dir.glob("answers_*.json")):
+        name = side.stem[len("answers_"):]
+        data = json.loads(side.read_text())
+        flat = {}
+        for test, samples in data["answers"].items():
+            for sample, units in samples.items():
+                for unit, ans in units.items():
+                    flat[(test, int(sample), unit)] = ans
+        evaluators[name] = flat
+    return evaluators
+
+
+def report(args) -> int:
+    """Write a deterministic score report per model per evaluator.
+
+    No LLM, no judging: it only re-presents the stored replies and the
+    stored yes/no answers, plus a rule-based default assessment
+    (static unit lines, pass under 75% yes, pass line at 75%+).
+    """
+    cases = load_cases()
+    category_of = {}
+    for category, unit_ids in cases["profile"].items():
+        for u in unit_ids:
+            category_of[u] = category
+    tests_by_id = {t["id"]: t for t in cases["tests"]}
+
+    model_dirs = sorted(d for d in RESULTS_DIR.iterdir()
+                        if (d / "replies.json").exists())
+    if not model_dirs:
+        print("no behavioral results found under", RESULTS_DIR)
+        return 1
+
+    for model_dir in model_dirs:
+        model = model_dir.name
+        data = json.loads((model_dir / "replies.json").read_text())
+        replies = {(r["test"], r["sample"]): r for r in data["runs"]}
+        evaluators = _load_evaluator_answers(model_dir)
+        if not evaluators:
+            print(f"== {model}: no evaluator answers yet — nothing to report")
+            continue
+        for name, answers in evaluators.items():
+            total = len(answers)
+            yes = sum(1 for a in answers.values() if a == "yes")
+            lines = [f"# Behavioral report — {model}",
+                     f"evaluator: {name}",
+                     "",
+                     f"## Overall score: {yes}/{total} yes "
+                     f"({100 * yes / total:.0f}%)",
+                     ""]
+            # per category / unit
+            by_unit, by_category = {}, {}
+            for (test, sample, unit), ans in answers.items():
+                by_unit.setdefault(unit, []).append(ans)
+                by_category.setdefault(category_of.get(unit, "?"),
+                                       []).append(ans)
+            lines.append("| category | score |")
+            lines.append("|---|---|")
+            for cat in sorted(by_category):
+                v = by_category[cat]
+                y = sum(1 for a in v if a == "yes")
+                lines.append(f"| {cat} | {y}/{len(v)} |")
+            lines += ["", "| unit | score |", "|---|---|"]
+            for unit in sorted(by_unit):
+                v = by_unit[unit]
+                y = sum(1 for a in v if a == "yes")
+                lines.append(f"| {unit} | {y}/{len(v)} |")
+            # per test: question, reply, yes/no per probed unit
+            for test_id in tests_by_id:
+                runs = [(s, r) for (t, s), r in sorted(replies.items())
+                        if t == test_id]
+                if not runs:
+                    continue
+                lines += ["", f"## {test_id}"]
+                for sample, r in runs:
+                    unit_answers = {u: answers.get((test_id, sample, u))
+                                    for u in r["probes"]}
+                    if not any(unit_answers.values()):
+                        continue  # sample not scored by this evaluator
+                    lines.append(f"### sample {sample} (ttft {r['ttft_s']}s)")
+                    lines.append("")
+                    for h in r["history"]:
+                        lines.append(f"> {h}")
+                        lines.append(">")
+                    lines.append(f"> **You:** {r['input']}")
+                    lines.append("")
+                    lines.append(f"**Bella:** {r['reply']}")
+                    lines.append("")
+                    lines.append("| probed unit | verdict |")
+                    lines.append("|---|---|")
+                    for u in r["probes"]:
+                        ans = unit_answers[u] or "—"
+                        lines.append(f"| {u} | {ans} |")
+                    verdict = ("PASS" if all(a == "yes"
+                               for a in unit_answers.values())
+                               else "FAIL")
+                    lines.append("")
+                    lines.append(f"**test verdict: {verdict}**")
+                    lines.append("")
+            # rule-based default assessment (static lines, no LLM)
+            lines += ["", "## Default assessment (rule-based)"]
+            for unit in sorted(by_unit):
+                v = by_unit[unit]
+                y = sum(1 for a in v if a == "yes")
+                rate = y / len(v)
+                if rate >= 0.75:
+                    lines.append(f"- PASS {unit} ({y}/{len(v)}): "
+                                 f"{UNIT_PASS_LINES[unit]}")
+                else:
+                    lines.append(f"- FAIL {unit} ({y}/{len(v)}): "
+                                 f"{UNIT_FAIL_LINES[unit]}")
+            out = model_dir / f"report_{name}.md"
+            out.write_text("\n".join(lines))
+            print(f"== {model} [{name}]: overall {yes}/{total} "
+                  f"({100 * yes / total:.0f}%) -> {out}")
+    return 0
+
+
 def collect(args) -> int:
     """Aggregate every evaluator's answers into compliance matrices.
 
@@ -155,7 +340,6 @@ def collect(args) -> int:
     more evaluators have answers for the same model, their agreement
     is reported per unit — the 'does it match' comparison.
     """
-    import re
     sheets = sorted(RESULTS_DIR.glob("*/review.md"))
     if not sheets:
         print("no review sheets found under", RESULTS_DIR)
@@ -191,46 +375,7 @@ def collect(args) -> int:
     for sheet in sheets:
         model = sheet.parent.name
         print(f"\n== {model}")
-        text = sheet.read_text()
-        # test sections
-        per_test, current_test, current_sample = {}, None, None
-        pending_unit = None
-        answers = {}  # (test, sample, unit) -> yes/no
-        unit_re = re.compile(r"^- \[(\w+)\] ")
-        for line in text.splitlines():
-            m = re.match(r"^## (\S+)", line)
-            if m:
-                current_test = m.group(1)
-                per_test.setdefault(current_test, 0)
-                continue
-            m = re.match(r"^### sample (\d+)", line)
-            if m:
-                current_sample = int(m.group(1))
-                continue
-            m = unit_re.match(line)
-            if m:
-                pending_unit = m.group(1)
-                continue
-            m = re.match(r"^\s*A:\s*(yes|no)\s*$", line, re.I)
-            if (m and pending_unit and current_test
-                    and current_sample is not None):
-                answers[(current_test, current_sample, pending_unit)] = \
-                    m.group(1).lower()
-                pending_unit = None
-
-        evaluators = {}
-        if answers:
-            evaluators["human"] = answers
-        # side evaluations: answers_<evaluator>.json next to the sheet
-        for side in sorted(sheet.parent.glob("answers_*.json")):
-            name = side.stem[len("answers_"):]
-            data = json.loads(side.read_text())
-            flat = {}
-            for test, samples in data["answers"].items():
-                for sample, units in samples.items():
-                    for unit, ans in units.items():
-                        flat[(test, int(sample), unit)] = ans
-            evaluators[name] = flat
+        evaluators = _load_evaluator_answers(sheet.parent)
         if not evaluators:
             print("  no answers yet (human sheet blank, no side files)")
             continue

@@ -16,7 +16,8 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | `--model` | id from `models.json`, or omit for all | which model |
 | `--samples` | int (default 3) | samples per latency probe / per case |
 | `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
-| `--collect` | flag | behavioral: aggregate filled review sheets into a compliance matrix |
+| `--collect` | flag | behavioral: aggregate every evaluator's answers into compliance matrices |
+| `--report` | flag | behavioral: write the deterministic score report (overall score, per-test question/reply/verdicts, rule-based assessment) |
 
 ## Test sets
 
