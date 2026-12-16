@@ -393,6 +393,11 @@ async def speak_streaming_response(
     """
     chunker = StreamingSentenceChunker()
     accumulated = ""
+    # PH4TSK4 (heard-only transcript): the chunks actually handed to TTS.
+    # On an interrupted turn the assistant entry is what the user HEARD
+    # (binding principle 2) — the unspoken remainder goes to the tracer,
+    # never to the model's context.
+    spoken_chunks = []
     completed = False
     speaking_state_emitted = False
     chunk_index = 0
@@ -410,6 +415,7 @@ async def speak_streaming_response(
             tracer.event("state", state="SPEAKING")
             speaking_state_emitted = True
         await tts_engine.generate_speech(cleaned, stream=True)
+        spoken_chunks.append(cleaned)
         tracer.event("chat.chunk", index=chunk_index, text=chunk[:80])
         chunk_index += 1
         return True
@@ -436,8 +442,17 @@ async def speak_streaming_response(
                     return accumulated, False
             completed = True
     finally:
+        # Interrupted turns record what was HEARD at chunk granularity —
+        # no tags, cut mid-flow; the full raw response is traced as the
+        # remainder, never appended to the model's context. An interrupt
+        # before first audio yields an EMPTY entry (history alternation
+        # is index-parity based and must not shift).
+        interrupted = not is_active()
+        assistant_entry = " ".join(spoken_chunks) if interrupted else accumulated
         history.append(user_input)
-        history.append(accumulated)
+        history.append(assistant_entry)
+        if interrupted:
+            tracer.event("turn.remainder", text=accumulated)
         tracer.event("stream.complete", complete=completed)
     return accumulated, completed
 

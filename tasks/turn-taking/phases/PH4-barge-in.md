@@ -53,7 +53,7 @@ Warmup needs no work: `jev_warmup_needed()` already covers
   through `wait_until_done`, pre-first-audio included), interrupt
   action = the documented recipe, interrupting utterance routed as
   the next turn, degradation path, both stream-chat cells.
-- [ ] **PH4TSK4 — transcript fidelity**: heard-only assistant entry
+- [x] **PH4TSK4 — transcript fidelity**: heard-only assistant entry
   on interrupted turns (chunk granularity, no tags), unheard remainder
   to the tracer; normal turns unchanged.
 

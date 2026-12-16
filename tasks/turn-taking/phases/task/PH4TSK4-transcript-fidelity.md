@@ -85,3 +85,38 @@ appended below, discoveries filed to NOTES.md.
 
 _Record: what was done, files touched, test evidence, deviations
 from this directive, discoveries for NOTES.md._
+
+## Final brief (2026-12-17)
+
+**Done**: `speak_streaming_response` (main.py) — `spoken_chunks`
+tracks the cleaned text of every chunk actually handed to TTS (the
+chunker's unspeakable segments excluded). The `finally` decides the
+entry: `interrupted = not is_active()` (both interrupt faces converge
+here — the cancel path and the stop-flag path; the loop always bumps
+the epoch before either lands); entry = spoken joined (chunk
+granularity, no tags) when interrupted, raw accumulated otherwise.
+`turn.remainder` traced with the full raw response on interrupted
+turns only; empty-string entry when interrupted before first audio
+(index-parity alternation preserved — pinned by a role-formatting
+test).
+
+**Tests**: `tests/test_transcript_fidelity.py`, 5 — normal-turn raw
+semantics (markdown survives in history, appended once),
+heard-only-at-chunk-granularity via the real cancel sequence
+(entry == the spoken cleaned chunk; remainder traced, absent from
+history), empty-entry parity, no double-append, roleplay-only
+segments never reach TTS. The barge action-sequence test updated to
+the new semantics (spoken, not raw) — a semantics change carried by
+the feature, not a weakened assertion.
+
+**Evidence**: `env -u LD_LIBRARY_PATH uv run pytest` — 290 passed
+(285 + 5), 3 live deselected.
+
+**Deviations**: `turn.remainder` carries the FULL raw accumulated
+text, not strictly the unheard suffix — chunk boundaries do not map
+onto delta boundaries (cleaning also changes text); the trace's
+chat.chunk events already show exactly what was heard, so the pair
+(trace + transcript) is complete and unambiguous.
+
+**Discoveries filed**: NOTES `PH4TSK4` — the is_active-at-exit
+detection contract and its ordering requirement.

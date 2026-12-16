@@ -352,3 +352,32 @@ consumes (context, already incorporated into the spec):
   (v1-silent, spec future-consideration): the clip exists, is
   speech-trimmed, and is deleted without transcription. Stage 3 has a
   ready seam here.
+
+### PH4TSK4 — transcript fidelity
+
+- **`interrupted = not is_active()` at the consumer's exit is a
+  CONTRACT with the loop's interrupt sequence**: the epoch is bumped
+  BEFORE tts.stop() and cancel, so whichever face the cancellation
+  takes (CancelledError, the stop flag, or a stale-epoch check), the
+  finally's is_active() is False. If any future caller stops TTS
+  without bumping the epoch, the transcript will keep full-raw
+  semantics for that turn — detectable, not silent corruption, but
+  worth a trace correlation in PH5.
+- `turn.remainder` carries the full raw response (not the unheard
+  suffix): chunk boundaries do not map to delta boundaries and
+  cleaning changes text; the chat.chunk trace events already record
+  what was heard, so trace + transcript together are unambiguous.
+- An interrupt before first audio yields an EMPTY assistant entry —
+  history roles are assigned by index parity (`user if i % 2 == 0`),
+  so omitting the entry would flip every later turn's roles. The
+  empty entry is the parity-preserving representation of "Bella
+  said nothing".
+
+## PH4 phase exit (2026-12-17)
+
+All four tasks complete; 290 tests green offline (39 added this
+phase: monitor recorder 13, detector 10, loop wiring 11, transcript
+fidelity 5). Flag OFF is the measurement baseline throughout. The
+live criteria (real interrupt latency, reaction behavior, no tail
+audio in the room, degradation with the endpoint actually stopped)
+are PH5's; the offline seams pin everything PH5 will observe.

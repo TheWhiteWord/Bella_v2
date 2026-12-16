@@ -98,7 +98,7 @@ feature's seams are implemented and green; this plan consumes them.
   - Exit: EOU turns commit on Jev decisions offline-tested; flag OFF
     identical to main; full suite green.
 
-- [ ] **PH4 — Stage 1: barge-in** (spec piece 3, flag `BELLA_BARGE_IN`)
+- [x] **PH4 — Stage 1: barge-in** (spec piece 3, flag `BELLA_BARGE_IN`)
   - Recorder monitor mode: capturing with the turn pipeline suppressed,
     bounded rolling window; loop stops pausing at THINKING when the
     flag is ON.

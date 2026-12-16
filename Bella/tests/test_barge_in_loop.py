@@ -255,9 +255,11 @@ class TestInterruptActionSequence:
         # The interrupting utterance is the next turn's input.
         assert pending == "no no, listen"
         assert recorder.monitor_mode is False
-        # History recorded exactly one user + one assistant entry.
+        # History records what was HEARD: the spoken chunk, not the
+        # raw delta (PH4TSK4 semantics).
         assert history[0] == "tell me a story"
-        assert history[1] == FIRST_DELTA  # raw accumulated (TSK4 refines)
+        assert history[1] == tts.chunks[0]
+        assert "second sentence" not in history[1]
 
     @pytest.mark.asyncio
     async def test_interrupt_before_first_audio(self, monkeypatch,
