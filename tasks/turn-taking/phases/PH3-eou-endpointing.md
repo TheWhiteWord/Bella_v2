@@ -28,7 +28,7 @@ timer exactly as today. Flag OFF is byte-for-byte today's recorder.
 
 ## Tasks (in order)
 
-- [ ] **PH3TSK1 — Jev turn-end decider module**:
+- [x] **PH3TSK1 — Jev turn-end decider module**:
   `Bella/src/utility/turn_end_decider.py` wrapping `jev_client.decide`
   with the measured threshold, force ceiling, question, and tail
   handling; `eou.query` tracing; unit tests against a mocked client.

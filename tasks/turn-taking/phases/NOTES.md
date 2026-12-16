@@ -130,3 +130,22 @@ consumes (context, already incorporated into the spec):
 - The runner's window truth uses >= 3 voice frames per window
   (stray single frames at aggressiveness 3 are not user speech);
   the EOU simulation uses the app's exact 10-frame debounce.
+
+## PH3 — Stage 2: Jev EOU endpointing
+
+### PH3TSK1 — jev decider module
+
+- **`eou.force` is a fifth trace kind** (spec piece 4 listed four):
+  force-commits trace `eou.force` (source, silence_s, no query
+  fields) at the moment of the ceiling decision — distinct from
+  `turn.commit`, which PH3TSK2's recorder emits at the actual stop
+  with the copied `CommitDecision.source`. PH5 trace-panel work and
+  the acceptance walkthrough must render both.
+- **Decider does not catch transport errors by design** — the
+  fallback is one policy in one place (the recorder, PH3TSK2). The
+  force ceiling, however, needs no query, so it fires even with the
+  endpoint dead; under recorder fallback (timer at 1.5 s) it is
+  unreachable in practice — harmless, do not "fix".
+- Tests monkeypatch `jev_client.decide` (attribute lookup is at call
+  time in the decider module) — simpler than the `_post` seam for
+  policy-level tests; `_post` remains the seam for wire-level ones.

@@ -55,18 +55,44 @@ measured values (NOTES "PH2 (phase-level)"):
 
 ## Checklist
 
-- [ ] Module written, constants named after their PH2 meaning
+- [x] Module written, constants named after their PH2 meaning
       (threshold, force ceiling), question text exact.
-- [ ] `eou.query` traced per query; force-commit traced without
+- [x] `eou.query` traced per query; force-commit traced without
       query fields.
-- [ ] Tests: commit at p >= threshold; hold at p < threshold
+- [x] Tests: commit at p >= threshold; hold at p < threshold
       (boundary values included); force-commit at silence >= 5.0 s
       without calling the client; p_true/wall_ms propagated;
       client exception propagates (recorder will catch it).
-- [ ] Tests monkeypatch `jev_client._post` or `jev_client.decide` —
+- [x] Tests monkeypatch `jev_client._post` or `jev_client.decide` —
       no live endpoint, no mock server needed at this level.
 
-## Final brief (to append when done)
+## Final brief (2026-12-17)
 
-_Record: what was done, files touched, test evidence, deviations
-from this directive, discoveries for NOTES.md._
+**Done**: `Bella/src/utility/turn_end_decider.py` — `JevTurnEndDecider.
+should_commit(tail, silence_s) -> CommitDecision(commit, source,
+p_true, wall_ms)`. PH2 parameters as module constants
+(`COMMIT_THRESHOLD = 0.5`, `FORCE_COMMIT_SILENCE_S = 5.0`,
+`EOU_QUESTION` exact per spec). Force ceiling commits without a query
+(works even with the endpoint down); queries trace `eou.query`
+(p_true, wall_ms, threshold), force commits trace `eou.force`
+(source, silence_s, no query fields). Client/transport errors
+propagate untouched — fallback policy is PH3TSK2's recorder's.
+
+**Tests**: `Bella/tests/utility/test_turn_end_decider.py`, 9 tests —
+threshold boundary commit/hold, exact question + tail passed through,
+force commits with zero client calls, just-below-ceiling still
+queries, both trace shapes asserted, JevClientError and httpx
+ConnectError propagate. Tests monkeypatch `jev_client.decide` (module
+attribute lookup at call time, so no `_post` patching needed at this
+level).
+
+**Evidence**: `env -u LD_LIBRARY_PATH uv run pytest` — 232 passed
+(223 + 9 new), 3 live deselected.
+
+**Deviations**: none; signature chosen as `should_commit(tail,
+silence_s)` (directive left it open).
+
+**Discoveries filed**: NOTES `PH3TSK1` — the `eou.force` trace kind
+is an addition beyond the spec's four trace events; PH5 trace-panel
+work must render it; PH3TSK2's recorder copies `CommitDecision.
+source` into `turn.commit` verbatim.
