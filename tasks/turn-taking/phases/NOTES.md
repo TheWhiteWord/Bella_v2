@@ -245,3 +245,18 @@ consumes (context, already incorporated into the spec):
 - **Live confirmation beats offline proof here**: the multi-stretch
   hold pattern (4 pauses, mixed lengths, natural speech) is
   exactly the corpus `pause` class transplanted into the real loop.
+
+### PH4 (phase-level, forward-looking — reversibility stance, user direction 2026-12-17)
+
+- **The dev branch is the revert: "flag OFF = byte-for-byte main" is
+  NOT a permanent contract.** Flags exist for development (A/B
+  measurement, bug isolation) and runtime degradation (Jev-down ->
+  timer), not as a forever-preserved second implementation. After
+  PH5 acceptance decides shipping defaults, dead paths may be
+  DELETED rather than maintained; nothing in PH4 may be contorted
+  to keep old paths permanently switchable. Until acceptance the
+  flag-off paths must still work (they are the measurement
+  baseline), but simplicity beats switchability when they conflict.
+- Combined with the earlier old-pipeline entry: PH4 has full
+  freedom to restructure or delete recorder/session-manager code
+  where the barge-in design comes out simpler.
