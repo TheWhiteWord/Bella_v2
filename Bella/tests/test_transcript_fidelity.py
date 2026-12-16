@@ -27,7 +27,7 @@ class FakeTTS:
         self.chunks.append(text)
         self.first_chunk_done.set()
 
-    async def stop(self):
+    def stop(self):
         self.is_stopped = True
 
     async def wait_until_done(self):
@@ -100,7 +100,7 @@ class TestInterruptedTurn:
 
         # The loop's interrupt sequence: epoch bump + stop + cancel.
         epoch["current"] += 1
-        await tts.stop()
+        tts.stop()
         assert await cancel_turn_task(turn) is True
 
         # Heard-only: the cleaned chunk that was spoken — no markdown,
@@ -132,7 +132,7 @@ class TestInterruptedTurn:
 
         # Interrupt during THINKING: epoch bump + stop + cancel.
         epoch["current"] += 1
-        await tts.stop()
+        tts.stop()
         assert await cancel_turn_task(turn) is True
 
         assert tts.chunks == []  # nothing was ever handed to TTS
@@ -159,7 +159,7 @@ class TestInterruptedTurn:
         turn = asyncio.create_task(run_turn(tts, deltas, history, epoch, 1))
         await asyncio.wait_for(tts.first_chunk_done.wait(), timeout=2.0)
         epoch["current"] += 1
-        await tts.stop()
+        tts.stop()
         release.set()
         await asyncio.wait_for(turn, timeout=2.0)
         # Exactly one user + one assistant entry, interrupt included.

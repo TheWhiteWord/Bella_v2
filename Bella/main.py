@@ -660,7 +660,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                             # ceiling; then route the interrupting
                             # utterance as the next turn's input.
                             turn_epoch += 1
-                            await tts_engine.stop()
+                            tts_engine.stop()
                             await cancel_turn_task(work)
                             pending_input = await _route_interrupt_input(recorder)
                             print("\nInterrupted.")
@@ -686,7 +686,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     result, interrupted, work = await _race_interrupt(
                         tts_engine.wait_until_done(), interrupt_fired)
                     if interrupted:
-                        await tts_engine.stop()
+                        tts_engine.stop()
                         await work  # the drain ends the wait promptly
                         pending_input = await _route_interrupt_input(recorder)
                         print("\nInterrupted.")
@@ -726,7 +726,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     result, interrupted, work = await _race_interrupt(
                         tts_engine.wait_until_done(), interrupt_fired)
                     if interrupted:
-                        await tts_engine.stop()
+                        tts_engine.stop()
                         await work
                         pending_input = await _route_interrupt_input(recorder)
                         print("\nInterrupted.")

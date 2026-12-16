@@ -418,3 +418,19 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - Post-shutdown "Event loop is closed" tracebacks in the log are
   cosmetic pipe-cleanup noise at exit (pre-existing; not this
   feature).
+
+### PH5 (live session 2, 2026-12-17 — interrupt FIRED; action crashed on a sync stop)
+
+- **The consec-2 retune is CONFIRMED LIVE**: the user's interrupt
+  scored p 0.9707 / 0.8777 on consecutive windows and
+  `interrupt.commit` fired — the trigger, streak, and trace pipeline
+  all work. The session died in the ACTION: `await tts_engine.stop()`
+  — `RemoteTTS.stop()` is a plain SYNC method (remote_tts.py:470;
+  the streaming recipe always said `tts_engine.stop()` bare), so the
+  await raised "object NoneType can't be used in 'await' expression",
+  which the loop's `except Exception` caught and treated as fatal
+  (break -> exit). All three call sites fixed to a bare call;
+  the test fakes' `stop` made sync to match the real engine — the
+  fakes had GUESSED async, which is why 290 offline tests never saw
+  it. LESSON: fakes must mirror the real collaborator's signature,
+  and the live session is the signature check that matters.

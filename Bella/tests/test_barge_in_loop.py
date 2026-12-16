@@ -202,7 +202,7 @@ class TestInterruptActionSequence:
                 self.chunks.append(text)
                 self.first_chunk_done.set()
 
-            async def stop(self):
+            def stop(self):
                 self.is_stopped = True
 
             async def wait_until_done(self):
@@ -244,7 +244,7 @@ class TestInterruptActionSequence:
 
         # The loop's interrupt sequence, verbatim.
         epoch["current"] += 1
-        await tts.stop()
+        tts.stop()
         assert await cancel_turn_task(turn_task) is True
 
         pending = await _route_interrupt_input(recorder)
@@ -275,7 +275,7 @@ class TestInterruptActionSequence:
             async def generate_speech(self, text, stream=False):
                 self.chunks.append(text)
 
-            async def stop(self):
+            def stop(self):
                 self.is_stopped = True
 
         async def fake_transcribe(path):
@@ -302,7 +302,7 @@ class TestInterruptActionSequence:
         await asyncio.sleep(0.05)  # mid-generation, before any chunk
 
         epoch["current"] += 1
-        await tts.stop()
+        tts.stop()
         assert await cancel_turn_task(turn_task) is True
         pending = await _route_interrupt_input(recorder)
 
