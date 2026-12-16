@@ -14,6 +14,7 @@ import time
 import numpy as np
 import pytest
 
+import main as main_module
 from main import (
     _cleanup_monitor_turn,
     _race_interrupt,
@@ -120,7 +121,12 @@ class TestRaceInterrupt:
 
 class TestCleanupMonitorTurn:
     @pytest.mark.asyncio
-    async def test_cleanup_discards_monitored_speech(self, trace_events):
+    async def test_cleanup_discards_monitored_speech(self, monkeypatch,
+                                                    trace_events):
+        async def fake_transcribe(path):
+            return "aah funny"
+
+        monkeypatch.setattr(main_module, "transcribe_audio", fake_transcribe)
         recorder = monitor_recorder(voice_frames=30)
         turn_active = {"on": True}
         detector_task = asyncio.create_task(asyncio.sleep(3600))
@@ -130,6 +136,25 @@ class TestCleanupMonitorTurn:
         assert recorder.monitor_mode is False
         assert recorder.recording_buffer == []
         assert detector_task.done()
+        # v1-silence: the reaction is traced for the panel, never routed.
+        discards = [f for k, f in trace_events if k == "interrupt.discard"]
+        assert discards == [{"text": "aah funny"}]
+
+    @pytest.mark.asyncio
+    async def test_cleanup_discard_trace_failure_is_swallowed(
+            self, monkeypatch, trace_events):
+        async def broken_transcribe(path):
+            raise RuntimeError("endpoint unreachable")
+
+        monkeypatch.setattr(main_module, "transcribe_audio",
+                            broken_transcribe)
+        recorder = monitor_recorder(voice_frames=30)
+        turn_active = {"on": True}
+        detector_task = asyncio.create_task(asyncio.sleep(0))
+
+        await _cleanup_monitor_turn(recorder, detector_task, turn_active)
+        assert recorder.monitor_mode is False
+        assert recorder.recording_buffer == []
 
     @pytest.mark.asyncio
     async def test_cleanup_is_idempotent(self, trace_events):

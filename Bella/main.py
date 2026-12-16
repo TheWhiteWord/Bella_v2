@@ -294,10 +294,24 @@ async def _cleanup_monitor_turn(recorder, detector_task, turn_active):
     # spec future-consideration) — but never touch a recorder that
     # already left monitor mode: an interrupt PROMOTED its speech to
     # the live turn, and the degrade path harvested on its own.
+    # The discarded clip is STT'd for the TRACE only: live stop-testing
+    # showed reaction-vs-attempt classification is otherwise impossible
+    # to reconstruct (the audio is gone by evaluation time). Nothing
+    # enters the transcript — v1-silence is unchanged.
     if recorder.monitor_mode:
         path = recorder.harvest_interrupt_clip()
         if path:
-            os.unlink(path)
+            try:
+                text = await transcribe_audio(path)
+                if text:
+                    tracer.event("interrupt.discard", text=text)
+            except Exception:
+                pass  # tracing must never break the cleanup
+            finally:
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
 
 
 async def cancel_turn_task(task: asyncio.Task, ceiling: float = 0.5) -> bool:
