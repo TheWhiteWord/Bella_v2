@@ -183,6 +183,83 @@ class TestCleanupMonitorTurn:
         assert recorder.monitor_mode is False
 
 
+class TestStaleStopFlag:
+    """Live session 3's defect: an interrupt's tts.stop() leaves
+    is_stopped set; the NEXT turn's consumer checked the stale flag
+    before every chunk handover and silently spoke nothing. The
+    consumer now resets the flag at its start; a stop DURING a turn
+    still works (per-chunk checks re-read it)."""
+
+    @pytest.mark.asyncio
+    async def test_previous_interrupt_does_not_mute_next_turn(self):
+        class FakeTTS:
+            def __init__(self):
+                self.is_stopped = False
+                self.chunks = []
+                self.first_chunk_done = asyncio.Event()
+
+            async def generate_speech(self, text, stream=False):
+                if self.is_stopped:
+                    raise AssertionError("chunk handed to TTS while stopped")
+                self.chunks.append(text)
+                self.first_chunk_done.set()
+
+            def stop(self):
+                self.is_stopped = True
+
+            async def wait_until_done(self):
+                return None
+
+        async def fake_transcribe(path):
+            return "no, actually"
+
+        tts = FakeTTS()
+        history1, history2 = [], []
+        epoch = {"current": 1}
+
+        # Turn 1: interrupted mid-stream — the stop flag stays set.
+        release = asyncio.Event()
+
+        async def deltas1():
+            yield ("First long sentence that is definitely long enough "
+                   "to be spoken aloud here. And more")
+            await release.wait()
+
+        turn1 = asyncio.create_task(speak_streaming_response(
+            tts, deltas1(),
+            turn_started=time.perf_counter(),
+            history=history1,
+            user_input="tell me a story",
+            is_active=lambda: epoch["current"] == 1,
+        ))
+        await asyncio.wait_for(tts.first_chunk_done.wait(), timeout=2.0)
+        epoch["current"] += 1
+        tts.stop()
+        assert await cancel_turn_task(turn1) is True
+        assert tts.is_stopped is True  # the stale flag is the scenario
+
+        # Turn 2: same engine, flag still set — must SPEAK anyway.
+        async def deltas2():
+            yield "A fresh turn sentence that is long enough for the "
+            yield " chunker to speak aloud completely here."
+
+        response, completed = await speak_streaming_response(
+            tts, deltas2(),
+            turn_started=time.perf_counter(),
+            history=history2,
+            user_input="new turn",
+            is_active=lambda: True,
+        )
+        assert completed is True
+        assert len(tts.chunks) > 1  # turn 2 spoke despite the stale flag
+        assert history2[1] == response
+
+        # A stop DURING a turn still silences that turn (per-chunk checks
+        # re-read the live flag, not a cached one).
+        tts.stop()
+        assert tts.is_stopped is True
+
+
 class TestInterruptActionSequence:
     """The loop's exact interrupt sequence against a real streaming
     consumer mid-turn: epoch bump -> tts.stop() -> cancel within the

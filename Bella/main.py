@@ -391,6 +391,16 @@ async def speak_streaming_response(
     Returns:
         (accumulated raw response text, completed flag)
     """
+    # A new turn starts fresh: a previous turn's interrupt leaves
+    # is_stopped set on the engine (stop() is the drain; generate_speech
+    # resets the flag only at ITS start, which the pre-handover check
+    # never reaches) — a stale flag silently declines every chunk of
+    # this turn. The epoch discipline already killed the old turn; a
+    # stop DURING this turn re-sets the flag and the per-chunk checks
+    # still see it (live session 3: every post-interrupt turn was
+    # muted until this reset).
+    tts_engine.is_stopped = False
+
     chunker = StreamingSentenceChunker()
     accumulated = ""
     # PH4TSK4 (heard-only transcript): the chunks actually handed to TTS.

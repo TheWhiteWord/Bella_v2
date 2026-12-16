@@ -434,3 +434,31 @@ are PH5's; the offline seams pin everything PH5 will observe.
   fakes had GUESSED async, which is why 290 offline tests never saw
   it. LESSON: fakes must mirror the real collaborator's signature,
   and the live session is the signature check that matters.
+
+### PH5 (live session 3, 2026-12-17 — stale is_stopped muted every post-interrupt turn)
+
+- **The interrupt, stop, harvest, and routing ALL worked live**
+  (p 0.98/0.81 -> interrupt.commit -> interrupt.clip 1.47 s ->
+  STT "No, actually." -> turn.heard -> THINKING). The defect was
+  AFTER: every subsequent turn arrived at first_token and then died
+  130-200 ms later with NO SPEAKING marker and zero chunks —
+  `stream.complete complete=False`, silently. Bella consumed the
+  user's words and said nothing for the rest of the session.
+- **Root cause**: `tts_engine.stop()` sets `is_stopped=True`;
+  `generate_speech` resets it only at ITS start, but the streaming
+  consumer checks the flag BEFORE each chunk handover — so a stale
+  flag from a previous turn's interrupt declines every chunk of the
+  next turn without ever reaching the reset. Before barge-in nothing
+  called stop() mid-conversation, so the stale-flag path never
+  existed. The consumer now resets the flag at its START (a new turn
+  is fresh by construction; a stop DURING the turn re-sets it and
+  the per-chunk checks still see it live).
+- Regression test: `TestStaleStopFlag` — interrupt a turn, leave the
+  flag set, start a second turn on the same engine, assert it SPEAKS.
+- **Session-1/2/3 pattern worth keeping**: the live sessions caught
+  three defects no offline test saw (consec-3 unsuitable for natural
+  interrupts; sync-vs-async stop; stale-flag muting) — each in ONE
+  live turn. The offline suite pins semantics; the user's first
+  minute on the mic is the real integration test. PH5's remaining
+  live items: reactions-at-consec-2, interrupt+digression+"continue",
+  degradation with the endpoint stopped.
