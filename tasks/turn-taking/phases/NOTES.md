@@ -500,3 +500,40 @@ are PH5's; the offline seams pin everything PH5 will observe.
   harvest) was a design-time semantic error, not a coding bug — the
   trigger marks "the user wants the turn", not "the utterance is
   complete". Promote encodes that distinction.
+
+### PH5 (live session 5, 2026-12-17 — consec-2 missed SHORT interrupt bursts; confident-follower path added)
+
+- **The promote fix held**: both interrupts that fired routed the FULL
+  utterance ("Can you tell me a short story? Maybe about I don't know."
+  taken whole, committed by EOU 1.5 s later). Session 4's fragment
+  splitting is gone.
+- **New failure**: four short interrupt attempts during the cat story
+  each produced exactly ONE high window (p 0.90/0.67/0.64/0.90) with a
+  low or borderline window between (0.43, 0.52 — just under the 0.6
+  bar) — consec-2 never formed, she never stopped. Sustained speech
+  still fired (p 0.85/0.74 back-to-back earlier in the same session).
+- **Offline analysis before touching the trigger** (from the PH2
+  window cache + live traces):
+  - Burst durations overlap: corpus reactions 0.3-1.59 s, corpus
+    interrupt mains 1.47-2.97 s — no duration cut separates them.
+  - EVERY grammar variant (consec 2-3, grace-1, N-high-within-Ms,
+    thresholds 0.45-0.7) fires 7-9/9 corpus reaction takes — the dense
+    scripted reaction class cannot adjudicate; live sparse laughs are
+    the only real reaction evidence.
+  - Follower-window distributions on the corpus overlap completely.
+  - The live sequences DO separate: interrupt bursts read confident
+    (>=0.8) then borderline tails (0.43); live laughs read confident
+    then LOW tails (0.23/0.37/0.09 — session 4, verbatim).
+- **Fix — confident-follower OR-path** (measured, not guessed):
+  a window p >= 0.8 whose IMMEDIATE next decision clears p >= 0.4
+  fires, at the same latency class as consec-2. Validated: session-5
+  attempts fire at ~1.0 s from burst onset; session-4 gappy interrupt
+  fires ~1.7 s earlier; every recorded live laugh sequence stays
+  protected; corpus marginal cost = reaction_005 only ("amused",
+  1.59 s burst — same dense-scripted cost class that already fires at
+  consec-2); corpus interrupt/silent costs unchanged. `interrupt.commit`
+  now traces `trigger: streak | confident-follower` for live tuning.
+- **Honest caveat recorded**: a laugh whose tail window reads >= 0.4
+  right after a >= 0.8 window would false-fire — one live session of
+  laugh data says tails read 0.09-0.37, but that is 3 samples. The
+  live reaction item stays open through acceptance.

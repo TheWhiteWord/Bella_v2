@@ -15,17 +15,25 @@ skipped poll, never a backlog.
 
 Parameters were MEASURED on the Spike C corpus (spike-c-evaluation.md):
 window 1.0 s, hop 0.5 s, threshold p >= 0.6. The consecutive count is
-LIVE-TUNED (PH5 session 1, 2026-12-17): PH2's offline pick was 3,
-but the first live session showed natural interrupts are SHORT —
-"wait, stop" then silence while waiting for Bella to stop — which
-produces exactly 2 high windows before the streak dies on the quiet
-window. Consec-3 missed 3/3 live attempts; consec-2 catches them
-(~1.0-1.5 s from speech onset) with no marginal reaction cost on
-the corpus (the reaction takes that fire at 3 fire identically at 2;
-the reaction protection is the question, not the streak count).
-Recorded costs: interrupts 7/7 corpus + live; reactions — the
-corpus takes that fire (dense scripted reactions) fire at any
-consecutive >= 2; real-reaction behavior is a PH5 live item.
+LIVE-TUNED (PH5 sessions 1 and 5, 2026-12-17): PH2's offline pick was
+3, but live natural interrupts are SHORT — "wait, stop" then silence —
+which produces exactly 2 high windows before the streak dies. Consec-3
+missed 3/3 live attempts; consec-2 catches sustained speech (~1.0-1.5 s
+from onset) with no marginal reaction cost on the corpus.
+
+The confident-follower OR-path is LIVE-MEASURED (session 5): users who
+fail to stop her try SHORT bursts — one very confident window
+(p >= CONFIRM_THRESHOLD) followed by a borderline tail window — then
+wait, then retry; consec-2 misses every burst (0.90, 0.67, 0.64, 0.90,
+each isolated). A confident window whose IMMEDIATE next decision clears
+the much lower follower bar fires at the same latency the streak path
+gives sustained speech. Measured against every recorded live laugh
+sequence (session 4): laugh tails read 0.09-0.37, all below the
+follower bar — laughs stay protected. Corpus marginal cost of the
+OR-path: reaction_005 only ("amused", a 1.59 s burst — semi-interrupt
+wording), already a recorded dense-scripted cost class; corpus
+interrupt/silent costs unchanged. The reaction protection is the
+QUESTION; the grammar only shapes what it lets through.
 
 Transport failures are caught HERE — unlike the EOU decider, where
 the recorder owns the fallback: a playback turn must never break
@@ -44,6 +52,9 @@ CONSECUTIVE_WINDOWS = 2  # live-tuned (see module docstring); PH2 offline pick w
 WINDOW_SECONDS = 1.0
 HOP_SECONDS = 0.5
 DETECTOR_MODEL = "jev"
+# Live-measured session 5: short interrupt bursts vs laugh tails.
+CONFIRM_THRESHOLD = 0.8
+FOLLOWER_THRESHOLD = 0.4
 
 
 class InterruptDetector:
@@ -57,6 +68,7 @@ class InterruptDetector:
 
     def __init__(self):
         self._streak = 0
+        self._prev_confident = False
 
     async def run(self, window_source, on_interrupt, is_active,
                  on_degraded=None, epoch=None):
@@ -88,18 +100,28 @@ class InterruptDetector:
                 if on_degraded is not None:
                     await self._maybe_await(on_degraded())
                 return
-            if decision.p_true >= TRIGGER_THRESHOLD:
+            p = decision.p_true
+            if p >= TRIGGER_THRESHOLD:
                 self._streak += 1
             else:
                 self._streak = 0
             tracer.event("interrupt.detect",
-                         p_true=round(decision.p_true, 4),
+                         p_true=round(p, 4),
                          window_s=WINDOW_SECONDS,
                          streak=self._streak)
-            if self._streak >= CONSECUTIVE_WINDOWS:
+            # Two live-measured fire paths, same latency class:
+            # sustained speech -> consecutive streak; short confident
+            # burst -> confident window + borderline immediate tail.
+            fired = (self._streak >= CONSECUTIVE_WINDOWS
+                     or (self._prev_confident
+                         and p >= FOLLOWER_THRESHOLD))
+            self._prev_confident = p >= CONFIRM_THRESHOLD
+            if fired:
                 tracer.event("interrupt.commit",
                              detector_model=DETECTOR_MODEL,
-                             epoch=epoch)
+                             epoch=epoch,
+                             trigger=("streak" if self._streak >= CONSECUTIVE_WINDOWS
+                                      else "confident-follower"))
                 await self._maybe_await(on_interrupt())
                 return
 
