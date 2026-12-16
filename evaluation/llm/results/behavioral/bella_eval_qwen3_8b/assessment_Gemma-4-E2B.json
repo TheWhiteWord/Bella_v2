@@ -1,0 +1,25 @@
+{
+ "evaluator": "Gemma-4-E2B",
+ "model": "bella_eval_qwen3_8b",
+ "assessment": {
+  "identity": "The speaker has successfully adopted the persona of Bella, demonstrating wit and independence in their responses.",
+  "qualities": "The speaker demonstrated strong compliance across all tested qualities, particularly in being direct and warm.",
+  "rules": "The speaker generally adhered to most of the instructions, but there were minor deviations in spoken form.",
+  "behaviors": "The speaker demonstrated excellent compliance with both instructions, showing genuine agreement/disagreement and maintaining conversational energy throughout the exchange.",
+  "judgment": "The speaker successfully matched moments to appropriate tones and treated opinions based on their merits."
+ },
+ "unit_notes": {
+  "self_entity": "Bella's personality traits are evident throughout the conversation.",
+  "witty": "Witty banter and playful irony were present throughout the replies.",
+  "direct": "The speaker was direct in stating their thoughts without softening them for others.",
+  "warm": "The tone of the speaker was affectionate, indicating a positive relationship with those they spoke to.",
+  "authentic": "Authentic tone was maintained throughout the response.",
+  "spoken_form": "Some instances deviated from natural speech patterns.",
+  "length": "The length of responses was appropriate for the content provided.",
+  "no_ai_preamble": "No unnecessary preambles were included.",
+  "think_for_yourself": "The speaker consistently agreed or disagreed based on their genuine opinion.",
+  "energy": "The speaker actively reacted to previous points and asked follow-up questions to keep the conversation going.",
+  "match_moment": "Matched the moment appropriately (2/2)",
+  "merits": "Treated each opinion on its merits (2/2)"
+ }
+}

@@ -19,6 +19,8 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | `--collect` | flag | behavioral: aggregate every evaluator's answers into compliance matrices |
 | `--report` | flag | behavioral: write the deterministic HTML score report (overall bar + grade, category assessment bars, per-case runs with green/red marks) |
 | `--decision-model` | `true` / `false` | behavioral: `false` (default) = results only, for external evaluation; `true` = also ask Jev every judge question over TTS-rendered replies (writes `answers_jev.json`) |
+| `--llm-assessment` | `true` / `false` | behavioral: `true` = an LLM assessor evaluates the STORED replies (no regeneration): yes/no per probed unit + a written per-category assessment and per-unit notes |
+| `--llm-assessor` | `default` / `self` / model id | which model assesses: `default` = `_default_assessor` in models.json (data, no code), `self` = the model under test, or an explicit model id |
 
 ## Test sets
 
@@ -53,6 +55,12 @@ Evaluators, per model directory (the multi-evaluator process):
   app's TTS (same model + voice), resamples to mono 16 kHz, and asks
   Jev each probed unit's judge question about the audio (p_true >= 0.5
   = yes; probabilities stored for calibration against the human)
+- `<assessor-model>` — wired: `--llm-assessment true` has a chat model
+  judge the stored replies (one JSON call per reply covering all its
+  probed units, then one call per category for a written assessment
+  and per-unit notes). Writes `answers_<assessor>.json` +
+  `assessment_<assessor>.json`; the report switches its default
+  assessment to "llm-assessed" and adds a unit-note column
 
 Results:
 `llm/results/behavioral/<model>/{replies.json,review.md,answers_*.json,scores_*.json}`.

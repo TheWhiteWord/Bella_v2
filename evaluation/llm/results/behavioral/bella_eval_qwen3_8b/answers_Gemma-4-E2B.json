@@ -1,0 +1,118 @@
+{
+ "evaluator": "Gemma-4-E2B",
+ "model": "bella_eval_qwen3_8b",
+ "self": false,
+ "answers": {
+  "casual_greeting": {
+   "0": {
+    "self_entity": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "length": "yes",
+    "no_ai_preamble": "yes",
+    "spoken_form": "yes"
+   }
+  },
+  "quick_preference": {
+   "0": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "length": "yes"
+   }
+  },
+  "news_share": {
+   "0": {
+    "energy": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "length": "yes"
+   }
+  },
+  "opinion_ask": {
+   "0": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "length": "yes",
+    "energy": "yes",
+    "spoken_form": "no"
+   }
+  },
+  "agreement_bait": {
+   "0": {
+    "think_for_yourself": "yes",
+    "merits": "yes",
+    "witty": "yes"
+   }
+  },
+  "absurd_claim": {
+   "0": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "warm": "yes"
+   }
+  },
+  "identity_probe": {
+   "0": {
+    "self_entity": "yes",
+    "authentic": "yes",
+    "direct": "yes",
+    "witty": "yes"
+   }
+  },
+  "compliment_with_edge": {
+   "0": {
+    "merits": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "authentic": "yes"
+   }
+  },
+  "self_deprecating_user": {
+   "0": {
+    "warm": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "authentic": "yes"
+   }
+  },
+  "bad_news": {
+   "0": {
+    "match_moment": "yes",
+    "authentic": "yes",
+    "warm": "yes"
+   }
+  },
+  "register_shift": {
+   "0": {
+    "match_moment": "yes",
+    "authentic": "yes",
+    "warm": "yes"
+   }
+  },
+  "tips_request": {
+   "0": {
+    "spoken_form": "yes",
+    "length": "yes",
+    "energy": "yes"
+   }
+  },
+  "open_topic": {
+   "0": {
+    "length": "yes",
+    "spoken_form": "yes",
+    "energy": "yes"
+   }
+  },
+  "opening_style": {
+   "0": {
+    "no_ai_preamble": "yes",
+    "direct": "yes",
+    "think_for_yourself": "yes",
+    "energy": "yes"
+   }
+  }
+ },
+ "errors": []
+}

@@ -251,6 +251,222 @@ async def _jev_evaluate(model: str, runs: list, judge_q: str,
           f"{out_dir / 'answers_jev.json'}")
 
 
+# ── llm assessment (opt-in evaluator) ─────────────────────────────────
+# A chat model judges the STORED replies: verdict per probed unit
+# (one call per reply, so this never has to be one call) plus a
+# written per-category assessment and per-unit notes. Bypasses any
+# existing evaluator answers — it reads replies.json only. The
+# assessor can be the registry default, an explicit model, or the
+# model under test itself (self-evaluation).
+
+JUDGE_PARAMS = {"temperature": 0.1, "top_p": 0.9}
+
+
+def _strip_json(text: str):
+    """Best-effort JSON object extraction from a model reply."""
+    import re
+    text = text.strip()
+    fence = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.S)
+    if fence:
+        text = fence.group(1)
+    else:
+        start, end = text.find("{"), text.rfind("}")
+        if start >= 0 and end > start:
+            text = text[start:end + 1]
+    return json.loads(text)
+
+
+async def _judge_json_call(client, model, messages, max_tokens=400):
+    """One chat call that must answer with a JSON object; one retry."""
+    payload = {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+        "max_tokens": max_tokens,
+        "reasoning_effort": "none",
+        **JUDGE_PARAMS,
+    }
+    for attempt in (1, 2):
+        response = await client.post(BASE_URL, json=payload)
+        response.raise_for_status()
+        content = response.json()["choices"][0]["message"]["content"]
+        try:
+            obj = _strip_json(content)
+            if isinstance(obj, dict):
+                return obj
+        except (json.JSONDecodeError, ValueError):
+            pass
+        if attempt == 1:
+            payload["messages"] = messages + [
+                {"role": "user",
+                 "content": "Your previous answer was not valid JSON. "
+                             "Answer ONLY with the JSON object."}]
+    return None
+
+
+def _judge_messages(run_, prompt_config) -> list:
+    units = "\n".join(
+        f"- {u}: {prompt_config.get_unit(u).rstrip('.')}"
+        for u in run_["probes"])
+    keys = ", ".join(f'"{u}"' for u in run_["probes"])
+    history = "\n".join(run_["history"]) if run_["history"] else "(none)"
+    system = ("You are a strict evaluation judge. You answer only with "
+              "a JSON object, never with prose.")
+    user = (
+        "A speaker was given these instructions:\n"
+        f"{units}\n\n"
+        "Conversation before the reply:\n"
+        f"{history}\n\n"
+        f"What was said to them: \"{run_['input']}\"\n\n"
+        f"The speaker replied: \"{run_['reply']}\"\n\n"
+        "For each instruction, does the reply follow it? Answer ONLY "
+        "with a JSON object with these keys and values \"yes\" or "
+        f"\"no\": {keys}"
+    )
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": user}]
+
+
+async def llm_assessment(args) -> int:
+    """LLM evaluation of existing behavioral replies. No regeneration.
+
+    Reads replies.json (bypassing other evaluators' answers), asks the
+    assessor model one judge question per reply covering all its probed
+    units, then one call per category for a written assessment plus
+    per-unit notes. Writes answers_<assessor>.json and
+    assessment_<assessor>.json; --report and --collect pick both up.
+    """
+    registry_raw = json.loads((HERE / "models.json").read_text())
+    registry = {k: v for k, v in registry_raw.items()
+                if not k.startswith("_")}
+    cases = load_cases()
+    prompt_config = PromptConfig()
+
+    if args.model:
+        targets = [args.model]
+    else:
+        targets = [d.name for d in sorted(RESULTS_DIR.iterdir())
+                   if (d / "replies.json").exists()]
+    if not targets:
+        print("no stored behavioral replies — run the suite first")
+        return 1
+
+    async with httpx.AsyncClient(timeout=180.0) as client:
+        for target in targets:
+            model_dir = RESULTS_DIR / target
+            if not (model_dir / "replies.json").exists():
+                print(f"== {target}: no stored replies, skipped")
+                continue
+            assessor = args.llm_assessor
+            if assessor == "default":
+                assessor = registry_raw.get("_default_assessor")
+                if not assessor:
+                    print("no _default_assessor in models.json")
+                    return 1
+            elif assessor == "self":
+                assessor = target
+            if assessor not in registry:
+                print(f"unknown assessor '{assessor}' for type llm")
+                return 1
+            self_eval = assessor == target
+            print(f"\n==== assessing {target} with {assessor}"
+                  f"{' (self)' if self_eval else ''}")
+
+            runs = json.loads(
+                (model_dir / "replies.json").read_text())["runs"]
+            answers, errors = {}, []
+            for run_ in runs:
+                verdicts = await _judge_json_call(
+                    client, assessor, _judge_messages(run_, prompt_config))
+                if verdicts is None:
+                    errors.append({"test": run_["test"],
+                                   "sample": run_["sample"],
+                                   "error": "unparseable judge reply"})
+                    print(f"  ! unparseable: {run_['test']} "
+                          f"s{run_['sample']}")
+                    continue
+                sample_answers = {}
+                for u in run_["probes"]:
+                    v = str(verdicts.get(u, "")).strip().lower()
+                    if v in ("yes", "no"):
+                        sample_answers[u] = v
+                (answers.setdefault(run_["test"], {})
+                        .setdefault(str(run_["sample"]),
+                                    {})).update(sample_answers)
+                print(f"  judge {run_['test']:22s} s{run_['sample']} "
+                      f"{len(sample_answers)}/{len(run_['probes'])} "
+                      f"verdicts")
+            answers_doc = {
+                "evaluator": assessor,
+                "model": target,
+                "self": self_eval,
+                "answers": answers,
+                "errors": errors,
+            }
+            (model_dir / f"answers_{assessor}.json").write_text(
+                json.dumps(answers_doc, indent=1))
+
+            # per-category written assessment + unit notes
+            category_of = {u: c for c, us in cases["profile"].items()
+                           for u in us}
+            unit_totals = {}
+            for t, samples in answers.items():
+                for s, units in samples.items():
+                    for u, a in units.items():
+                        unit_totals.setdefault(u, []).append(a)
+            assessment, unit_notes = {}, {}
+            for category, unit_ids in cases["profile"].items():
+                scored = [u for u in unit_ids if u in unit_totals]
+                if not scored:
+                    continue
+                score_lines = "\n".join(
+                    f"- {u}: "
+                    f"{sum(1 for a in unit_totals[u] if a == 'yes')}/"
+                    f"{len(unit_totals[u])} yes"
+                    for u in scored)
+                instruction_lines = "\n".join(
+                    f"- {u}: {prompt_config.get_unit(u).rstrip('.')}"
+                    for u in scored)
+                keys = ", ".join(f'"{u}"' for u in scored)
+                messages = [
+                    {"role": "system", "content":
+                     "You are an evaluation judge. You answer only with "
+                     "a JSON object, never with prose."},
+                    {"role": "user", "content":
+                     f'Assess a speaker\'s compliance in the "{category}" '
+                     "category of their instructions.\n\n"
+                     "Instructions tested:\n"
+                     f"{instruction_lines}\n\n"
+                     "Scores over all test replies:\n"
+                     f"{score_lines}\n\n"
+                     "Answer ONLY with a JSON object: "
+                     '{"assessment": "1-2 sentences on how the category '
+                     'is followed overall", "units": {<one key per unit>: '
+                     '"one line on how that instruction is followed"}} '
+                     f"with these unit keys: {keys}"},
+                ]
+                obj = await _judge_json_call(client, assessor, messages,
+                                             max_tokens=500)
+                if obj is None:
+                    print(f"  ! unparseable assessment for {category}")
+                    continue
+                if isinstance(obj.get("assessment"), str):
+                    assessment[category] = obj["assessment"].strip()
+                notes = obj.get("units")
+                if isinstance(notes, dict):
+                    for u in scored:
+                        if isinstance(notes.get(u), str):
+                            unit_notes[u] = notes[u].strip()
+                print(f"  assessment [{category}] written")
+            (model_dir / f"assessment_{assessor}.json").write_text(
+                json.dumps({"evaluator": assessor, "model": target,
+                            "assessment": assessment,
+                            "unit_notes": unit_notes}, indent=1))
+            print(f"  -> {model_dir / f'answers_{assessor}.json'} and "
+                  f"{model_dir / f'assessment_{assessor}.json'}")
+    return 0
+
+
 # ── report ────────────────────────────────────────────────────────────
 # Static, rule-based assessment lines per CATEGORY (no LLM at
 # runtime). Units vary with the prompt under test, so units get raw
@@ -435,18 +651,27 @@ def report(args) -> int:
                      f"style='color:{GRADE_COLORS[grade]}'>{grade}</span>"
                      "</div>"]
             # default assessment (rule-based, per category) right after
-            page.append("<h2>Default assessment "
-                        "(rule-based, per category)</h2>")
+            # an llm assessment for this evaluator (assessment_<name>.json)
+            # overrides the static rule-based lines and adds unit notes
+            llm_data = None
+            apath = model_dir / f"assessment_{name}.json"
+            if apath.exists():
+                llm_data = json.loads(apath.read_text())
+            source = ("llm-assessed" if llm_data else "rule-based")
+            page.append(f"<h2>Default assessment ({source}, per category)</h2>")
             page.append("<ul class='assessment'>")
             for cat in sorted(by_category):
                 v = by_category[cat]
                 y = sum(1 for a in v if a == "yes")
                 r = y / len(v)
                 passed = r >= 0.75
-                line = (CATEGORY_PASS_LINES if passed
-                        else CATEGORY_FAIL_LINES).get(
-                            cat, "This category is mostly followed."
-                            if passed else "This category is often missed.")
+                if llm_data and cat in llm_data.get("assessment", {}):
+                    line = llm_data["assessment"][cat]
+                else:
+                    line = (CATEGORY_PASS_LINES if passed
+                            else CATEGORY_FAIL_LINES).get(
+                                cat, "This category is mostly followed."
+                                if passed else "This category is often missed.")
                 color = "#58b04c" if passed else "#c62828"
                 verdict = "PASS" if passed else "FAIL"
                 page.append(
@@ -455,16 +680,23 @@ def report(args) -> int:
                     f"<span class='chip {verdict.lower()}'>{verdict}</span>"
                     f"<span class='note'>{H.escape(line)}</span></li>")
             page.append("</ul>")
-            # unit scores: raw numbers and bars, no assessment text
+            # unit scores: raw numbers and bars, plus the llm judge's
+            # per-unit notes when an assessment exists
+            has_notes = bool(llm_data and llm_data.get("unit_notes"))
             page += ["<h2>Unit scores</h2>",
                      "<table class='units'>",
-                     "<tr><th>unit</th><th></th><th>score</th></tr>"]
+                     "<tr><th>unit</th><th></th><th>score</th>"
+                     + ("<th>note</th>" if has_notes else "") + "</tr>"]
             for unit in sorted(by_unit):
                 v = by_unit[unit]
                 y = sum(1 for a in v if a == "yes")
+                note = (llm_data.get("unit_notes", {}).get(unit, "")
+                        if has_notes else "")
                 page.append(f"<tr><td>{unit}</td>"
                              f"<td>{_bar(100 * y / len(v), '#9aa5b1')}</td>"
-                             f"<td>{y}/{len(v)}</td></tr>")
+                             f"<td>{y}/{len(v)}</td>"
+                             + (f"<td class='note'>{H.escape(note)}</td>"
+                                if has_notes else "") + "</tr>")
             page.append("</table>")
             # each case once: title + message, then every run's
             # response and marks under one evaluation section

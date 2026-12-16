@@ -45,7 +45,9 @@ def load_registry(model_type: str) -> dict:
         print(f"no registry for type '{model_type}' "
               f"(expected {path}); nothing to evaluate")
         return {}
-    return json.loads(path.read_text())
+    registry = json.loads(path.read_text())
+    # "_"-prefixed keys are metadata (e.g. _default_assessor), not models
+    return {k: v for k, v in registry.items() if not k.startswith("_")}
 
 
 async def run_suite(model_type: str, suite: str, models: list, args) -> list:
@@ -92,7 +94,24 @@ async def main():
                     help="behavioral: true = also run Jev over "
                          "TTS-rendered replies (writes answers_jev.json); "
                          "false = results only, for external evaluation")
+    ap.add_argument("--llm-assessment", default="false",
+                    type=str.lower, choices=("true", "false"),
+                    help="behavioral: true = an LLM evaluates the stored "
+                         "replies (verdicts per unit + written assessment)")
+    ap.add_argument("--llm-assessor", default="default",
+                    help="'default' (models.json _default_assessor), "
+                         "'self' (the model under test), or an explicit "
+                         "model id")
     args = ap.parse_args()
+
+    if args.llm_assessment == "true":
+        import importlib.util
+        module_path = EVAL_ROOT / args.type / "behavioral.py"
+        spec = importlib.util.spec_from_file_location(
+            f"evaluation.{args.type}.behavioral", module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return await module.llm_assessment(args)
 
     if args.collect or args.report:
         import importlib.util

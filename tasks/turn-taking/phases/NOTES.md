@@ -785,3 +785,24 @@ are PH5's; the offline seams pin everything PH5 will observe.
   Jev is strongly yes-biased (most p=1.00) EXCEPT register_shift,
   where all three units read 0.06-0.20 — worth checking once the
   human ground truth exists.
+
+### PH5 (behavioral: --llm-assessment wired, 2026-12-18)
+
+- Fourth evaluator path: `--llm-assessment true [--llm-assessor
+  default|self|<id>]`. It reads the STORED replies.json only (bypasses
+  other evaluators' answers, no regeneration), makes one JSON-mode
+  judge call per reply (all probed units at once; never one call for
+  everything), then one call per category for a written assessment
+  and per-unit notes. Default assessor is DATA: `_default_assessor`
+  in models.json (set to bella_eval_qwen3_8b); `self` = the model
+  under test. Judge calls run at temperature 0.1 with
+  reasoning_effort none, strict-JSON system prompt, one retry on
+  unparseable output.
+- Report integration: `assessment_<assessor>.json` flips the report's
+  default assessment to "llm-assessed" (LLM-written category lines
+  replace the static ones; PASS/FAIL chips stay score-driven) and
+  adds a per-unit note column to the unit table.
+- Smoke (Gemma assessing qwen3_8b's 14 stored replies): 54/54
+  verdicts, 5 assessments, all parses clean. Recorded, not analyzed:
+  the Gemma judge scored qwen3_8b 53/54 — judges appear lenient;
+  calibration against the human ground truth remains the decider.
