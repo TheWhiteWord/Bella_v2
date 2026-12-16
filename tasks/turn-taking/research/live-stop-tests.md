@@ -36,12 +36,13 @@ TERMINAL so you can see her state live ("Waiting for voice...",
 
 ### TEST 2 — stop her during her LAST sentence
 
-- Say: **"Bella, tell me a short joke."**
+- Say: **"Bella, tell me a short story."**
+  (A joke is too short — there is no last-sentence window to catch.)
 - Let her speak. When she is clearly near the end (her last sentence),
   say: **"Hold on, stop for a second."**
 - Then stay quiet.
 - Expected: her playback stops within about a second of your speech;
-  no leftover audio; your line becomes the next turn.
+  no leftover audio; your line becomes the next turn ("You said:").
 
 ### TEST 3 — reactions must NOT stop her, then a real stop must
 
