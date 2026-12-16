@@ -278,3 +278,33 @@ consumes (context, already incorporated into the spec):
 - `snapshot(seconds)` is now the general window accessor (the EOU
   tail snapshot delegates to it) — PH4TSK2's detector window_source is
   `lambda: recorder.snapshot(1.0)`.
+
+### PH4 (phase-level — Fish Realtime1-ATD survey landed; research/fish-realtime1-survey.md)
+
+- **PH2's verdicts are independently corroborated** by Fish Audio's
+  production ATD design: presence-only triggers are the wrong
+  instrument (their backchannel-vs-turn-taken distinction is
+  content/intent, state-conditioned — exactly our turn-seeking
+  question); the model scores and a deterministic policy commits
+  (their aggregator + state machine + bridge = our decider/detector
+  + loop). PH4TSK2's streak state machine mirrors their decode
+  chain; no parameter changes warranted.
+- **Two-stage barge-in is already in our design for free**: Fish
+  starts the user segment at voice onset and stops playback only on
+  accumulated intent (avoids clipping the first words). Our monitor
+  mode captures continuously and the harvest trims to speech
+  boundaries — same effect, no new work.
+- **Stage-3 seed (future, NOT v1)**: their 8-token vocabulary
+  (user silent/speaking/third-party + turn-taken/backchannel/eager/
+  resumed/end, conditioned on asst-playing/idle) is the design
+  reference for backchannels and reaction awareness; an explicit
+  USER_REACTION question could later suppress the 2/9 reaction
+  false-fires (tune with the cost matrix, not by assumption).
+- **Telemetry pattern adopted**: their `rule`/`trigger` fields are
+  why our traces carry commit sources (timer|eou|eou-force) and will
+  carry interrupt rule fields.
+- **Caution that applies to us**: their server README warns a turn
+  detector next to a busy LM can miss its deadline — our Jev is
+  co-located with chat/TTS by design; the measured 28 ms median/52 ms
+  max under quartet load [A] is our evidence this holds; the
+  degradation paths are the watchdog.
