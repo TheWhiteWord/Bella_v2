@@ -32,7 +32,7 @@ attribution, EOU tuning) is parked until the stop cases are settled.
 |-----|------|------|--------|---------|---------|-----|--------|
 | 1 | A | 2026-12-17 | 1 take: streak fire (p 0.875/0.943), promote took full utterance, next turn normal | ~1.5 s from onset | PASS | none | done |
 | 2 | A-variant | 2026-12-17 | 2 takes: stop fired both times (streak, ~1.2-1.5 s), promote + STT full both times. BUT chat model RESUMED the interrupted story, ignoring the interrupt content ("Hold on one second. I'm getting a call." -> she continued the Whiskers story); second interrupt she acknowledged oddly ("What's got you so preoccupied?") | stop ~1.2-1.5 s | MIXED: stop infra PASS, interrupt-content response FAIL (chat model, third member of the cut-off-entry family — see NOTES session 6) | user decision: record as chat-model cost, revisit at acceptance | done |
-| 3 | B | | | | | | pending |
+| 3 | B | 2026-12-17 | 1 take: firm "hey, stop." fired via streak (p 0.99/0.97), ~1.0 s from onset, promote + STT clean. BETTER than the measured floor (session-7 miss was a shorter/softer burst). Her reply read the stop as story criticism ("What's wrong with that? How so?") — the recorded chat-model response cost, same family as run 2 | ~1.0 s | PASS (mechanism); response = recorded cost | none | done |
 | 4 | C | | | | | | pending |
 | 5 | D | | | | | | pending |
 | 6 | E | | | | | | pending |
