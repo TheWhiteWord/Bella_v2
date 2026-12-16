@@ -1,0 +1,18 @@
+{
+ "model": "Gemma-4-E2B",
+ "params": {
+  "temperature": 0.7,
+  "top_p": 0.9
+ },
+ "boot_cold_s": 2.3,
+ "ttft_s": [
+  0.015,
+  0.014,
+  0.014
+ ],
+ "gen_speed_tps": 149.8,
+ "vram_mib": 2726,
+ "gpu_total_mib": 16376,
+ "ttft_median_s": 0.014,
+ "ttft_max_s": 0.015
+}

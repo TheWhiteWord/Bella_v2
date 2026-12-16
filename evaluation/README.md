@@ -1,0 +1,73 @@
+# Model evaluation
+
+Reusable harness for evaluating candidate models for Bella's slots
+(chat LLM today; TTS, STT and the audio-decision model are future
+types). One entry point, two choices:
+
+```
+env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
+    --type llm --suite all [--model ID] [--cold] [--samples N]
+```
+
+| flag | values | meaning |
+|---|---|---|
+| `--type` | `llm` (only one today) | which slot to evaluate; one subpackage per type |
+| `--suite` | `technical`, `behavioral`, `all` | which test set to run |
+| `--model` | id from `models.json`, or omit for all | which model |
+| `--samples` | int (default 3) | samples per latency probe / per case |
+| `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
+
+## Test sets
+
+### technical — machine facts, no opinions
+
+Boot time (cold request -> first token, load estimated by subtracting
+the warm TTFT), warm time-to-first-token over samples, decode speed
+(tok/s), and VRAM of the loaded model's llama-server child (fits the
+co-residency budget or not). Boot needs the model NOT resident: pass
+`--cold`, or run when the model is unloaded. Results:
+`llm/results/technical/<model>.json`.
+
+### behavioral — Bella-implementation cases
+
+Replays recorded live failure cases (exact histories) plus persona
+controls under the app-exact prompt, two arms (persona, persona +
+interrupt-handling line). **The case set and the keyword auto-verdicts
+are provisional and known to be fragile** — they exist so the
+framework is complete and comparable with the PH5 digression
+results; a rethink of the cases is tracked work. The human-review
+digest (`llm/results/behavioral/review.md`) is the real verdict
+source. Results: `llm/results/behavioral/<model>.json`.
+
+## Contracts
+
+**Add a model** — no code: register it in llama-swap's `config.yaml`
+(vram capacity, flags like `--reasoning-budget 0` if needed), then
+add an entry to `evaluation/llm/models.json` with the recommended
+sampling params.
+
+**Add a model type** (tts, stt, decision, ...) — create
+`evaluation/<type>/` with `models.json` and one or both suite
+modules. Each suite module must expose:
+
+```python
+async def run(model: str, args) -> dict   # one model; prints its summary
+```
+
+The entry point discovers `evaluation/<type>/<suite>.py` by name, so
+no registration list to maintain. `args` carries `--model/--samples/
+--cold` verbatim; write results under `evaluation/<type>/results/
+<suite>/`.
+
+## Measurement notes (hard-won)
+
+- The app sends `reasoning_effort: "none"` — both suites send it too.
+  Without it you measure a reasoning model's THINKING phase, not the
+  realtime budget (Gemma baseline: 2 s vs 33 ms).
+- LFM2.5 ignores `reasoning_effort: none` entirely; it needs llama-
+  server `--reasoning-budget 0` in its swap entry, and even then
+  leaks a bare `</think/>` tag into content (the behavioral `clean()`
+  strips it).
+- llama-swap (this version) has no `/unload`; `--cold` SIGTERMs the
+  model's llama-server child found via `/running` + `ss`, and the
+  next request pays the reload.

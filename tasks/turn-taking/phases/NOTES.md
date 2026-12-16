@@ -691,3 +691,27 @@ are PH5's; the offline seams pin everything PH5 will observe.
   gens with ai-speak keywords (review.md has the text).
 - **Decision is the user's** (persona feel matters); the mechanical
   ranking is Qwen3-8B > LFM2.5-8B > Lexi-8B ~ Gemma.
+
+### PH5 (evaluation framework, 2026-12-18 — model-eval promoted to a root-level harness)
+
+- Per the user's call, the model-eval digression tooling became a
+  reusable, type-aware harness at repo root: `evaluation/run_eval.py`
+  with `--type` (llm today; tts/stt/decision later, one subpackage
+  each) and `--suite` (technical | behavioral | all). The old
+  `tasks/.../research/model-eval` harness is marked SUPERSEDED in its
+  docstring and kept as the session record.
+- Technical suite (new): cold boot (request->first token with the
+  child SIGTERM'd first via llama-swap /running + ss; no /unload in
+  this swap version), warm TTFT, decode tok/s, and per-child VRAM.
+  Measured: Gemma 2.3 s / 150 tps / 2.7 GiB; Lexi 1.4 s / 113 tps /
+  5.8 GiB; LFM2.5 2.5 s / 338 tps / 5.3 GiB; Qwen3 1.5 s / 109 tps /
+  6.0 GiB (all ctx 8192, same as the live chat slot).
+- **Co-residency flag for the model decision**: Qwen3-8B measured
+  5966 MiB solo (incl. ~0.4 GiB CUDA context); the quartet leaves
+  ~5.5 GiB free on the 16 GiB card — Qwen3 is MARGINAL for the live
+  chat slot and needs a co-residency check before any switch; LFM2.5
+  (5.3 GiB solo) fits more comfortably but carries its reasoning
+  leaks (previous entry).
+- Behavioral suite ported unchanged but marked PROVISIONAL in the
+  module docstring and results: the keyword verdicts are known-fragile
+  and the case set rethink is tracked work (user decision pending).

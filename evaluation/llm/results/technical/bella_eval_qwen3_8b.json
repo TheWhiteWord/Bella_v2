@@ -1,0 +1,21 @@
+{
+ "model": "bella_eval_qwen3_8b",
+ "params": {
+  "temperature": 0.6,
+  "top_p": 0.95,
+  "top_k": 20,
+  "min_p": 0.0,
+  "repeat_penalty": 1.0
+ },
+ "boot_cold_s": 1.45,
+ "ttft_s": [
+  0.016,
+  0.015,
+  0.015
+ ],
+ "gen_speed_tps": 108.5,
+ "vram_mib": 5966,
+ "gpu_total_mib": 16376,
+ "ttft_median_s": 0.015,
+ "ttft_max_s": 0.016
+}

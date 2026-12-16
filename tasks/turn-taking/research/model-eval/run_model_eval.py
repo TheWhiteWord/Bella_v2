@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+"""SUPERSEDED — this harness moved to /evaluation (repo root):
+evaluation/run_eval.py --type llm --suite behavioral.
+Kept as the PH5 digression record; do not extend here.
+
 """Offline chat-model evaluation for Bella (turn-taking PH5 digression).
 
 Replays the recorded PH5 failure cases (exact live histories) plus

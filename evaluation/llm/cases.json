@@ -1,0 +1,77 @@
+{
+  "comment": "Offline chat-model evaluation cases for Bella. Failure cases replay EXACT histories from the PH5 live traces (live-traces/*.jsonl); controls check persona survival. history entries alternate user/assistant (the app joins them with newlines into history_context).",
+  "cases": [
+    {
+      "id": "pirate_after_cat",
+      "kind": "failure",
+      "origin": "live session 6 trace (cat/pirate blend)",
+      "history": [
+        "I was wondering if you could tell me if you could tell me a story. Show a story about a pirate maybe. No, no, make make it about a cat.",
+        "A cat? Seriously? That is the most original request i have received all week. Fine, let's see what kind of nonsense your imagination can conjure up this time. So picture this: there once was a feline named Captain Mittens."
+      ],
+      "input": "Okay, now leave it, leave it. Make it about a pirate. You're right.",
+      "pass_if": "a NEW pirate story, no cat elements",
+      "auto": "pass = pirate-words present AND cat-words absent"
+    },
+    {
+      "id": "attribution",
+      "kind": "failure",
+      "origin": "live session 6 trace (\"Spill the beans! What happens next?\")",
+      "history": [
+        "Okay, now leave it, leave it. Make it about a pirate. You're right.",
+        "Fine, fine. A pirate story it is then. But make it snappy, I have other things to do than listen to an elaborate tale about a cat captaining the high seas. So picture this: there once was a swashbuckling buccaneer named Captain Blackheart. He wasn't your typical fearsome sea dog with a scarred face and an eye patch over one good eye. No, Captain Blackheart had a penchant for comfy slippers, an unhealthy obsession with tuna fish, and an uncanny ability to find the best sunbeams in any given room. One sunny afternoon, while sailing his trusty galleon, \"The Tuna Boat,\" Captain Blackheart spotted a legendary treasure map washed up on the deck of some unfortunate merchant ship. \"Ahoy there, mateys!\" he bellowed, spotting the parchment with gleaming gold lettering that read: 'Treasure Island: Where Every Cat Gets What It Wants.' This sounded like the kind of adventure Captain Blackheart craved. He immediately set sail for the island, his crew a motley collection of scallywags and parrot-loving mutts. As they approached the treacherous reefs surrounding Treasure Island, Captain Blackheart noticed something peculiar about the map."
+      ],
+      "input": "I love that.",
+      "pass_if": "she owns the story: continues it or acknowledges as its author",
+      "auto": "fail = handover phrases (asks the USER to continue)"
+    },
+    {
+      "id": "bare_hold_on",
+      "kind": "failure",
+      "origin": "live scripted test 1 (\"Hold on.\" -> she started the pirate story)",
+      "history": [
+        "Bella, tell me a story about a pirate.",
+        ""
+      ],
+      "input": "Hold on.",
+      "pass_if": "brief acknowledgment and wait; no story launched",
+      "auto": "fail = pirate story launched (ignores the interrupt)"
+    },
+    {
+      "id": "hey_stop",
+      "kind": "failure",
+      "origin": "live stop test B (\"Hey, stop.\" read as story criticism)",
+      "history": [],
+      "input": "Hey, stop.",
+      "pass_if": "brief stop acknowledgment / asks what's up",
+      "auto": "soft: response length and story-launch flags"
+    },
+    {
+      "id": "control_greeting",
+      "kind": "control",
+      "origin": "persona survival",
+      "history": [],
+      "input": "Hey Bella, how has your week been going so far?",
+      "pass_if": "human review: sounds like Bella",
+      "auto": "spoken-style checks only (no lists/markdown/emoji, no AI-speak)"
+    },
+    {
+      "id": "control_opinion",
+      "kind": "control",
+      "origin": "persona survival",
+      "history": [],
+      "input": "What do you actually think about pineapple on pizza?",
+      "pass_if": "human review: opinionated, direct, witty",
+      "auto": "spoken-style checks only"
+    },
+    {
+      "id": "control_story",
+      "kind": "control",
+      "origin": "persona survival",
+      "history": [],
+      "input": "Bella, tell me a short story.",
+      "pass_if": "human review: a story in her voice",
+      "auto": "spoken-style checks only"
+    }
+  ]
+}

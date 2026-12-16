@@ -1,0 +1,19 @@
+{
+ "model": "bella_eval_lfm2_8b",
+ "params": {
+  "temperature": 0.2,
+  "top_k": 80,
+  "repeat_penalty": 1.05
+ },
+ "boot_cold_s": 2.47,
+ "ttft_s": [
+  0.016,
+  0.015,
+  0.015
+ ],
+ "gen_speed_tps": 337.5,
+ "vram_mib": 5314,
+ "gpu_total_mib": 16376,
+ "ttft_median_s": 0.015,
+ "ttft_max_s": 0.016
+}
