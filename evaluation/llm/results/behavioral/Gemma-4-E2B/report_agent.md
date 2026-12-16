@@ -1,7 +1,7 @@
 # Behavioral report — Gemma-4-E2B
 evaluator: agent
 
-## Overall score: 132/162 yes (81%)
+## Overall score: 132/162 yes (81%) — GOOD
 
 | category | score |
 |---|---|

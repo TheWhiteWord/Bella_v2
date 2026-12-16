@@ -247,11 +247,21 @@ def report(args) -> int:
         for name, answers in evaluators.items():
             total = len(answers)
             yes = sum(1 for a in answers.values() if a == "yes")
+            rate = yes / total if total else 0.0
+            # overall grade bands (static, rule-based)
+            if rate >= 0.90:
+                grade = "EXCELLENT"
+            elif rate >= 0.75:
+                grade = "GOOD"
+            elif rate >= 0.50:
+                grade = "DECENT"
+            else:
+                grade = "POOR"
             lines = [f"# Behavioral report — {model}",
                      f"evaluator: {name}",
                      "",
                      f"## Overall score: {yes}/{total} yes "
-                     f"({100 * yes / total:.0f}%)",
+                     f"({100 * rate:.0f}%) — {grade}",
                      ""]
             # per category / unit
             by_unit, by_category = {}, {}
