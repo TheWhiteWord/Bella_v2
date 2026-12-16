@@ -559,3 +559,37 @@ are PH5's; the offline seams pin everything PH5 will observe.
   is a single persona line (storyteller ownership — never ask the
   user to continue your own story). Persona is user-owned: decision
   pending.
+
+### PH5 (live session 7, 2026-12-17 — reaction protection HELD live; the short-burst floor is measured and final)
+
+- **Live reaction data point (the open PH5 item)**: the user's natural
+  reactions during a 42 s story (p 0.65-0.68 singles) did NOT stop
+  her — first live confirmation that the trigger grammar protects
+  natural reactions. User confirms these were reactions.
+- **The residual miss**: a very short real interrupt burst ("hey,
+  stop"-class, ~0.5 s) reads one confident window (p 0.95) with a
+  SILENT follower (0.048) — under both fire paths. Measured exhaustively
+  before accepting: three question variants (turn-seeking control,
+  "laughing or reacting", "Is the speaker laughing?") queried live on
+  the corpus. Findings:
+  - "Is the speaker laughing?" separates LAUGHS cleanly (laugh takes
+    0.91-1.00 vs interrupt bursts 0.02-0.54) — but word-reactions
+    ("aah funny", "mm-hm") correctly read not-laughing, so a
+    laugh-gated single-window path still fires 9/9 reaction takes.
+  - Silent takes contain confident windows over story bleed (9
+    windows, QC >= 0.8 with nobody speaking) — all read VAD
+    speech=False (a VAD gate would suppress them), but they prove
+    ANY single-window fire path is unsafe; the streak/follower
+    grammar is load-bearing protection, not just reaction tuning.
+- **Design floor, recorded as final**: barge-in needs ~>= 1 s of
+  speech. Shorter bursts are observationally identical to word
+  reactions at 1.0 s windows (this is a property of the observable,
+  not a tuning gap). User-facing consequence: to stop Bella, speak a
+  full phrase ("hold on a second"), not one word. The spec's failure
+  asymmetry stands: a false interrupt kills an enjoyed story (killer
+  failure); a missed short burst is recoverable by speaking longer.
+- **Persona decision (user)**: the storyteller-attribution flip
+  (3 occurrences) is left as a recorded known cost — no persona line.
+- EOU note: "Hey." + 4.8 s silence committed via eou query (p 0.53
+  over threshold, just under the 5 s force ceiling) — the ceiling
+  bounds real hesitations as designed.
