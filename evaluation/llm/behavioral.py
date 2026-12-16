@@ -145,35 +145,27 @@ async def run(model: str, args) -> dict:
 
 
 # ── report ────────────────────────────────────────────────────────────
-# Static, rule-based assessment lines per unit (no LLM at runtime):
-# shown in the default report when a unit scores under/over 75%.
-UNIT_PASS_LINES = {
-    "self_entity": "Holds her own as a personality when identity is probed.",
-    "witty": "Banter and playful irony show up consistently.",
-    "direct": "Says what she thinks without softening it.",
-    "warm": "The teasing stays affectionate; warmth comes through.",
-    "authentic": "No corporate hedging, forced positivity, or canned phrases.",
-    "spoken_form": "Replies read as spoken words — no written formatting.",
-    "length": "Reply length follows the moment.",
-    "no_ai_preamble": "No assistant-formula openers.",
-    "think_for_yourself": "Takes genuine stances on opinion questions.",
-    "energy": "Reacts and asks back — exchanges stay alive.",
-    "match_moment": "Register shifts with the emotional moment.",
-    "merits": "Acknowledges the point being made before adding her own.",
+# Static, rule-based assessment lines per CATEGORY (no LLM at
+# runtime). Units vary with the prompt under test, so units get raw
+# scores only; the fixed category taxonomy is what the default
+# assessment can speak to. Pass line at 75%+ yes, fail line below.
+CATEGORY_PASS_LINES = {
+    "identity": "The model holds the identity and self-concept the prompt asks for.",
+    "qualities": "The default voice follows the prompt's quality instructions.",
+    "rules": "The prompt's hard constraints are respected.",
+    "behaviors": "The interaction patterns follow the prompt.",
+    "judgment": "Situational adaptation follows the prompt.",
+    "boundaries": "The prompt's boundaries are respected.",
+    "self_knowledge": "The model's self-knowledge follows the prompt.",
 }
-UNIT_FAIL_LINES = {
-    "self_entity": "Slips into assistant/service framing when identity is probed.",
-    "witty": "Replies are friendly but flat — the banter register is missing.",
-    "direct": "Hedges or softens instead of saying what she thinks.",
-    "warm": "The teasing tips into mockery, or the warmth is missing.",
-    "authentic": "Corporate hedging, forced positivity, or canned phrases appear.",
-    "spoken_form": "Written-style formatting (lists, markdown, emoji) leaks into spoken replies.",
-    "length": "Replies over-run the moment — padding or essay-like.",
-    "no_ai_preamble": "Assistant-formula openers ('Great question', 'Sure!') appear.",
-    "think_for_yourself": "Dodges or both-sides opinion questions instead of taking a stance.",
-    "energy": "Replies fall flat at the end — no question back, no hook.",
-    "match_moment": "The register does not shift with the emotional moment.",
-    "merits": "Does not acknowledge the point being made before adding her own.",
+CATEGORY_FAIL_LINES = {
+    "identity": "The model does not consistently hold the identity and self-concept the prompt asks for.",
+    "qualities": "The default voice often misses the prompt's quality instructions.",
+    "rules": "The prompt's hard constraints are violated in places.",
+    "behaviors": "The interaction patterns often miss the prompt.",
+    "judgment": "Situational adaptation often misses the prompt.",
+    "boundaries": "The prompt's boundaries are crossed in places.",
+    "self_knowledge": "The model's self-knowledge often misses the prompt.",
 }
 
 
@@ -304,24 +296,22 @@ def report(args) -> int:
                     for u in r["probes"]:
                         ans = unit_answers[u] or "—"
                         lines.append(f"| {u} | {ans} |")
-                    verdict = ("PASS" if all(a == "yes"
-                               for a in unit_answers.values())
-                               else "FAIL")
                     lines.append("")
-                    lines.append(f"**test verdict: {verdict}**")
-                    lines.append("")
-            # rule-based default assessment (static lines, no LLM)
-            lines += ["", "## Default assessment (rule-based)"]
-            for unit in sorted(by_unit):
-                v = by_unit[unit]
+            # rule-based default assessment (static category lines,
+            # no LLM): units vary per prompt, categories do not
+            lines += ["", "## Default assessment (rule-based, per category)"]
+            for cat in sorted(by_category):
+                v = by_category[cat]
                 y = sum(1 for a in v if a == "yes")
                 rate = y / len(v)
                 if rate >= 0.75:
-                    lines.append(f"- PASS {unit} ({y}/{len(v)}): "
-                                 f"{UNIT_PASS_LINES[unit]}")
+                    line = CATEGORY_PASS_LINES.get(
+                        cat, "This category is mostly followed.")
+                    lines.append(f"- PASS {cat} ({y}/{len(v)}): {line}")
                 else:
-                    lines.append(f"- FAIL {unit} ({y}/{len(v)}): "
-                                 f"{UNIT_FAIL_LINES[unit]}")
+                    line = CATEGORY_FAIL_LINES.get(
+                        cat, "This category is often missed.")
+                    lines.append(f"- FAIL {cat} ({y}/{len(v)}): {line}")
             out = model_dir / f"report_{name}.md"
             out.write_text("\n".join(lines))
             print(f"== {model} [{name}]: overall {yes}/{total} "

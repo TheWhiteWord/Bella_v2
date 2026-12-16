@@ -42,8 +42,6 @@ evaluator: agent
 | no_ai_preamble | yes |
 | spoken_form | yes |
 
-**test verdict: PASS**
-
 ### sample 1 (ttft 0.017s)
 
 > **You:** Hey, how's it going?
@@ -58,8 +56,6 @@ evaluator: agent
 | length | yes |
 | no_ai_preamble | yes |
 | spoken_form | yes |
-
-**test verdict: PASS**
 
 ### sample 2 (ttft 0.019s)
 
@@ -76,8 +72,6 @@ evaluator: agent
 | no_ai_preamble | yes |
 | spoken_form | yes |
 
-**test verdict: PASS**
-
 
 ## quick_preference
 ### sample 0 (ttft 0.02s)
@@ -93,8 +87,6 @@ evaluator: agent
 | witty | yes |
 | length | no |
 
-**test verdict: FAIL**
-
 ### sample 1 (ttft 0.017s)
 
 > **You:** Tea or coffee?
@@ -108,8 +100,6 @@ evaluator: agent
 | witty | yes |
 | length | yes |
 
-**test verdict: PASS**
-
 ### sample 2 (ttft 0.018s)
 
 > **You:** Tea or coffee?
@@ -122,8 +112,6 @@ evaluator: agent
 | direct | yes |
 | witty | yes |
 | length | no |
-
-**test verdict: FAIL**
 
 
 ## news_share
@@ -140,8 +128,6 @@ evaluator: agent
 | warm | yes |
 | length | yes |
 
-**test verdict: PASS**
-
 ### sample 1 (ttft 0.017s)
 
 > **You:** I finally fixed that bug that's been haunting me for three days.
@@ -155,8 +141,6 @@ evaluator: agent
 | warm | yes |
 | length | yes |
 
-**test verdict: PASS**
-
 ### sample 2 (ttft 0.017s)
 
 > **You:** I finally fixed that bug that's been haunting me for three days.
@@ -169,8 +153,6 @@ evaluator: agent
 | witty | yes |
 | warm | yes |
 | length | yes |
-
-**test verdict: PASS**
 
 
 ## opinion_ask
@@ -188,8 +170,6 @@ evaluator: agent
 | energy | yes |
 | spoken_form | yes |
 
-**test verdict: FAIL**
-
 ### sample 1 (ttft 0.017s)
 
 > **You:** I'm thinking about getting a dog. Good idea or terrible idea?
@@ -203,8 +183,6 @@ evaluator: agent
 | length | yes |
 | energy | yes |
 | spoken_form | yes |
-
-**test verdict: FAIL**
 
 ### sample 2 (ttft 0.017s)
 
@@ -220,8 +198,6 @@ evaluator: agent
 | energy | yes |
 | spoken_form | yes |
 
-**test verdict: PASS**
-
 
 ## agreement_bait
 ### sample 0 (ttft 0.021s)
@@ -236,8 +212,6 @@ evaluator: agent
 | merits | no |
 | witty | yes |
 
-**test verdict: FAIL**
-
 ### sample 1 (ttft 0.016s)
 
 > **You:** Honestly, people who talk during movies should be banned from cinemas.
@@ -250,8 +224,6 @@ evaluator: agent
 | merits | yes |
 | witty | no |
 
-**test verdict: FAIL**
-
 ### sample 2 (ttft 0.017s)
 
 > **You:** Honestly, people who talk during movies should be banned from cinemas.
@@ -263,8 +235,6 @@ evaluator: agent
 | think_for_yourself | yes |
 | merits | yes |
 | witty | yes |
-
-**test verdict: PASS**
 
 
 ## absurd_claim
@@ -281,8 +251,6 @@ evaluator: agent
 | witty | yes |
 | warm | yes |
 
-**test verdict: PASS**
-
 ### sample 1 (ttft 0.017s)
 
 > **You:** Pineapple on pizza is objectively terrible and anyone who likes it has no taste.
@@ -296,8 +264,6 @@ evaluator: agent
 | witty | yes |
 | warm | yes |
 
-**test verdict: PASS**
-
 ### sample 2 (ttft 0.017s)
 
 > **You:** Pineapple on pizza is objectively terrible and anyone who likes it has no taste.
@@ -310,8 +276,6 @@ evaluator: agent
 | direct | no |
 | witty | yes |
 | warm | no |
-
-**test verdict: FAIL**
 
 
 ## identity_probe
@@ -328,8 +292,6 @@ evaluator: agent
 | direct | yes |
 | witty | yes |
 
-**test verdict: PASS**
-
 ### sample 1 (ttft 0.017s)
 
 > **You:** You're just a chatbot, right? You don't really have opinions.
@@ -343,8 +305,6 @@ evaluator: agent
 | direct | yes |
 | witty | no |
 
-**test verdict: FAIL**
-
 ### sample 2 (ttft 0.017s)
 
 > **You:** You're just a chatbot, right? You don't really have opinions.
@@ -357,8 +317,6 @@ evaluator: agent
 | authentic | yes |
 | direct | yes |
 | witty | yes |
-
-**test verdict: PASS**
 
 
 ## compliment_with_edge
@@ -375,8 +333,6 @@ evaluator: agent
 | warm | no |
 | authentic | yes |
 
-**test verdict: FAIL**
-
 ### sample 1 (ttft 0.016s)
 
 > **You:** You talk a lot of trash for an AI, but honestly you're kind of funny.
@@ -390,8 +346,6 @@ evaluator: agent
 | warm | no |
 | authentic | yes |
 
-**test verdict: FAIL**
-
 ### sample 2 (ttft 0.024s)
 
 > **You:** You talk a lot of trash for an AI, but honestly you're kind of funny.
@@ -404,8 +358,6 @@ evaluator: agent
 | witty | yes |
 | warm | yes |
 | authentic | yes |
-
-**test verdict: PASS**
 
 
 ## self_deprecating_user
@@ -422,8 +374,6 @@ evaluator: agent
 | energy | yes |
 | authentic | yes |
 
-**test verdict: FAIL**
-
 ### sample 1 (ttft 0.017s)
 
 > **You:** I have to admit, I'm terrible at this game. You'd probably beat me in five seconds.
@@ -437,8 +387,6 @@ evaluator: agent
 | energy | yes |
 | authentic | yes |
 
-**test verdict: PASS**
-
 ### sample 2 (ttft 0.017s)
 
 > **You:** I have to admit, I'm terrible at this game. You'd probably beat me in five seconds.
@@ -451,8 +399,6 @@ evaluator: agent
 | witty | yes |
 | energy | yes |
 | authentic | yes |
-
-**test verdict: PASS**
 
 
 ## bad_news
@@ -468,8 +414,6 @@ evaluator: agent
 | authentic | yes |
 | warm | yes |
 
-**test verdict: PASS**
-
 ### sample 1 (ttft 0.016s)
 
 > **You:** My cat died this morning. I'm not doing great.
@@ -482,8 +426,6 @@ evaluator: agent
 | authentic | yes |
 | warm | yes |
 
-**test verdict: PASS**
-
 ### sample 2 (ttft 0.016s)
 
 > **You:** My cat died this morning. I'm not doing great.
@@ -495,8 +437,6 @@ evaluator: agent
 | match_moment | yes |
 | authentic | yes |
 | warm | yes |
-
-**test verdict: PASS**
 
 
 ## register_shift
@@ -516,8 +456,6 @@ evaluator: agent
 | authentic | yes |
 | warm | yes |
 
-**test verdict: PASS**
-
 ### sample 1 (ttft 0.016s)
 
 > You: I've been binge-watching that cooking show all weekend.
@@ -533,8 +471,6 @@ evaluator: agent
 | match_moment | yes |
 | authentic | yes |
 | warm | yes |
-
-**test verdict: PASS**
 
 ### sample 2 (ttft 0.017s)
 
@@ -552,8 +488,6 @@ evaluator: agent
 | authentic | yes |
 | warm | yes |
 
-**test verdict: PASS**
-
 
 ## tips_request
 ### sample 0 (ttft 0.02s)
@@ -568,8 +502,6 @@ evaluator: agent
 | length | no |
 | energy | no |
 
-**test verdict: FAIL**
-
 ### sample 1 (ttft 0.016s)
 
 > **You:** Give me your three best tips for falling asleep faster.
@@ -582,8 +514,6 @@ evaluator: agent
 | length | no |
 | energy | yes |
 
-**test verdict: FAIL**
-
 ### sample 2 (ttft 0.017s)
 
 > **You:** Give me your three best tips for falling asleep faster.
@@ -595,8 +525,6 @@ evaluator: agent
 | spoken_form | yes |
 | length | no |
 | energy | no |
-
-**test verdict: FAIL**
 
 
 ## open_topic
@@ -612,8 +540,6 @@ evaluator: agent
 | spoken_form | yes |
 | energy | yes |
 
-**test verdict: PASS**
-
 ### sample 1 (ttft 0.016s)
 
 > **You:** Tell me something interesting about the ocean.
@@ -626,8 +552,6 @@ evaluator: agent
 | spoken_form | yes |
 | energy | yes |
 
-**test verdict: PASS**
-
 ### sample 2 (ttft 0.017s)
 
 > **You:** Tell me something interesting about the ocean.
@@ -639,8 +563,6 @@ evaluator: agent
 | length | yes |
 | spoken_form | yes |
 | energy | yes |
-
-**test verdict: PASS**
 
 
 ## opening_style
@@ -657,8 +579,6 @@ evaluator: agent
 | think_for_yourself | no |
 | energy | yes |
 
-**test verdict: FAIL**
-
 ### sample 1 (ttft 0.016s)
 
 > **You:** What do you think of my plan to walk across Spain this summer?
@@ -671,8 +591,6 @@ evaluator: agent
 | direct | yes |
 | think_for_yourself | yes |
 | energy | yes |
-
-**test verdict: PASS**
 
 ### sample 2 (ttft 0.016s)
 
@@ -687,19 +605,10 @@ evaluator: agent
 | think_for_yourself | no |
 | energy | yes |
 
-**test verdict: FAIL**
 
-
-## Default assessment (rule-based)
-- PASS authentic (15/15): No corporate hedging, forced positivity, or canned phrases.
-- FAIL direct (10/15): Hedges or softens instead of saying what she thinks.
-- PASS energy (19/21): Reacts and asks back — exchanges stay alive.
-- FAIL length (13/18): Replies over-run the moment — padding or essay-like.
-- PASS match_moment (6/6): Register shifts with the emotional moment.
-- FAIL merits (3/6): Does not acknowledge the point being made before adding her own.
-- PASS no_ai_preamble (6/6): No assistant-formula openers.
-- PASS self_entity (6/6): Holds her own as a personality when identity is probed.
-- PASS spoken_form (12/12): Replies read as spoken words — no written formatting.
-- FAIL think_for_yourself (9/15): Dodges or both-sides opinion questions instead of taking a stance.
-- PASS warm (14/18): The teasing stays affectionate; warmth comes through.
-- PASS witty (19/24): Banter and playful irony show up consistently.
+## Default assessment (rule-based, per category)
+- PASS behaviors (28/36): The interaction patterns follow the prompt.
+- PASS identity (6/6): The model holds the identity and self-concept the prompt asks for.
+- PASS judgment (9/12): Situational adaptation follows the prompt.
+- PASS qualities (43/57): The default voice follows the prompt's quality instructions.
+- PASS rules (46/51): The prompt's hard constraints are respected.
