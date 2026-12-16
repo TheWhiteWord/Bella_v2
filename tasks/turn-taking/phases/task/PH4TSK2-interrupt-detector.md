@@ -79,3 +79,39 @@ question must NOT drive the trigger (PH2: presence-only fires on
 
 _Record: what was done, files touched, test evidence, deviations
 from this directive, discoveries for NOTES.md._
+
+## Final brief (2026-12-17)
+
+**Done**: `src/utility/interrupt_detector.py` — `InterruptDetector.
+run(window_source, on_interrupt, is_active, on_degraded, epoch)` as
+the per-turn asyncio task: sleep(0.5 s hop) -> snapshot(1.0 s window)
+-> `jev_client.decide(window, turn-seeking question)`; streak resets
+below p 0.6, trigger at 3 consecutive; `interrupt.detect` traced per
+poll (p_true, window_s, streak — the streak field is a Fish-survey
+telemetry addition), `interrupt.commit` traced once with epoch +
+detector_model. Callbacks may be sync or async (`_maybe_await`). The
+ONE catch is here (unlike the EOU decider): first `decide` failure ->
+`interrupt.degrade` traced + `on_degraded()` + task stops — a playback
+turn must never break on a dead detector. Slow decisions skip ahead
+(pacing drifts, nothing queues).
+
+**Tests**: `tests/utility/test_interrupt_detector.py`, 10 tests —
+inclusive threshold boundary, 3-consecutive trigger (exactly 3
+decisions), reset-on-below, is_active stop mid-streak, per-poll trace
+with after-poll streak semantics, commit trace fields, exact question
++ window passthrough, one-shot degradation (no retry), slow-decision
+skip-not-backlog. HOP_SECONDS patched to 0.01 for speed.
+
+**Evidence**: `env -u LD_LIBRARY_PATH uv run pytest` — 274 passed
+(264 + 10), 3 live deselected.
+
+**Deviations**: `interrupt.detect` gained a `streak` field beyond the
+directive's p_true/window_s (Fish-survey rule-pattern telemetry; PH5
+panel renders it). Streak in the trace is AFTER-poll (the count this
+poll produced).
+
+**Discoveries filed**: NOTES `PH4TSK2` — the catch asymmetry with the
+EOU decider is deliberate; first-run test bug (fake never installed)
+sent ~30 real silence decisions to the live plane before the
+monkeypatch landed — harmless (cls on zeros) but a reminder that
+un-patched fakes in this suite reach the real endpoint.

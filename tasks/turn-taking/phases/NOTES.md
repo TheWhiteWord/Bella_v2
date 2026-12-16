@@ -308,3 +308,21 @@ consumes (context, already incorporated into the spec):
   co-located with chat/TTS by design; the measured 28 ms median/52 ms
   max under quartet load [A] is our evidence this holds; the
   degradation paths are the watchdog.
+
+### PH4TSK2 — interrupt detector
+
+- **Error-catching asymmetry is deliberate**: the EOU decider lets
+  errors propagate (the recorder owns one fallback in one place);
+  the interrupt detector catches in-module and calls on_degraded —
+  because a PLAYBACK turn must never break on a dead detector, and
+  the loop's degradation action (re-pause the recorder) is the only
+  correct response. Do not unify the two patterns; they sit on
+  opposite sides of the "who can fail safely" line.
+- `interrupt.detect` carries a `streak` field (after-poll count,
+  1..3) — beyond the spec's four trace fields, adopted from the Fish
+  survey's rule/trigger telemetry. PH5's panel renders it; the
+  acceptance walkthrough uses it to see WHY a trigger fired (3
+  climbing windows vs one spike + two resets).
+- Callbacks may be sync or async (`_maybe_await`) — the loop's
+  interrupt action is async (epoch + stop + await cancel); tests and
+  future callers can pass plain functions.
