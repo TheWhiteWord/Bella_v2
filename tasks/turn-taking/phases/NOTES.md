@@ -200,3 +200,29 @@ consumes (context, already incorporated into the spec):
   (a) any simplification keeps the regression suite green and flag-OFF
   behavior identical to main — or is an explicit, traced, tested change;
   (b) a live check covers what tests cannot (feel, latency under load).
+
+### PH3 (phase-level, forward-looking — live smoke 2026-12-17, BELLA_EOU=1)
+
+- **Live smoke result (7 turns, plane warm, real mic): 7/7 commits
+  `source=eou`, zero timer fallbacks, zero force-commits.** End-of-
+  turn latency 0.43-0.46 s on 6/7 turns (vs the fixed 1.5 s timer);
+  Jev decisions 12.8-25 ms live under quartet load. "Jev warm in
+  0.0s" — the 30 s-timeout warmup landed instantly on an
+  already-loaded model (expected).
+- **One turn committed at 2.03 s of silence — slower than the fixed
+  timer on that turn**: a list-style request ending "...something
+  funny and cute." held 4 polls (p 0.04-0.07) before flipping to
+  0.978 at poll 5. Jev weighted the continuable-sounding ending
+  against the accumulating silence. Not a bug — hold semantics
+  applied to a genuinely continuable prosody (the timer would have
+  cut a speaker who continued there) — but PH5 must watch how often
+  this "prosody says maybe-more" class delays normal turns, and
+  whether it feels bad live.
+- **The thinking-pause path was NOT exercised live**: no candidate
+  fired during speech on any turn (no >= 0.4 s mid-sentence pause
+  occurred in the smoke). Pause-hold is offline-tested only; PH5's
+  live session MUST include deliberate 2-4 s mid-sentence pauses.
+- **"Mhm." as a standalone LISTENING turn committed at 0.46 s
+  (p 0.778)** — correct behavior: in the listening state a
+  backchannel IS the user's turn. Distinct from PH4's reaction class
+  (backchannels DURING playback, which must NOT interrupt).
