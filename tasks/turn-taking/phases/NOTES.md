@@ -186,3 +186,17 @@ consumes (context, already incorporated into the spec):
   mode), keeping the recorder generic and the flags in one place.
 - The warmup question is the plain-VAD one (side-effect-free on
   silence); the answer is discarded, only the load matters.
+
+### PH3 (phase-level, forward-looking — old-pipeline policy, user direction 2026-12-17)
+
+- **The prebuilt audio pipeline (buffered_recorder, audio_session_manager)
+  is old code and is NOT a constraint on the design.** PH4's writer and
+  implementer must not contort new mechanics to fit old shapes: where
+  monitor mode, the interrupt detector, or utterance routing come out
+  simpler by restructuring or DELETING part of the old path (the
+  100 ms last_recording polling seam and the paused-recorder discipline
+  are the prime suspects), do that instead of adapting around it.
+  Two guard rails, per the user's "making sure that is the case":
+  (a) any simplification keeps the regression suite green and flag-OFF
+  behavior identical to main — or is an explicit, traced, tested change;
+  (b) a live check covers what tests cannot (feel, latency under load).
