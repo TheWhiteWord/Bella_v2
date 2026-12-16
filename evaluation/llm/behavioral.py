@@ -754,6 +754,23 @@ def report(args) -> int:
                              + (f"<td class='note'>{H.escape(note)}</td>"
                                 if has_notes else "") + "</tr>")
             page.append("</table>")
+            # the judge's per-reply notes (borderline cases,
+            # disagreements with the audio decision model), under the
+            # unit scores when the llm assessment provides them
+            reply_notes = (llm_data or {}).get("reply_notes") or {}
+            if reply_notes:
+                page += ["<h2>Judge notes</h2>",
+                         "<p class='sub'>Borderline or unclear cases and "
+                         "disagreements with the audio decision model, "
+                         "as written by the judge.</p>"]
+                for key in sorted(reply_notes):
+                    page.append("<div class='run'>")
+                    page.append(f"<p class='reply'><b>{H.escape(key)}</b></p>")
+                    for u, note in reply_notes[key].items():
+                        page.append(f"<p class='marks'><span class='um'>"
+                                    f"<b>{H.escape(u)}</b> — "
+                                    f"{H.escape(str(note))}</span></p>")
+                    page.append("</div>")
             # each case once: title + message, then every run's
             # response and marks under one evaluation section
             for test_id, test in tests_by_id.items():

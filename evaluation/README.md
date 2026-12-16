@@ -62,7 +62,8 @@ Evaluators, per model directory (the multi-evaluator process):
   shown to the judge per reply and its unit scores per category, and
   the judge may write NOTES — borderline/unclear cases, disagreements
   with Jev and why — kept inside `assessment_<assessor>.json`
-  (`reply_notes`, plus divergence mentions in the category texts).
+  (`reply_notes`) and shown as a "Judge notes" section under the unit
+  scores in the report.
   Writes `answers_<assessor>.json` + `assessment_<assessor>.json`;
   the report switches its default assessment to "llm-assessed" and
   adds a unit-note column
