@@ -89,15 +89,19 @@ async def main():
     ap.add_argument("--report", action="store_true",
                     help="behavioral: write a deterministic score report "
                          "per model per evaluator (no model needed)")
-    ap.add_argument("--decision-model", default="false",
-                    type=str.lower, choices=("true", "false"),
-                    help="behavioral: true = also run Jev over "
-                         "TTS-rendered replies (writes answers_jev.json); "
-                         "false = results only, for external evaluation")
+    ap.add_argument("--first-stage", default="none",
+                    type=str.lower, choices=("none", "jev", "llm"),
+                    help="behavioral: who answers the judge questions "
+                         "during the run. jev = Jev over TTS-rendered "
+                         "replies (answers_jev.json); llm = the assessor "
+                         "model (answers_<assessor>.json); none = results "
+                         "only, for external evaluation")
     ap.add_argument("--llm-assessment", default="false",
                     type=str.lower, choices=("true", "false"),
-                    help="behavioral: true = an LLM evaluates the stored "
-                         "replies (verdicts per unit + written assessment)")
+                    help="behavioral: true = stage 2, the LLM's final "
+                         "evaluation OVER the first stage's answers "
+                         "(review notes + written assessment; no new "
+                         "verdicts)")
     ap.add_argument("--llm-assessor", default="default",
                     help="'default' (models.json _default_assessor), "
                          "'self' (the model under test), or an explicit "

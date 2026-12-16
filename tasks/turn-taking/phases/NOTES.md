@@ -847,3 +847,31 @@ are PH5's; the offline seams pin everything PH5 will observe.
   run: Lexi 161/162 (99%), Qwen3 161/162 (99%), LFM2.5 157/162 (97%).
   The two machine evaluators converge tightly; the deciding round
   remains the human ground truth.
+
+### PH5 (staged evaluation redesign, 2026-12-18)
+
+- `--decision-model` replaced by the staged design:
+  - stage 1 `--first-stage none|jev|llm` — who answers the 162
+    judge questions: none (results only), Jev over TTS audio, or
+    the assessor LLM (`answers_<assessor>.json`).
+  - stage 2 `--llm-assessment true` — the LLM's final evaluation
+    OVER the first stage's answers ONLY (Jev's when present, else
+    its own): per-reply review notes (unclear/borderline cases,
+    disagreements with the stage-1 calls and why), a written
+    per-category assessment and per-unit notes. Produces NO new
+    verdicts; writes `assessment_<stage1>.json`, and the report
+    shows it as "llm-assessed by <assessor>" plus a Judge notes
+    section under the unit scores.
+- Old both-evaluators artifacts (qwen answers/scores/report/
+  assessment from the 3-model run) deleted — they were generated
+  by the superseded design where qwen ran a full independent
+  evaluation.
+- Stage 2 run over Jev's answers for all 3 models (qwen3-8b
+  default assessor): 126/126 review calls parsed, 0 errors.
+  Observation recorded, not analyzed: the reviewer writes notes
+  on almost every reply (39-41 of 42 per model) — it flags rather
+  than filters; may warrant a stricter note prompt later.
+- report()/collect() now honor `--model` (previously ignored —
+  they always processed every stored model).
+- README flag table and evaluator section updated to the staged
+  flow.
