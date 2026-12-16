@@ -91,7 +91,9 @@ class BufferedRecorder:
         # 2.5-4.4 s with the user still speaking (session 4), so the
         # old bound clipped real utterances.
         self.monitor_buffer_seconds = 8.0
-
+        # Salvage span when VAD misses the speech the detector fired on
+        # (live test 2); STT judges the promoted audio.
+        self.fallback_promote_seconds = 2.5
         # Speech boundary tracking: clips are trimmed to the detected speech
         # (plus padding below) before being sent to STT, so leading silence
         # and the end-of-turn gap are not transcribed.
@@ -391,15 +393,38 @@ class BufferedRecorder:
         EOU candidates, decider, force ceiling, trimming — commits the
         turn when the utterance has actually finished.
 
-        Returns True when monitored speech was promoted; False when
-        nothing was captured (state fully reset — the caller takes the
-        plain resume path).
+        Live test 2 found the VAD seam: webrtcvad can miss the very
+        speech the detector fired on (a soft stop line over playback —
+        Jev read p 0.81/0.60 on the rolling windows, VAD flagged
+        nothing), which silently dropped the interrupting utterance.
+        Promote is always called right AFTER a detector fire, so the
+        fire is itself evidence of speech: when VAD boundaries are
+        missing, the last FALLBACK_PROMOTE_SECONDS of the monitor
+        buffer are promoted instead and STT judges the audio (empty
+        transcription self-heals into a no-op turn).
+
+        Returns True when a region was promoted; False only when the
+        recorder is dead or the buffer is empty (nothing to salvage).
         """
         self.monitor_mode = False
-        if (self.speech_start_idx is None or self.last_voice_idx is None
-                or not self.is_recording):
+        if not self.is_recording or not self.recording_buffer:
             self.reset_state()
             return False
+
+        if self.speech_start_idx is None or self.last_voice_idx is None:
+            # VAD missed the speech the detector fired on: salvage the
+            # recent window; STT decides whether it carries a turn.
+            fallback = int(
+                self.fallback_promote_seconds
+                / (self.frame_duration_ms / 1000.0)
+            )
+            self.speech_start_idx = max(
+                0, len(self.recording_buffer) - fallback
+            )
+            self.last_voice_idx = len(self.recording_buffer) - 1
+            boundaries = "fallback"
+        else:
+            boundaries = "vad"
 
         self.voice_detected = True
         self.valid_frame_count = 0
@@ -419,7 +444,8 @@ class BufferedRecorder:
             # silent frame after the user stops.
             self.silence_start_time = None
         tracer.event("interrupt.promote",
-                     silent_s=round(silent_s, 2))
+                     silent_s=round(silent_s, 2),
+                     boundaries=boundaries)
         return True
 
     def _eou_decider_active(self) -> bool:

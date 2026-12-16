@@ -195,12 +195,42 @@ class TestPromote:
         assert 0.25 <= silent_s <= 0.45, silent_s
 
     def test_promote_without_speech_resets(self):
+        """Live test 2: webrtcvad missed the soft stop line the
+        detector fired on — promote must SALVAGE the recent buffer
+        (boundaries=fallback) instead of silently dropping the
+        utterance; STT judges the audio downstream."""
         recorder = monitor_recorder()
-        feed(recorder, n_silence=20)
-        assert recorder.promote_monitor_to_recording() is False
+        feed(recorder, n_silence=20)  # VAD flags nothing
+        assert recorder.promote_monitor_to_recording() is True
         assert recorder.monitor_mode is False
-        assert recorder.recording_buffer == []
+        assert recorder.voice_detected is True
+        # Fallback region: the last fallback_promote_seconds.
+        fallback = int(2.5 / (FRAME_MS / 1000.0))
+        expected_start = max(0, len(recorder.recording_buffer) - fallback)
+        assert recorder.speech_start_idx == expected_start
+        assert recorder.last_voice_idx == len(recorder.recording_buffer) - 1
+
+    def test_promote_with_empty_buffer_returns_false(self):
+        recorder = monitor_recorder()  # no frames captured at all
+        assert recorder.promote_monitor_to_recording() is False
         assert recorder.voice_detected is False
+        assert recorder.recording_buffer == []
+
+    def test_promote_traces_boundaries_source(self, trace_events):
+        recorder = monitor_recorder()
+        feed(recorder, n_silence=10)
+        feed(recorder, n_voice=20)
+        assert recorder.promote_monitor_to_recording() is True
+        promotes = [f for k, f in trace_events
+                    if k == "interrupt.promote"]
+        assert promotes[0]["boundaries"] == "vad"
+
+        recorder2 = monitor_recorder()
+        feed(recorder2, n_silence=20)
+        assert recorder2.promote_monitor_to_recording() is True
+        promotes = [f for k, f in trace_events
+                    if k == "interrupt.promote"]
+        assert promotes[-1]["boundaries"] == "fallback"
 
     def test_promote_when_not_recording_resets(self):
         recorder = monitor_recorder()

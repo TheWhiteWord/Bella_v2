@@ -617,3 +617,24 @@ are PH5's; the offline seams pin everything PH5 will observe.
   missed soft burst = recoverable, and firm bursts fire in ~1 s via
   streak — Case B proved it), the path was removed. Trigger is
   streak-only again: p >= 0.6, 2 consecutive, window 1.0 s.
+
+### PH5 (live session 9 / scripted test 2, 2026-12-17 — VAD-miss dropped a fired interrupt's utterance)
+
+- **The defect chain**: the stop line fired the detector (Jev p
+  0.81/0.60 on the rolling windows) but webrtcvad flagged none of its
+  frames as speech — promote's guard (no speech boundaries -> nothing
+  to promote) returned False silently, the interrupting utterance was
+  DROPPED, and the loop took the plain-resume path. She stopped; the
+  user's words vanished; their next real line ("Gone.") started a
+  fresh turn 5 s later. The detector and the boundary-tracker can
+  DISAGREE, and the disagreement ate the turn.
+- **Fix**: promote is always called right AFTER a detector fire — the
+  fire is itself evidence of speech. When VAD boundaries are missing,
+  promote now salvages the last 2.5 s of the monitor buffer
+  (boundaries=fallback in the interrupt.promote trace) and STT judges
+  the audio: an empty transcription self-heals into a no-op turn.
+  Returns False only when the recorder is dead or the buffer empty.
+- Also from this run: take 1's "miss" was physical, not mechanical —
+  a one-chunk joke completes in ~3 s; the scripted line cannot land in
+  the last-sentence window. Test 2's script line needs a longer
+  subject (a story, not a joke) for a true last-sentence window.

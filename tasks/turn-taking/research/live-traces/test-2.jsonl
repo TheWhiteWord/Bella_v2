@@ -1,0 +1,112 @@
+{"t": 1797451463.95, "kind": "state", "state": "WARMUP"}
+{"t": 1797451464.13, "kind": "warmup.jev", "ms": 53, "model": "qwen_audio_jev"}
+{"t": 1797451464.207, "kind": "stt.clip", "ms": 135, "text": "I."}
+{"t": 1797451464.207, "kind": "warmup.stt", "ms": 135, "model": "qwen3_asr_gpu"}
+{"t": 1797451464.311, "kind": "warmup.chat", "ms": 356, "model": "Gemma-4-E2B"}
+{"t": 1797451464.901, "kind": "tts.chunk", "ms": 951, "text": "TTS system initialized.", "deltas": 6, "ttft_ms": 221.963}
+{"t": 1797451464.902, "kind": "warmup.tts", "ms": 951, "model": "qwen3_tts"}
+{"t": 1797451466.748, "kind": "tts.chunk", "ms": 827, "text": "Voice Assistant ready! Start speaking when ready.", "deltas": 7, "ttft_ms": 98.9591}
+{"t": 1797451468.533, "kind": "state", "state": "LISTENING"}
+{"t": 1797451474.791, "kind": "eou.query", "p_true": 0.9942, "wall_ms": 15.6, "threshold": 0.5}
+{"t": 1797451474.791, "kind": "turn.commit", "source": "eou", "silence_ms": 430}
+{"t": 1797451474.792, "kind": "recorder.clip", "seconds": 2.34, "captured": 6.18}
+{"t": 1797451474.954, "kind": "stt.clip", "ms": 77, "text": "Bella tell me a short joke."}
+{"t": 1797451474.954, "kind": "turn.heard", "text": "Bella tell me a short joke."}
+{"t": 1797451474.955, "kind": "state", "state": "THINKING"}
+{"t": 1797451474.989, "kind": "chat.first_token", "ms": 34}
+{"t": 1797451475.079, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451475.481, "kind": "interrupt.detect", "p_true": 0.0702, "window_s": 1.0, "streak": 0}
+{"t": 1797451476.019, "kind": "interrupt.detect", "p_true": 0.0482, "window_s": 1.0, "streak": 0}
+{"t": 1797451476.312, "kind": "tts.chunk", "ms": 1233, "text": "Why don't scientists trust atoms? Because they make up every", "deltas": 9, "ttft_ms": 90.8094}
+{"t": 1797451476.312, "kind": "chat.chunk", "index": 0, "text": "Why don't scientists trust atoms? Because they make up everything!"}
+{"t": 1797451476.312, "kind": "stream.complete", "complete": true}
+{"t": 1797451476.542, "kind": "interrupt.detect", "p_true": 0.0279, "window_s": 1.0, "streak": 0}
+{"t": 1797451477.06, "kind": "interrupt.detect", "p_true": 0.038, "window_s": 1.0, "streak": 0}
+{"t": 1797451477.577, "kind": "interrupt.detect", "p_true": 0.1177, "window_s": 1.0, "streak": 0}
+{"t": 1797451478.07, "kind": "speaking", "ms": 3115, "total_ms": 9537}
+{"t": 1797451478.07, "kind": "state", "state": "LISTENING"}
+{"t": 1797451482.341, "kind": "eou.query", "p_true": 0.998, "wall_ms": 15.3, "threshold": 0.5}
+{"t": 1797451482.341, "kind": "turn.commit", "source": "eou", "silence_ms": 450}
+{"t": 1797451482.342, "kind": "recorder.clip", "seconds": 2.28, "captured": 4.26}
+{"t": 1797451482.476, "kind": "stt.clip", "ms": 80, "text": "Hold down. Hold down. Stop for a second."}
+{"t": 1797451482.476, "kind": "turn.heard", "text": "Hold down. Hold down. Stop for a second."}
+{"t": 1797451482.477, "kind": "state", "state": "THINKING"}
+{"t": 1797451482.507, "kind": "chat.first_token", "ms": 30}
+{"t": 1797451482.646, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451483.021, "kind": "interrupt.detect", "p_true": 0.0751, "window_s": 1.0, "streak": 0}
+{"t": 1797451483.546, "kind": "interrupt.detect", "p_true": 0.0489, "window_s": 1.0, "streak": 0}
+{"t": 1797451484.074, "kind": "tts.chunk", "ms": 1427, "text": "Oh, I hear that in your voice. Did you need the whole story ", "deltas": 10, "ttft_ms": 93.6275}
+{"t": 1797451484.074, "kind": "chat.chunk", "index": 0, "text": "Oh, I hear that in your voice. Did you need the whole story or just the punchlin"}
+{"t": 1797451484.074, "kind": "stream.complete", "complete": true}
+{"t": 1797451484.076, "kind": "interrupt.detect", "p_true": 0.0563, "window_s": 1.0, "streak": 0}
+{"t": 1797451484.594, "kind": "interrupt.detect", "p_true": 0.043, "window_s": 1.0, "streak": 0}
+{"t": 1797451485.112, "kind": "interrupt.detect", "p_true": 0.2716, "window_s": 1.0, "streak": 0}
+{"t": 1797451485.63, "kind": "interrupt.detect", "p_true": 0.0516, "window_s": 1.0, "streak": 0}
+{"t": 1797451486.149, "kind": "interrupt.detect", "p_true": 0.0369, "window_s": 1.0, "streak": 0}
+{"t": 1797451486.668, "kind": "interrupt.detect", "p_true": 0.0638, "window_s": 1.0, "streak": 0}
+{"t": 1797451487.192, "kind": "interrupt.detect", "p_true": 0.0416, "window_s": 1.0, "streak": 0}
+{"t": 1797451487.712, "kind": "interrupt.detect", "p_true": 0.0492, "window_s": 1.0, "streak": 0}
+{"t": 1797451487.713, "kind": "speaking", "ms": 5236, "total_ms": 9642}
+{"t": 1797451487.713, "kind": "state", "state": "LISTENING"}
+{"t": 1797451493.926, "kind": "eou.query", "p_true": 0.9989, "wall_ms": 15.6, "threshold": 0.5}
+{"t": 1797451493.926, "kind": "turn.commit", "source": "eou", "silence_ms": 430}
+{"t": 1797451493.927, "kind": "recorder.clip", "seconds": 2.04, "captured": 6.21}
+{"t": 1797451494.028, "kind": "stt.clip", "ms": 66, "text": "Please tell me another joke."}
+{"t": 1797451494.028, "kind": "turn.heard", "text": "Please tell me another joke."}
+{"t": 1797451494.029, "kind": "state", "state": "THINKING"}
+{"t": 1797451494.058, "kind": "chat.first_token", "ms": 29}
+{"t": 1797451494.156, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451494.56, "kind": "interrupt.detect", "p_true": 0.0597, "window_s": 1.0, "streak": 0}
+{"t": 1797451495.09, "kind": "interrupt.detect", "p_true": 0.0424, "window_s": 1.0, "streak": 0}
+{"t": 1797451495.112, "kind": "tts.chunk", "ms": 956, "text": "Well, since you've asked so nicely, how about this one?", "deltas": 7, "ttft_ms": 144.744}
+{"t": 1797451495.112, "kind": "chat.chunk", "index": 0, "text": "Well, since you've asked so nicely, how about this one?"}
+{"t": 1797451495.618, "kind": "interrupt.detect", "p_true": 0.037, "window_s": 1.0, "streak": 0}
+{"t": 1797451496.012, "kind": "tts.chunk", "ms": 898, "text": "What do you call a lazy kangaroo? Pouch potato.", "deltas": 7, "ttft_ms": 93.7919}
+{"t": 1797451496.012, "kind": "chat.chunk", "index": 1, "text": "What do you call a lazy kangaroo? Pouch potato."}
+{"t": 1797451496.012, "kind": "stream.complete", "complete": true}
+{"t": 1797451496.135, "kind": "interrupt.detect", "p_true": 0.228, "window_s": 1.0, "streak": 0}
+{"t": 1797451496.652, "kind": "interrupt.detect", "p_true": 0.0726, "window_s": 1.0, "streak": 0}
+{"t": 1797451497.169, "kind": "interrupt.detect", "p_true": 0.3388, "window_s": 1.0, "streak": 0}
+{"t": 1797451497.686, "kind": "interrupt.detect", "p_true": 0.179, "window_s": 1.0, "streak": 0}
+{"t": 1797451498.204, "kind": "interrupt.detect", "p_true": 0.8095, "window_s": 1.0, "streak": 1}
+{"t": 1797451498.722, "kind": "interrupt.detect", "p_true": 0.6023, "window_s": 1.0, "streak": 2}
+{"t": 1797451498.722, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 3}
+{"t": 1797451499.724, "kind": "state", "state": "LISTENING"}
+{"t": 1797451505.233, "kind": "eou.query", "p_true": 0.9822, "wall_ms": 15.3, "threshold": 0.5}
+{"t": 1797451505.233, "kind": "turn.commit", "source": "eou", "silence_ms": 430}
+{"t": 1797451505.234, "kind": "recorder.clip", "seconds": 1.2, "captured": 5.49}
+{"t": 1797451505.315, "kind": "stt.clip", "ms": 55, "text": "Gone."}
+{"t": 1797451505.315, "kind": "turn.heard", "text": "Gone."}
+{"t": 1797451505.316, "kind": "state", "state": "THINKING"}
+{"t": 1797451505.353, "kind": "chat.first_token", "ms": 38}
+{"t": 1797451505.446, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451505.838, "kind": "interrupt.detect", "p_true": 0.0688, "window_s": 1.0, "streak": 0}
+{"t": 1797451506.347, "kind": "tts.chunk", "ms": 901, "text": "What is \"Gone\"? Tell me what's up with that.", "deltas": 7, "ttft_ms": 93.2163}
+{"t": 1797451506.347, "kind": "chat.chunk", "index": 0, "text": "What is \"Gone\"? Tell me what's up with that."}
+{"t": 1797451506.347, "kind": "stream.complete", "complete": true}
+{"t": 1797451506.362, "kind": "interrupt.detect", "p_true": 0.0462, "window_s": 1.0, "streak": 0}
+{"t": 1797451506.884, "kind": "interrupt.detect", "p_true": 0.0397, "window_s": 1.0, "streak": 0}
+{"t": 1797451507.379, "kind": "speaking", "ms": 2064, "total_ms": 7656}
+{"t": 1797451507.38, "kind": "state", "state": "LISTENING"}
+{"t": 1797451762.884, "kind": "tts.chunk", "ms": 8, "text": "Hello from the mock endpoint.", "deltas": 2, "ttft_ms": 42.0}
+{"t": 1797451763.396, "kind": "tts.chunk", "ms": 7, "text": "Hello again.", "deltas": null, "ttft_ms": null}
+{"t": 1797451763.908, "kind": "tts.chunk", "ms": 8, "text": "One sentence here that is long enough on its own.", "deltas": 2, "ttft_ms": 42.0}
+{"t": 1797451763.915, "kind": "tts.chunk", "ms": 7, "text": "And a second sentence that is also long enough to stand alon", "deltas": 2, "ttft_ms": 42.0}
+{"t": 1797451764.429, "kind": "stt.clip", "ms": 9, "text": "mock transcription of the recording"}
+{"t": 1797451771.814, "kind": "stt.clip", "ms": 0, "text": "hello world"}
+{"t": 1797451771.839, "kind": "tts.chunk", "ms": 1, "text": "hello world", "deltas": 3, "ttft_ms": 42.0}
+{"t": 1797451771.845, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": 2, "ttft_ms": null}
+{"t": 1797451771.85, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": 1, "ttft_ms": 42.0}
+{"t": 1797451771.856, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": null, "ttft_ms": null}
+{"t": 1797451771.861, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": null, "ttft_ms": null}
+{"t": 1797451771.867, "kind": "tts.chunk", "ms": 0, "text": "Hello there, this is a test.", "deltas": null, "ttft_ms": null}
+{"t": 1797451771.872, "kind": "tts.chunk", "ms": 0, "text": "hello world", "deltas": null, "ttft_ms": null}
+{"t": 1797451779.185, "kind": "chat.first_token", "ms": 0}
+{"t": 1797451779.185, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451779.185, "kind": "chat.chunk", "index": 0, "text": "First long sentence that is definitely long enough to be spoken aloud here."}
+{"t": 1797451779.186, "kind": "turn.remainder", "text": "First long sentence that is definitely long enough to be spoken aloud here. And more"}
+{"t": 1797451779.186, "kind": "stream.complete", "complete": false}
+{"t": 1797451779.186, "kind": "chat.first_token", "ms": 0}
+{"t": 1797451779.186, "kind": "state", "state": "SPEAKING"}
+{"t": 1797451779.186, "kind": "chat.chunk", "index": 0, "text": "A fresh turn sentence that is long enough for the  chunker to speak aloud comple"}
+{"t": 1797451779.186, "kind": "stream.complete", "complete": true}
