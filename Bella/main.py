@@ -32,10 +32,12 @@ from src.utility.audio_session_manager import AudioSessionManager
 from src.utility.buffered_recorder import BufferedRecorder
 from src.llm.chat_manager import generate_chat_response, stream_chat_response
 from src.inference import config as endpoint_config
+from src.inference import jev_client
 from src.inference.remote_tts import RemoteTTS, StreamingSentenceChunker
 from src.inference.remote_stt import transcribe_audio
 from src.utility.response_cleaner import clean_response_for_tts
 from src.utility.tracer import tracer
+from src.utility.turn_end_decider import JevTurnEndDecider
 import signal
 
 def list_audio_devices() -> None:
@@ -128,6 +130,25 @@ async def init_tts_engine(sink_name: Optional[str] = None) -> RemoteTTS:
     print("\nInitializing remote TTS engine...")
     return RemoteTTS(sink_name=sink_name)
 
+def attach_turn_taking(recorder: BufferedRecorder) -> None:
+    """Wire turn-taking (BELLA_EOU) onto the recorder per the flags.
+
+    The recorder stays generic: with the flag OFF no decider is
+    attached and its behavior is byte-for-byte today's fixed-timer
+    loop. With the flag ON the Jev decider owns turn commits and the
+    fixed timer becomes its fallback.
+    """
+    if endpoint_config.eou():
+        recorder.turn_end_decider = JevTurnEndDecider()
+
+
+def jev_warmup_needed() -> bool:
+    """True when any turn-taking feature needs Jev warm at startup
+    (either flag ON; BELLA_BARGE_IN defaults OFF, so today this is
+    the EOU flag alone — PH4's detector reuses this seam)."""
+    return endpoint_config.eou() or endpoint_config.barge_in()
+
+
 async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
     """Trigger one harmless request per endpoint (TTS, chat, STT) so the
     configured models are loaded (warm) before the first utterance — and do
@@ -170,7 +191,7 @@ async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
             wav.setframerate(16000)
             wav.writeframes(b"\x00\x00" * 4800)  # 0.3 s of silence
 
-        await asyncio.gather(
+        warmups = [
             timed_warmup("tts", tts_engine.model,
                          tts_engine.generate_speech("TTS system initialized.")),
             timed_warmup("chat", model or endpoint_config.chat_model(),
@@ -180,17 +201,41 @@ async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
                          )),
             timed_warmup("stt", stt_model,
                          transcribe_audio(warmup_wav, model=stt_model)),
-        )
+        ]
+        if jev_warmup_needed():
+            async def _jev_warmup() -> None:
+                # One real decision: the goal is the model LOAD, not the
+                # answer. The generous timeout (unlike the 0.5 s decide
+                # default) lets a cold 2.4 s load complete here instead of
+                # surfacing as a decision timeout mid-conversation. A
+                # failure must not crash startup: with the flags ON the
+                # app degrades to its fallbacks, so log and continue.
+                try:
+                    await jev_client.decide(
+                        b"\x00\x00" * 4800,  # 0.3 s of int16 silence
+                        "Is anyone speaking in this audio?",
+                        timeout=30.0,
+                    )
+                except Exception as e:
+                    print(f"\nJev warmup did not complete ({e}); "
+                          "turn-taking decisions will use their fallbacks "
+                          "until the endpoint answers.")
+            warmups.append(timed_warmup("jev", jev_client.JEV_MODEL,
+                                       _jev_warmup()))
+        await asyncio.gather(*warmups)
     finally:
         os.unlink(warmup_wav)
 
     # Let the init message finish playing before the welcome message.
     await tts_engine.wait_until_done()
 
+    jev_note = ""
+    if "jev" in warm_times:
+        jev_note = f", Jev warm in {warm_times.get('jev', 0):.1f}s"
     print(f"TTS model warm in {warm_times.get('tts', 0):.1f}s "
           f"(includes the one-time first-synthesis cost), "
           f"chat warm in {warm_times.get('chat', 0):.1f}s, "
-          f"STT warm in {warm_times.get('stt', 0):.1f}s")
+          f"STT warm in {warm_times.get('stt', 0):.1f}s{jev_note}")
 
 _EMPTY_RESPONSE_APOLOGY = (
     "I apologize, but I'm having trouble generating a response. "
@@ -380,6 +425,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
         # Create audio session manager with debug mode
         audio_manager = AudioSessionManager(gap_timeout=2.0, debug=True)
         recorder = BufferedRecorder()
+        attach_turn_taking(recorder)
 
         # Connect recorder to audio manager
         audio_manager.set_recorder(recorder)

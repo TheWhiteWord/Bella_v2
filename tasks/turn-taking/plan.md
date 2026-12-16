@@ -81,7 +81,7 @@ feature's seams are implemented and green; this plan consumes them.
   - Exit: report committed with every GO/NO-GO backed by data; PH3
     and PH4 task files are written against these numbers.
 
-- [ ] **PH3 — Stage 2: EOU endpointing** (spec piece 2, flag `BELLA_EOU`)
+- [x] **PH3 — Stage 2: EOU endpointing** (spec piece 2, flag `BELLA_EOU`)
   - Recorder hook in `Bella/src/utility/buffered_recorder.py`: optional
     `turn_end_decider`; candidate at ~0.4 s silence; async decision in
     the stream loop with a snapshot buffer tail (~8 s); commit ->

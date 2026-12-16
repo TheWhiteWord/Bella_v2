@@ -172,3 +172,17 @@ consumes (context, already incorporated into the spec):
 - The energy debug line still shows `Silence: X/BELLA_TURN_SILENCE`
   while the decider is attached (cosmetic; the candidate clock is
   0.4 s, not 1.5 s). Known cosmetic debt for the live session.
+
+### PH3TSK3 — loop wiring + Jev warmup
+
+- **Jev warmup uses a 30 s timeout, not the 0.5 s decide default**:
+  the goal is letting the cold 2.4 s load COMPLETE at startup (same
+  philosophy as the tts/chat/stt warmups) instead of surfacing as a
+  decision timeout mid-conversation. Runtime deciders keep the 0.5 s
+  default; a warmup failure logs and continues (flags ON must never
+  block startup — the fallbacks are the product).
+- **`attach_turn_taking(recorder)` is the PH4 wiring seam**: PH4's
+  monitor mode extends this helper (barge-in detector + recorder
+  mode), keeping the recorder generic and the flags in one place.
+- The warmup question is the plain-VAD one (side-effect-free on
+  silence); the answer is discarded, only the load matters.

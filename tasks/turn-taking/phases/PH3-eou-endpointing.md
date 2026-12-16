@@ -32,13 +32,13 @@ timer exactly as today. Flag OFF is byte-for-byte today's recorder.
   `Bella/src/utility/turn_end_decider.py` wrapping `jev_client.decide`
   with the measured threshold, force ceiling, question, and tail
   handling; `eou.query` tracing; unit tests against a mocked client.
-- [ ] **PH3TSK2 — recorder candidate policy + commit trace**:
+- [x] **PH3TSK2 — recorder candidate policy + commit trace**:
   `buffered_recorder.py` grows the `turn_end_decider` hook and the
   candidate state machine (candidate at 0.4 s, poll every 0.4 s,
   commit / hold / force, fallback to timer on decider failure);
   `turn.commit` trace with source + silence_ms; flag-off
   byte-identity tests.
-- [ ] **PH3TSK3 — loop wiring + Jev warmup**: `main.py` attaches the
+- [x] **PH3TSK3 — loop wiring + Jev warmup**: `main.py` attaches the
   decider when `eou()` is ON; `warm_models` warms Jev when either
   flag is ON; full suite green.
 
