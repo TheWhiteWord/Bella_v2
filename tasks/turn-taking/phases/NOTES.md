@@ -537,3 +537,25 @@ are PH5's; the offline seams pin everything PH5 will observe.
   right after a >= 0.8 window would false-fire — one live session of
   laugh data says tails read 0.09-0.37, but that is 3 samples. The
   live reaction item stays open through acceptance.
+
+### PH5 (live session 6, 2026-12-17 — storyteller attribution flip after a cut-off story)
+
+- **Session finding**: after the pirate story was interrupted mid-flow
+  and the user said "I love that.", Bella replied "Spill the beans!
+  What happens next in this tale..." — inviting the USER to continue
+  the story SHE was telling. The user experienced it as her thinking
+  the story was theirs.
+- **Transcript verified sound**: history parity is structural (the
+  consumer appends exactly user+assistant in `finally`), roles correct,
+  every entry heard-only. NOT an infrastructure defect.
+- **Why the model flipped**: its own last entry was a 10-chunk story
+  cut mid-paragraph with no marker of why, and the user had been
+  directing the story's subject twice ("make it about a cat" ->
+  "make it about a pirate"). A 2B model resolves that discourse as
+  user-owned narration and hands the thread back.
+- **Spec assumption challenged**: "small models read cut-off dialogue
+  natively" held for banter (sessions 1-5); a cut-off LONG-FORM STORY
+  loses the attribution thread. Recorded cost; candidate mitigation
+  is a single persona line (storyteller ownership — never ask the
+  user to continue your own story). Persona is user-owned: decision
+  pending.
