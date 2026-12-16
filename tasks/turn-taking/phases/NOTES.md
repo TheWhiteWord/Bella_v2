@@ -260,3 +260,21 @@ consumes (context, already incorporated into the spec):
 - Combined with the earlier old-pipeline entry: PH4 has full
   freedom to restructure or delete recorder/session-manager code
   where the barge-in design comes out simpler.
+
+### PH4TSK1 — monitor mode
+
+- **Harvest returns a CALLER-OWNED file path, not `last_recording`**:
+  `resume_session()` calls `recorder.reset_state()` which deletes the
+  temp file and clears `last_recording` — a harvested clip cannot ride
+  the ASM polling seam (PH4TSK3's pending-input route exists for
+  exactly this reason). PH4TSK3 must DELETE the harvested file after
+  transcription — nothing else will.
+- Monitor mode never sets `voice_detected`, so the stream loop's
+  finally-guard (`if self.voice_detected and self.is_recording`) does
+  NOT auto-save if parec dies mid-monitor — the monitored audio is
+  silently lost and the loop's degradation path handles the fallout.
+  Harmless by design; noted so nobody "fixes" the guard for monitor
+  mode and reintroduces clip commits during playback.
+- `snapshot(seconds)` is now the general window accessor (the EOU
+  tail snapshot delegates to it) — PH4TSK2's detector window_source is
+  `lambda: recorder.snapshot(1.0)`.

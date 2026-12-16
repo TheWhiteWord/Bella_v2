@@ -43,7 +43,7 @@ Warmup needs no work: `jev_warmup_needed()` already covers
 
 ## Tasks (in order)
 
-- [ ] **PH4TSK1 — recorder monitor mode**: capturing with the turn
+- [x] **PH4TSK1 — recorder monitor mode**: capturing with the turn
   pipeline suppressed, bounded rolling buffer, window snapshot,
   interrupt-clip harvest (speech-boundary trim of the monitor buffer).
 - [ ] **PH4TSK2 — Jev interrupt detector**: the poll state machine —

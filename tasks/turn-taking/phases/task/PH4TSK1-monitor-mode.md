@@ -95,3 +95,35 @@ appended below, discoveries filed to NOTES.md.
 
 _Record: what was done, files touched, test evidence, deviations
 from this directive, discoveries for NOTES.md._
+
+## Final brief (2026-12-17)
+
+**Done**: `buffered_recorder.py` — `enter_monitor_mode()` (fresh
+buffer + turn state, parec untouched), a monitor branch at the top of
+`_process_audio_chunk` (capture + speech-boundary tracking ONLY — no
+debounce/turn pipeline, no silence timeout, no EOU candidates; early
+return keeps every other path byte-identical), `_trim_monitor_buffer()`
+(5 s bound, boundary indices shifted with the trim),
+`snapshot(seconds)` (generalized; `_tail_snapshot` now delegates to
+it), `harvest_interrupt_clip()` (speech + rolls trim, shared
+normalization, WAV to a caller-owned temp path — NOT last_recording,
+which session resets wipe; `interrupt.clip` traced). Extracted
+`_normalize_int16` shared by the normal clip save.
+
+**Tests**: `tests/utility/test_monitor_recorder.py`, 13 tests —
+suppression (no should_stop/candidates/decider calls past every
+threshold), boundary tracking, 5 s bound with index shift, snapshot
+shapes (1 s / short / empty), harvest with and without speech, no
+leakage between monitor sessions, flag-off spot re-run, reset clears
+monitor mode.
+
+**Evidence**: `env -u LD_LIBRARY_PATH uv run pytest` — 264 passed
+(251 + 13), 3 live deselected.
+
+**Deviations**: none.
+
+**Discoveries filed**: NOTES `PH4TSK1` — harvest returns a
+caller-owned path (the loop must delete it after transcription;
+last_recording is wiped by resume_session per PH4TSK3's directive);
+monitor mode never sets voice_detected, so a parec death mid-monitor
+does not auto-save (harmless, noted).

@@ -22,6 +22,18 @@ import subprocess
 
 from .tracer import tracer
 
+
+def _normalize_int16(audio):
+    """Zero-mean, peak-scaled int16 — the clip-save normalization."""
+    audio_float = audio.astype(np.float32)
+    audio_float = audio_float - np.mean(audio_float)
+    max_val = np.max(np.abs(audio_float))
+    if max_val > 0:
+        # Scale to 90% of max Int16 range
+        audio_float = (audio_float / max_val) * 32767.0 * 0.9
+    return audio_float.astype(np.int16)
+
+
 class BufferedRecorder:
     def __init__(self):
         # Audio settings optimized for WebRTC VAD
@@ -69,6 +81,12 @@ class BufferedRecorder:
         self._eou_candidate = False
         self._eou_polls_done = 0
         self._eou_fallback = False
+
+        # Monitor mode (stage 1, BELLA_BARGE_IN): keep capturing while
+        # Bella thinks/speaks, suppress the turn pipeline — the
+        # interrupt detector owns interpretation of the windows.
+        self.monitor_mode = False
+        self.monitor_buffer_seconds = 5.0
 
         # Speech boundary tracking: clips are trimmed to the detected speech
         # (plus padding below) before being sent to STT, so leading silence
@@ -217,7 +235,22 @@ class BufferedRecorder:
             sys.stdout.write(f"\rEnergy: {energy_level} ({frame_energy:.4f}) | Status: {voice_status}{silence_info} | {'🎤' if self.is_recording else '·'}")
             sys.stdout.flush()
             self.last_debug_time = current_time
-        
+
+        if self.monitor_mode:
+            # Monitor mode (stage 1): capture + speech boundaries only.
+            # No debounce->turn pipeline, no silence timeout, no EOU
+            # candidates — the interrupt detector owns interpretation.
+            if self.is_recording:
+                self.recording_buffer.append(audio_chunk)
+                if is_voice:
+                    if self.speech_start_idx is None:
+                        self.speech_start_idx = max(
+                            0, len(self.recording_buffer) - 1 - self.pre_roll_frames
+                        )
+                    self.last_voice_idx = len(self.recording_buffer) - 1
+                self._trim_monitor_buffer()
+            return
+
         if is_voice:
             if self.speech_start_idx is None:
                 self.speech_start_idx = max(0, len(self.recording_buffer) - self.pre_roll_frames)
@@ -263,17 +296,90 @@ class BufferedRecorder:
             if is_voice:
                 self.last_voice_idx = len(self.recording_buffer) - 1
 
+    def enter_monitor_mode(self) -> None:
+        """Switch to monitor mode (stage 1, BELLA_BARGE_IN): keep the
+        capture alive, suppress the turn pipeline. The buffer starts
+        fresh so pre-turn speech cannot leak into an interrupt clip.
+        The parec process and processing task keep running; if the
+        recorder is not recording, the caller starts it first.
+        """
+        self.monitor_mode = True
+        self.should_stop = False
+        self.voice_detected = False
+        self.valid_frame_count = 0
+        self.silence_start_time = None
+        self.speech_start_idx = None
+        self.last_voice_idx = None
+        self.recording_buffer = []
+        self._eou_candidate = False
+        self._eou_polls_done = 0
+        self._eou_fallback = False
+
+    def _trim_monitor_buffer(self) -> None:
+        """Bound the monitor buffer to monitor_buffer_seconds, keeping
+        the speech-boundary indices pointing at the same frames."""
+        max_frames = int(
+            self.monitor_buffer_seconds / (self.frame_duration_ms / 1000.0)
+        )
+        if len(self.recording_buffer) <= max_frames:
+            return
+        drop = len(self.recording_buffer) - max_frames
+        del self.recording_buffer[:drop]
+        if self.speech_start_idx is not None:
+            self.speech_start_idx = max(0, self.speech_start_idx - drop)
+        if self.last_voice_idx is not None:
+            self.last_voice_idx = max(0, self.last_voice_idx - drop)
+
+    def snapshot(self, seconds: float):
+        """The last `seconds` of the buffer as one int16 array."""
+        frames = int(seconds * self.sample_rate / self.block_size)
+        parts = self.recording_buffer[-frames:]
+        if not parts:
+            return np.zeros(0, dtype=np.int16)
+        return np.concatenate(parts)
+
+    def harvest_interrupt_clip(self):
+        """Exit monitor mode and return the interrupting speech.
+
+        Trims the monitor buffer to the detected speech (same pre/post
+        roll as the normal clip path) and writes a normalized WAV.
+        The CALLER owns the file (deletes it after use) — deliberately
+        not `last_recording`, which session resets wipe. Returns None
+        when no speech was detected during monitoring. State is fully
+        reset either way.
+        """
+        self.monitor_mode = False
+        if self.speech_start_idx is None or self.last_voice_idx is None:
+            self.reset_state()
+            return None
+
+        frames = self.recording_buffer
+        start = max(0, self.speech_start_idx)
+        end = min(len(frames), self.last_voice_idx + 1 + self.post_roll_frames)
+        audio = np.concatenate(frames[start:end]) if frames[start:end] else \
+            np.zeros(0, dtype=np.int16)
+        self.reset_state()
+        if audio.size == 0:
+            return None
+
+        audio_int16 = _normalize_int16(audio)
+        temp_file = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
+        with wave.open(temp_file.name, 'wb') as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(self.sample_rate)
+            wf.writeframes(audio_int16.tobytes())
+        tracer.event("interrupt.clip",
+                     seconds=round(audio.size / self.sample_rate, 2))
+        return temp_file.name
+
     def _eou_decider_active(self) -> bool:
         """True while the decider owns turn commits (attached, not failed)."""
         return self.turn_end_decider is not None and not self._eou_fallback
 
     def _tail_snapshot(self):
         """The last eou_tail_seconds of the buffer as one int16 array."""
-        tail_frames = int(self.eou_tail_seconds * self.sample_rate / self.block_size)
-        frames = self.recording_buffer[-tail_frames:]
-        if not frames:
-            return np.zeros(0, dtype=np.int16)
-        return np.concatenate(frames)
+        return self.snapshot(self.eou_tail_seconds)
 
     def _commit_turn(self, source: str) -> None:
         """End the turn from the listening path (timer or decider).
@@ -385,13 +491,7 @@ class BufferedRecorder:
                 return None
                 
             # Normalize Int16 audio for consistent volume
-            audio_float = audio.astype(np.float32)
-            audio_float = audio_float - np.mean(audio_float)
-            max_val = np.max(np.abs(audio_float))
-            if max_val > 0:
-                # Scale to 90% of max Int16 range
-                audio_float = (audio_float / max_val) * 32767.0 * 0.9
-            audio_int16 = audio_float.astype(np.int16)
+            audio_int16 = _normalize_int16(audio)
             
             # Save Temp
             temp_file = tempfile.NamedTemporaryFile(suffix='.wav', delete=False)
@@ -447,7 +547,8 @@ class BufferedRecorder:
         self._eou_candidate = False
         self._eou_polls_done = 0
         self._eou_fallback = False
-        
+        self.monitor_mode = False
+
         # Clean temp
         if not preserve_temp and self.temp_file:
             try:
