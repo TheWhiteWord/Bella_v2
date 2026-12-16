@@ -844,6 +844,6 @@ are PH5's; the offline seams pin everything PH5 will observe.
   the "12/12" figures were meaningless). Fixed: agreement is now
   over the flat (test, sample, unit) answers — every individual
   answer must match. True qwen-judge vs jev agreement on the clean
-  run: Lexi 161/162 (99%), Qwen3 155/162 (96%), LFM2.5 155/162 (96%).
+  run: Lexi 161/162 (99%), Qwen3 161/162 (99%), LFM2.5 157/162 (97%).
   The two machine evaluators converge tightly; the deciding round
   remains the human ground truth.
