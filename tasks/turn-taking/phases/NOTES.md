@@ -226,3 +226,22 @@ consumes (context, already incorporated into the spec):
   (p 0.778)** — correct behavior: in the listening state a
   backchannel IS the user's turn. Distinct from PH4's reaction class
   (backchannels DURING playback, which must NOT interrupt).
+
+### PH3 (phase-level — live smoke 2, 2026-12-17: thinking-pause test)
+
+- **Thinking-pause hold CONFIRMED LIVE.** Deliberate-pause turn
+  ("Hi Bella, listen. Can you tell me a short story? I don't know.
+  Let's say about a sailor, very very short."): FOUR separate
+  mid-sentence silence stretches raised NINE candidates; Jev held
+  every one (p 0.001-0.06, decisions 13-19 ms) — no cut anywhere —
+  and committed at 0.43 s once the user actually finished
+  (p 0.935). Transcript complete. The 1.5 s timer would have cut
+  the two ~1.2-1.6 s stretches at least once. Follow-up turn
+  committed first-poll at 0.43 s (p 0.737). Zero fallbacks,
+  zero force-commits, 11/11 queries healthy.
+- This closes the first smoke's gap ("pause path not exercised
+  live"); the earlier NOTES entry stands only for its latency
+  observation (the 2.03 s continuable-ending turn).
+- **Live confirmation beats offline proof here**: the multi-stretch
+  hold pattern (4 pauses, mixed lengths, natural speech) is
+  exactly the corpus `pause` class transplanted into the real loop.
