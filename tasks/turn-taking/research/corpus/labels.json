@@ -1,0 +1,236 @@
+[
+  {
+    "file": "reaction_001.wav",
+    "class": "reaction",
+    "note": "first try",
+    "recorded": "2026-12-16T16:48:26+00:00"
+  },
+  {
+    "file": "turn_001.wav",
+    "class": "turn",
+    "note": "wh-question",
+    "recorded": "2026-12-16T17:04:56+00:00"
+  },
+  {
+    "file": "turn_002.wav",
+    "class": "turn",
+    "note": "yes-no",
+    "recorded": "2026-12-16T17:05:34+00:00"
+  },
+  {
+    "file": "turn_004.wav",
+    "class": "turn",
+    "note": "answer",
+    "recorded": "2026-12-16T17:06:32+00:00"
+  },
+  {
+    "file": "turn_005.wav",
+    "class": "turn",
+    "note": "soft-remark",
+    "recorded": "2026-12-16T17:07:16+00:00"
+  },
+  {
+    "file": "turn_006.wav",
+    "class": "turn",
+    "note": "short-question",
+    "recorded": "2026-12-16T17:07:42+00:00"
+  },
+  {
+    "file": "turn_007.wav",
+    "class": "turn",
+    "note": "request",
+    "recorded": "2026-12-16T17:08:50+00:00"
+  },
+  {
+    "file": "turn_008.wav",
+    "class": "turn",
+    "note": "answer",
+    "recorded": "2026-12-16T17:09:17+00:00"
+  },
+  {
+    "file": "turn_009.wav",
+    "class": "turn",
+    "note": "playful-remark",
+    "recorded": "2026-12-16T17:09:43+00:00"
+  },
+  {
+    "file": "turn_010.wav",
+    "class": "turn",
+    "note": "agreement",
+    "recorded": "2026-12-16T17:10:11+00:00"
+  },
+  {
+    "file": "pause_001.wav",
+    "class": "pause",
+    "note": "word-search",
+    "recorded": "2026-12-16T17:19:54+00:00"
+  },
+  {
+    "file": "pause_002.wav",
+    "class": "pause",
+    "note": "trailing because",
+    "recorded": "2026-12-16T17:20:58+00:00"
+  },
+  {
+    "file": "pause_004.wav",
+    "class": "pause",
+    "note": "recovered (gap 1.6s)",
+    "recorded": "2026-12-16T17:23:24+00:00"
+  },
+  {
+    "file": "pause_005.wav",
+    "class": "pause",
+    "note": "recovered (gap 3.2s)",
+    "recorded": "2026-12-16T17:24:06+00:00"
+  },
+  {
+    "file": "pause_006.wav",
+    "class": "pause",
+    "note": "recovered (gap 2.0s)",
+    "recorded": "2026-12-16T17:25:20+00:00"
+  },
+  {
+    "file": "pause_007.wav",
+    "class": "pause",
+    "note": "recovered (gap 2.6s)",
+    "recorded": "2026-12-16T17:26:27+00:00"
+  },
+  {
+    "file": "pause_008.wav",
+    "class": "pause",
+    "note": "recovered (gap 1.1s)",
+    "recorded": "2026-12-16T17:28:01+00:00"
+  },
+  {
+    "file": "pause_009.wav",
+    "class": "pause",
+    "note": "recovered (gap 3.1s)",
+    "recorded": "2026-12-16T17:28:46+00:00"
+  },
+  {
+    "file": "pause_010.wav",
+    "class": "pause",
+    "note": "recovered (gap 4.2s)",
+    "recorded": "2026-12-16T17:30:08+00:00"
+  },
+  {
+    "file": "playback-silent_001.wav",
+    "class": "playback-silent",
+    "note": "",
+    "recorded": "2026-12-16T17:33:13+00:00"
+  },
+  {
+    "file": "playback-silent_002.wav",
+    "class": "playback-silent",
+    "note": "",
+    "recorded": "2026-12-16T17:34:19+00:00"
+  },
+  {
+    "file": "playback-silent_003.wav",
+    "class": "playback-silent",
+    "note": "clear-throat",
+    "recorded": "2026-12-16T17:35:18+00:00"
+  },
+  {
+    "file": "playback-silent_004.wav",
+    "class": "playback-silent",
+    "note": "long",
+    "recorded": "2026-12-16T17:37:29+00:00"
+  },
+  {
+    "file": "playback-silent_005.wav",
+    "class": "playback-silent",
+    "note": "long (some ambient sounds)",
+    "recorded": "2026-12-16T17:39:51+00:00"
+  },
+  {
+    "file": "reaction_002.wav",
+    "class": "reaction",
+    "note": "minimal-backchannel",
+    "recorded": "2026-12-16T17:43:16+00:00"
+  },
+  {
+    "file": "reaction_003.wav",
+    "class": "reaction",
+    "note": "laught",
+    "recorded": "2026-12-16T17:44:12+00:00"
+  },
+  {
+    "file": "reaction_004.wav",
+    "class": "reaction",
+    "note": "sympathy",
+    "recorded": "2026-12-16T17:45:05+00:00"
+  },
+  {
+    "file": "reaction_005.wav",
+    "class": "reaction",
+    "note": "amused",
+    "recorded": "2026-12-16T17:45:49+00:00"
+  },
+  {
+    "file": "reaction_006.wav",
+    "class": "reaction",
+    "note": "self-aside",
+    "recorded": "2026-12-16T17:48:12+00:00"
+  },
+  {
+    "file": "reaction_007.wav",
+    "class": "reaction",
+    "note": "surprise",
+    "recorded": "2026-12-16T17:49:10+00:00"
+  },
+  {
+    "file": "reaction_008.wav",
+    "class": "reaction",
+    "note": "relatable",
+    "recorded": "2026-12-16T17:50:14+00:00"
+  },
+  {
+    "file": "reaction_009.wav",
+    "class": "reaction",
+    "note": "mixed",
+    "recorded": "2026-12-16T17:51:21+00:00"
+  },
+  {
+    "file": "playback-interrupt_001.wav",
+    "class": "playback-interrupt",
+    "note": "early correction",
+    "recorded": "2026-12-16T17:56:34+00:00"
+  },
+  {
+    "file": "playback-interrupt_002.wav",
+    "class": "playback-interrupt",
+    "note": "early-topic-shift",
+    "recorded": "2026-12-16T17:58:24+00:00"
+  },
+  {
+    "file": "playback-interrupt_003.wav",
+    "class": "playback-interrupt",
+    "note": "early-topic-shift (t2)",
+    "recorded": "2026-12-16T17:59:01+00:00"
+  },
+  {
+    "file": "playback-interrupt_004.wav",
+    "class": "playback-interrupt",
+    "note": "mid-stop",
+    "recorded": "2026-12-16T17:59:46+00:00"
+  },
+  {
+    "file": "playback-interrupt_005.wav",
+    "class": "playback-interrupt",
+    "note": "mid-pushback",
+    "recorded": "2026-12-16T18:00:48+00:00"
+  },
+  {
+    "file": "playback-interrupt_006.wav",
+    "class": "playback-interrupt",
+    "note": "late-challenge",
+    "recorded": "2026-12-16T18:01:47+00:00"
+  },
+  {
+    "file": "playback-interrupt_007.wav",
+    "class": "playback-interrupt",
+    "note": "late topic-shift",
+    "recorded": "2026-12-16T18:02:58+00:00"
+  }
+]

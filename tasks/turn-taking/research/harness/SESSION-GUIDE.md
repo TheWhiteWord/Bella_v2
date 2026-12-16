@@ -34,15 +34,22 @@ can be discarded by deleting its WAV and its row from
 **1. `turn` — 10 takes.** One complete conversational turn per take:
 a question, a request, an answer, a remark — varied, like real turns
 in a conversation with Bella. Natural length (one breath, not a
-monologue). When you finish, stay quiet: a 3 s silence tail is kept,
-and that tail is what the endpointing is measured against.
+monologue). Press Enter, start speaking right away, and press Enter
+again as soon as you finish — long dead air between the start and the
+speech pollutes the take (there is no playback in this class: Bella is
+silent while you speak, exactly like the real loop; "talking to her"
+is only in your head, for natural prosody). When you finish, stay
+quiet: a 3 s silence tail is kept, and that tail is what the
+endpointing is measured against.
 
 **2. `pause` — 8 takes.** The headline test. Start a sentence, pause
 2-4 seconds in the middle as if you are genuinely thinking about what
 to say next (do NOT end the sentence — an unfinished clause, then the
-pause, then the completion). Today's fixed timer cuts you off here;
-this corpus is what shows whether Jev does better. Make the pauses
-feel like real hesitation, not a counted wait.
+pause, then the completion). No playback here either — speak into
+silence. Today's fixed timer cuts you off here; this corpus is what
+shows whether Jev does better. Make the pauses feel like real
+hesitation, not a counted wait. The clean shape is one clause, ONE
+pause, one completion.
 
 **3. `playback-silent` — 5 takes.** Bella's story plays in your
 headset; you listen and stay silent. Do not mutter, do not hum. This
