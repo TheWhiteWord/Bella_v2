@@ -56,6 +56,20 @@ class BufferedRecorder:
         self.silence_timeout = float(os.getenv("BELLA_TURN_SILENCE", "1.5"))
         self.silence_start_time = None
 
+        # Turn-end decider hook (stage 2, BELLA_EOU): when attached, the
+        # COMMIT decision is delegated to it at silence candidates and
+        # the fixed timeout above is suspended until/unless the decider
+        # fails (fallback) or the flag is OFF (never attached). None =
+        # byte-for-byte today's fixed-timer behavior.
+        self.turn_end_decider = None
+        # Candidate at 0.4 s of silence, then every further 0.4 s while
+        # the decider holds (PH2-measured; spike-c-evaluation.md).
+        self.eou_candidate_delay = 0.4
+        self.eou_tail_seconds = 8.0
+        self._eou_candidate = False
+        self._eou_polls_done = 0
+        self._eou_fallback = False
+
         # Speech boundary tracking: clips are trimmed to the detected speech
         # (plus padding below) before being sent to STT, so leading silence
         # and the end-of-turn gap are not transcribed.
@@ -89,10 +103,13 @@ class BufferedRecorder:
         self.is_recording = True
         self.should_stop = False
         self.voice_detected = False
-        self.recording_buffer = []  
+        self.recording_buffer = []
         self.valid_frame_count = 0
         self.silence_start_time = None
-        
+        self._eou_candidate = False
+        self._eou_polls_done = 0
+        self._eou_fallback = False
+
         cmd = [
             'parec',
             '--format=s16le',
@@ -144,11 +161,19 @@ class BufferedRecorder:
                     self._process_audio_chunk(chunk)
                 
                 residual = buffer
-                
+
+                # Turn-end candidate: the decider owns the commit while
+                # healthy. Awaited here — frame reads simply pause for
+                # the decision's duration (a slow decision is a no-op
+                # for that poll; never a queue of pending decisions).
+                if self._eou_candidate and not self.should_stop:
+                    self._eou_candidate = False
+                    await self._decide_turn_end()
+
                 # Check control flag
                 if self.should_stop:
                     break
-                    
+    
         except asyncio.CancelledError:
             pass
         except Exception as e:
@@ -207,6 +232,8 @@ class BufferedRecorder:
                 
                 # Reset silence tracking
                 self.silence_start_time = None
+                self._eou_candidate = False
+                self._eou_polls_done = 0
                 
         else:
             self.valid_frame_count = 0
@@ -214,17 +241,74 @@ class BufferedRecorder:
                 # Start tracking silence if not already
                 if self.silence_start_time is None:
                     self.silence_start_time = time.time()
-                
-                # Check timeout using real time
-                if time.time() - self.silence_start_time >= self.silence_timeout:
+                    # New silence stretch: candidate pacing restarts.
+                    self._eou_polls_done = 0
+
+                silence = time.time() - self.silence_start_time
+                if self._eou_decider_active():
+                    # Raise a candidate at the first 0.4 s of silence
+                    # and every further 0.4 s while the decider holds;
+                    # the stream loop consumes it and awaits the decider.
+                    # The fixed timeout is suspended while the decider is
+                    # healthy — its hold/force judgment replaces it.
+                    if silence >= (self._eou_polls_done + 1) * self.eou_candidate_delay:
+                        self._eou_candidate = True
+                elif silence >= self.silence_timeout:
                     if self.debug_mode:
                         print("\nSilence timeout reached, stopping recording...")
-                    self.should_stop = True
+                    self._commit_turn("timer")
         
         if self.is_recording:
             self.recording_buffer.append(audio_chunk)
             if is_voice:
                 self.last_voice_idx = len(self.recording_buffer) - 1
+
+    def _eou_decider_active(self) -> bool:
+        """True while the decider owns turn commits (attached, not failed)."""
+        return self.turn_end_decider is not None and not self._eou_fallback
+
+    def _tail_snapshot(self):
+        """The last eou_tail_seconds of the buffer as one int16 array."""
+        tail_frames = int(self.eou_tail_seconds * self.sample_rate / self.block_size)
+        frames = self.recording_buffer[-tail_frames:]
+        if not frames:
+            return np.zeros(0, dtype=np.int16)
+        return np.concatenate(frames)
+
+    def _commit_turn(self, source: str) -> None:
+        """End the turn from the listening path (timer or decider).
+
+        External should_stop (loop turn transitions, shutdown) does NOT
+        go through here: turn.commit marks listening-path commits only.
+        """
+        silence_ms = 0.0
+        if self.silence_start_time is not None:
+            silence_ms = round((time.time() - self.silence_start_time) * 1000)
+        tracer.event("turn.commit", source=source, silence_ms=silence_ms)
+        self.should_stop = True
+
+    async def _decide_turn_end(self):
+        """Await the turn-end decider on one candidate (decider attached).
+
+        One failure (unreachable, timeout, bad schema) switches this
+        turn to the fixed timer: candidate state clears, the timeout
+        check re-arms, the commit traces source="timer". No retry
+        storms — the next turn starts fresh.
+        """
+        silence_s = 0.0
+        if self.silence_start_time is not None:
+            silence_s = time.time() - self.silence_start_time
+        self._eou_polls_done += 1
+        tail = self._tail_snapshot()
+        try:
+            decision = await self.turn_end_decider.should_commit(tail, silence_s)
+        except Exception as e:
+            self._eou_fallback = True
+            self._eou_candidate = False
+            tracer.event("eou.fallback", error=repr(e)[:120])
+            return
+        if decision.commit:
+            self._commit_turn(decision.source)
 
     async def stop_recording(self):
         """Stop recording and save the audio asynchronously."""
@@ -360,6 +444,9 @@ class BufferedRecorder:
         self.recording_buffer = []  # Clear buffer
         self.speech_start_idx = None
         self.last_voice_idx = None
+        self._eou_candidate = False
+        self._eou_polls_done = 0
+        self._eou_fallback = False
         
         # Clean temp
         if not preserve_temp and self.temp_file:

@@ -149,3 +149,26 @@ consumes (context, already incorporated into the spec):
 - Tests monkeypatch `jev_client.decide` (attribute lookup is at call
   time in the decider module) — simpler than the `_post` seam for
   policy-level tests; `_post` remains the seam for wire-level ones.
+
+### PH3TSK2 — recorder candidate policy
+
+- **`eou.fallback` is a sixth trace kind** (with PH3TSK1's
+  `eou.force`): emitted the moment a decider call raises (error
+  field carries repr truncated to 120 chars). PH5 trace-panel work
+  must render it; acceptance's "trace records the fallback" maps to
+  this event + the subsequent `turn.commit source="timer"`.
+- **In-flight decision race is one decision wide (~30-50 ms)**: the
+  stream loop awaits the decider before reading more frames, so a
+  commit that lands while the user resumed speaking cannot be
+  detected — same race class as today's fixed timer (post-roll 0.3 s
+  absorbs it). Not fixable without parallel frame reads; not worth
+  it at 30 ms median decision latency.
+- **Fallback commits as soon as the silence clock passes
+  BELLA_TURN_SILENCE** — if the decider held past 1.5 s and THEN
+  failed, the timer commits on the very next chunk. This is the
+  fallback discipline working, not a bug; PH5's degradation check
+  will see `eou.fallback` immediately followed by
+  `turn.commit source="timer"`.
+- The energy debug line still shows `Silence: X/BELLA_TURN_SILENCE`
+  while the decider is attached (cosmetic; the candidate clock is
+  0.4 s, not 1.5 s). Known cosmetic debt for the live session.

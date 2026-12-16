@@ -86,24 +86,24 @@ appended below, discoveries filed to NOTES.md.
 
 ## Tests (synthetic frames, FakeVad pattern; no live audio)
 
-- [ ] Flag-off byte-identity: no decider attached -> silence at
+- [x] Flag-off byte-identity: no decider attached -> silence at
       `BELLA_TURN_SILENCE` commits exactly as today (all existing
       recorder tests unchanged and green).
-- [ ] Candidate raised at 0.4 s silence; NOT raised below it.
-- [ ] Decider returns commit -> `should_stop` set, `turn.commit`
+- [x] Candidate raised at 0.4 s silence; NOT raised below it.
+- [x] Decider returns commit -> `should_stop` set, `turn.commit`
       traced with the decider's source and silence_ms.
-- [ ] Hold -> listening continues; candidate re-raises at the next
+- [x] Hold -> listening continues; candidate re-raises at the next
       0.4 s boundary; user speech mid-hold clears the candidate and
       the decider is not called again until the next silence.
-- [ ] Force ceiling: continued silence reaching 5 s commits with
+- [x] Force ceiling: continued silence reaching 5 s commits with
       `source="eou-force"` (decider-side, but assert the recorder
       passes the right `silence_s` and honors the result).
-- [ ] Decider raises -> timer mode for that turn: the 1.5 s timer
+- [x] Decider raises -> timer mode for that turn: the 1.5 s timer
       commits, `source="timer"` traced; the decider is not called
       again that turn.
-- [ ] `turn.commit` NOT emitted for external `should_stop` (loop
+- [x] `turn.commit` NOT emitted for external `should_stop` (loop
       turn transitions).
-- [ ] Tail snapshot: exactly the last 8 s handed to the decider
+- [x] Tail snapshot: exactly the last 8 s handed to the decider
       (a short buffer hands the whole buffer).
 
 ## Final brief (to append when done)
