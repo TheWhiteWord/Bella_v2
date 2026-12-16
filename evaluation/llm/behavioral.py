@@ -12,9 +12,14 @@ and is scored against the human's answers (wiring intentionally not
 here yet).
 
 Outputs per model (evaluation/llm/results/behavioral/<model>/):
-  replies.json   raw generations (input, history, reply, ttft, probes)
-  review.md      the fillable compliance sheet
-  scores.json    written by collect() once the sheet is filled
+  replies.json     raw generations (input, history, reply, ttft, probes)
+  review.md        the fillable compliance sheet
+  answers.json     stage-1 verdicts (--first-stage jev|llm)
+  assessment.json  stage-2 llm review (--llm-assessment true)
+  scores.json      rollups, written by collect()
+
+Human-readable reports (one HTML per suite + model + method) are
+written to evaluation/human_result/, NOT to the model directory.
 
 Entry-point extras: `--collect` (no model needed) aggregates every
 filled review.md into a per-category compliance matrix.
@@ -28,6 +33,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 RESULTS_DIR = HERE / "results" / "behavioral"
+HUMAN_DIR = HERE.parent / "human_result"
 BASE_URL = "http://localhost:8080/v1/chat/completions"
 REPO_ROOT = HERE.parents[1]
 
@@ -213,7 +219,7 @@ async def _tts_render(client, text: str):
 async def _jev_evaluate(model: str, runs: list, judge_q: str,
                         prompt_config, out_dir: Path) -> None:
     """Ask Jev every probed unit's judge question over TTS-rendered
-    replies; write answers_jev.json (evaluator 'jev')."""
+    replies; write answers.json (first stage 'jev')."""
     from src.inference.jev_client import JevClientError, decide
 
     answers, probs, errors = {}, {}, []
@@ -250,6 +256,7 @@ async def _jev_evaluate(model: str, runs: list, judge_q: str,
                 print(f"  jev {run_['test']:22s} s{run_['sample']} "
                       f"[{unit_id}] p={d.p_true:.2f} -> {ans}")
     out = {
+        "first_stage": "jev",
         "evaluator": "jev",
         "model": model,
         "yes_threshold": JEV_YES_THRESHOLD,
@@ -257,10 +264,10 @@ async def _jev_evaluate(model: str, runs: list, judge_q: str,
         "probabilities": probs,
         "errors": errors,
     }
-    (out_dir / "answers_jev.json").write_text(json.dumps(out, indent=1))
+    (out_dir / "answers.json").write_text(json.dumps(out, indent=1))
     n = sum(len(u) for t in answers.values() for u in t.values())
     print(f"  jev evaluation: {n} answers, {len(errors)} errors -> "
-          f"{out_dir / 'answers_jev.json'}")
+          f"{out_dir / 'answers.json'}")
 
 
 # ── llm evaluation stages ─────────────────────────────────────────────
@@ -413,17 +420,17 @@ async def _llm_verdicts(client, target, runs, assessor, prompt_config,
         print(f"  judge {run_['test']:22s} s{run_['sample']} "
               f"{len(sample_answers)}/{len(run_['probes'])} verdicts")
     doc = {
+        "first_stage": "llm",
         "evaluator": assessor,
         "model": target,
         "self": assessor == target,
         "answers": answers,
         "errors": errors,
     }
-    (out_dir / f"answers_{assessor}.json").write_text(
-        json.dumps(doc, indent=1))
+    (out_dir / "answers.json").write_text(json.dumps(doc, indent=1))
     n = sum(len(u) for t in answers.values() for u in t.values())
     print(f"  llm first stage: {n} answers, {len(errors)} errors -> "
-          f"{out_dir / f'answers_{assessor}.json'}")
+          f"{out_dir / 'answers.json'}")
 
 
 async def llm_assessment(args) -> int:
@@ -432,8 +439,7 @@ async def llm_assessment(args) -> int:
     first stage) and writes: per-reply notes (unclear cases,
     disagreements with the stage-1 calls and why), a per-category
     assessment and per-unit notes. Produces NO new verdicts. Writes
-    assessment_<stage1>.json — named after the evaluator it reviews,
-    so the report attaches it to that evaluator.
+    assessment.json next to the answers it reviews.
     """
     registry_raw = json.loads((HERE / "models.json").read_text())
     registry = {k: v for k, v in registry_raw.items()
@@ -462,20 +468,14 @@ async def llm_assessment(args) -> int:
                 print(f"== {target}: unknown assessor "
                       f"'{args.llm_assessor}', skipped")
                 continue
-            # the first stage this assessment reviews: Jev's answers
-            # when present, else the assessor's own
-            stage1_name = None
-            for cand in ("jev", assessor):
-                if (model_dir / f"answers_{cand}.json").exists():
-                    stage1_name = cand
-                    break
-            if stage1_name is None:
+            stage1_path = model_dir / "answers.json"
+            if not stage1_path.exists():
                 print(f"== {target}: no first-stage answers — run "
                       "with --first-stage jev|llm first, skipped")
                 continue
-            stage1 = json.loads(
-                (model_dir / f"answers_{stage1_name}.json")
-                .read_text()).get("answers", {})
+            stage1_doc = json.loads(stage1_path.read_text())
+            stage1_name = stage1_doc.get("evaluator", "unknown")
+            stage1 = stage1_doc.get("answers", {})
             print(f"\n==== final evaluation of {target}: {assessor} "
                   f"reviewing {stage1_name}'s answers")
 
@@ -566,9 +566,9 @@ async def llm_assessment(args) -> int:
                 "unit_notes": unit_notes,
                 "reply_notes": reply_notes,
             }
-            (model_dir / f"assessment_{stage1_name}.json").write_text(
+            (model_dir / "assessment.json").write_text(
                 json.dumps(out, indent=1))
-            print(f"  -> {model_dir / f'assessment_{stage1_name}.json'}")
+            print(f"  -> {model_dir / 'assessment.json'}")
     return 0
 
 
@@ -625,22 +625,38 @@ def _parse_review_answers(text: str) -> dict:
 
 
 def _load_evaluator_answers(model_dir: Path) -> dict:
-    """Every evaluator's answers: {name: {(test, sample, unit): yes/no}}."""
+    """Every evaluator's answers: {name: {(test, sample, unit): yes/no}}.
+
+    The canonical stage-1 verdicts live in answers.json (the
+    evaluator's name comes from its content); any legacy
+    answers_<name>.json side files still count as evaluator <name>.
+    """
+    def flat_of(data):
+        flat = {}
+        for test, samples in data["answers"].items():
+            for sample, units in samples.items():
+                for unit, ans in units.items():
+                    flat[(test, int(sample), unit)] = ans
+        return flat
+
     evaluators = {}
     review = model_dir / "review.md"
     if review.exists():
         human = _parse_review_answers(review.read_text())
         if human:
             evaluators["human"] = human
+    main = model_dir / "answers.json"
+    if main.exists():
+        data = json.loads(main.read_text())
+        name = data.get("evaluator", "machine")
+        flat = flat_of(data)
+        if flat:
+            evaluators[name] = flat
     for side in sorted(model_dir.glob("answers_*.json")):
         name = side.stem[len("answers_"):]
-        data = json.loads(side.read_text())
-        flat = {}
-        for test, samples in data["answers"].items():
-            for sample, units in samples.items():
-                for unit, ans in units.items():
-                    flat[(test, int(sample), unit)] = ans
-        evaluators[name] = flat
+        flat = flat_of(json.loads(side.read_text()))
+        if flat:
+            evaluators[name] = flat
     return evaluators
 
 
@@ -758,12 +774,14 @@ def report(args) -> int:
                      f"style='color:{GRADE_COLORS[grade]}'>{grade}</span>"
                      "</div>"]
             # default assessment (rule-based, per category) right after
-            # an llm assessment for this evaluator (assessment_<name>.json)
-            # overrides the static rule-based lines and adds unit notes
+            # an llm assessment (assessment.json) overrides the static
+            # rule-based lines and adds unit notes. It reviews the
+            # machine answers, so it never attaches to the human sheet.
             llm_data = None
-            apath = model_dir / f"assessment_{name}.json"
-            if apath.exists():
-                llm_data = json.loads(apath.read_text())
+            if name != "human":
+                apath = model_dir / "assessment.json"
+                if apath.exists():
+                    llm_data = json.loads(apath.read_text())
             if llm_data:
                 source = ("llm-assessed by "
                           + str(llm_data.get("assessor", name)))
@@ -859,7 +877,21 @@ def report(args) -> int:
             doc = ("<html><head><meta charset='utf-8'>"
                    "<style>" + REPORT_CSS + "</style></head><body>"
                    + "".join(page) + "</body></html>")
-            out = model_dir / f"report_{name}.html"
+            # file name: suite + model + method, so every report in
+            # human_result/ is distinguishable. Method: the first
+            # stage (jev|llm) plus "-llm" when an assessment was made
+            # over it; the human sheet is its own method.
+            if name == "human":
+                method = "human"
+            else:
+                first = "jev" if name == "jev" else "llm"
+                amain = model_dir / "answers.json"
+                if amain.exists():
+                    doc_ = json.loads(amain.read_text())
+                    first = doc_.get("first_stage", first)
+                method = first + ("-llm" if llm_data else "")
+            HUMAN_DIR.mkdir(parents=True, exist_ok=True)
+            out = HUMAN_DIR / (f"{RESULTS_DIR.name}_{model}_{method}.html")
             out.write_text(doc)
             print(f"== {model} [{name}]: overall {yes}/{total} "
                   f"({100 * rate:.0f}%) {grade} -> {out}")
@@ -871,11 +903,11 @@ def collect(args) -> int:
 
     Evaluators, per model directory:
       human    the A: lines filled in review.md (ground truth)
-      agent    answers_agent.json (an LLM's evaluation, kept on the side)
-      jev      answers_jev.json (later: Jev over TTS-rendered replies)
-    Any answers_<name>.json counts as evaluator <name>. When two or
-    more evaluators have answers for the same model, their agreement
-    is reported per unit — the 'does it match' comparison.
+      machine  answers.json (stage-1 verdicts: jev or the llm assessor)
+    Any legacy answers_<name>.json side file still counts as evaluator
+    <name>. When two or more evaluators have answers for the same
+    model, their agreement is reported per unit — the 'does it match'
+    comparison.
     """
     sheets = sorted(RESULTS_DIR.glob("*/review.md"))
     if getattr(args, "model", None):
@@ -902,13 +934,17 @@ def collect(args) -> int:
         for cat, answers_ in sorted(by_category.items()):
             yes = sum(1 for a in answers_ if a == "yes")
             print(f"    [{cat:15s}] {yes}/{len(answers_)}")
-        (model_dir / f"scores_{name}.json").write_text(json.dumps({
-            "evaluator": name,
-            "by_unit": {u: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
-                        for u, v in sorted(by_unit.items())},
-            "by_category": {c: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
-                            for c, v in sorted(by_category.items())},
-        }, indent=1))
+        if name != "human":
+            # one scores.json per model: the machine evaluator's
+            # rollup (the human's ground truth is review.md itself)
+            (model_dir / "scores.json").write_text(json.dumps({
+                "evaluator": name,
+                "by_unit": {u: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
+                            for u, v in sorted(by_unit.items())},
+                "by_category": {
+                    c: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
+                    for c, v in sorted(by_category.items())},
+            }, indent=1))
         return by_unit
 
     for sheet in sheets:

@@ -18,7 +18,7 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
 | `--collect` | flag | behavioral: aggregate every evaluator's answers into compliance matrices |
 | `--report` | flag | behavioral: write the deterministic HTML score report (overall bar + grade, category assessment bars, per-case runs with green/red marks) |
-| `--first-stage` | `none` / `jev` / `llm` | behavioral: who answers the judge questions during the run. `none` (default) = results only, for external evaluation; `jev` = ask Jev every judge question over TTS-rendered replies (writes `answers_jev.json`); `llm` = the assessor model answers them (writes `answers_<assessor>.json`) |
+| `--first-stage` | `none` / `jev` / `llm` | behavioral: who answers the judge questions during the run. `none` (default) = results only, for external evaluation; `jev` = ask Jev every judge question over TTS-rendered replies; `llm` = the assessor model answers them (both write `answers.json`) |
 | `--llm-assessment` | `true` / `false` | behavioral: `true` = stage 2, the final evaluation OVER the first stage's answers: per-reply review notes (unclear/borderline cases, disagreements with the stage-1 calls and why), a written per-category assessment and per-unit notes. Produces NO new verdicts; writes `assessment_<stage1>.json` |
 | `--llm-assessor` | `default` / `self` / model id | which model assesses: `default` = `_default_assessor` in models.json (data, no code), `self` = the model under test, or an explicit model id |
 
@@ -48,9 +48,10 @@ overlap, reports their per-unit agreement.
 
 Evaluators, per model directory (the multi-evaluator process):
 - `human` — the ground truth: `A:` lines you fill in `review.md`
-- `agent` — an LLM's evaluation, kept on the side in
-  `answers_agent.json` (never touches your sheet)
-- any `answers_<name>.json` counts as evaluator `<name>`
+- machine — the stage-1 verdicts in `answers.json` (the file's
+  content states the evaluator: jev or the assessor model)
+- any legacy `answers_<name>.json` side file still counts as
+  evaluator `<name>`
 - `jev` — first stage (`--first-stage jev`): renders every reply
   with the app's TTS (same model + voice), resamples to mono
   16 kHz, and asks Jev each probed unit's judge question about
@@ -70,8 +71,12 @@ Evaluators, per model directory (the multi-evaluator process):
   "llm-assessed" and shows the notes as a "Judge notes" section
   under the unit scores
 
-Results:
-`llm/results/behavioral/<model>/{replies.json,review.md,answers_*.json,scores_*.json}`.
+Results (plain names; who produced what lives in the file
+contents): `llm/results/behavioral/<model>/{replies.json, review.md,
+answers.json, assessment.json, scores.json}`. Human-readable reports
+are written to `evaluation/human_result/`, one HTML per
+`<suite>_<model>_<method>` (method = `jev`|`llm`, plus `-llm` when
+an llm assessment was made over it; the human sheet is `human`).
 
 ### mechanics — Bella internal-pipeline cases (PROVISIONAL)
 

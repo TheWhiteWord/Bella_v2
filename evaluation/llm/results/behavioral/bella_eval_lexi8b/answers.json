@@ -1,4 +1,5 @@
 {
+ "first_stage": "jev",
  "evaluator": "jev",
  "model": "bella_eval_lexi8b",
  "yes_threshold": 0.5,

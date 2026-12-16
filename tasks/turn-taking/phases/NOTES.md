@@ -875,3 +875,22 @@ are PH5's; the offline seams pin everything PH5 will observe.
   they always processed every stored model).
 - README flag table and evaluator section updated to the staged
   flow.
+
+### PH5 (plain result names + human_result folder, 2026-12-18)
+
+- Per-model behavioral results use plain file names now — who
+  produced what lives in the file contents (`first_stage`,
+  `evaluator`, `assessor` fields): `answers.json` (stage 1),
+  `assessment.json` (stage 2), `scores.json`, alongside
+  `replies.json` and `review.md`. The suffixed files were migrated
+  and the old in-dir `report_jev.html` removed.
+- Human-readable reports no longer land in the model dirs: they go
+  to `evaluation/human_result/`, named `<suite>_<model>_<method>.html`
+  — method is the first stage (`jev`/`llm`) plus `-llm` when an llm
+  assessment was made over it; the human sheet would be `_human`.
+  Current set: `behavioral_{lexi,qwen3,lfm2}_{jev-llm}.html`
+  (regenerated, verified: assessor label + Judge notes present).
+- `answers.json` answers get a `first_stage` field at write time so
+  the method is derivable without filename conventions; collect()
+  now writes one `scores.json` per model (machine evaluator; the
+  human ground truth stays in review.md).

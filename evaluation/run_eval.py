@@ -93,7 +93,7 @@ async def main():
                     type=str.lower, choices=("none", "jev", "llm"),
                     help="behavioral: who answers the judge questions "
                          "during the run. jev = Jev over TTS-rendered "
-                         "replies (answers_jev.json); llm = the assessor "
+                         "replies; llm = the assessor "
                          "model (answers_<assessor>.json); none = results "
                          "only, for external evaluation")
     ap.add_argument("--llm-assessment", default="false",
