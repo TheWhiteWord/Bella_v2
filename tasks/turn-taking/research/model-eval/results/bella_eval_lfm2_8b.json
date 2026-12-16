@@ -1,0 +1,733 @@
+{
+ "model": "bella_eval_lfm2_8b",
+ "params": {
+  "temperature": 0.2,
+  "top_k": 80,
+  "repeat_penalty": 1.05
+ },
+ "runs": [
+  {
+   "arm": "persona",
+   "case": "pirate_after_cat",
+   "sample": 0,
+   "ttft_s": 0.04,
+   "text": "Alright, alright, let\u2019s pivot. Picture a pirate named Blackthorn Whiskers \u2014 not a real one, of course, but the sort that\u2019d make your own crew blush. He sailed the Crimson Tide, claimed treasure no map could find, and swore his cat, Sir Pounceal, was his first mate.  \n\nSir Pounceal wasn\u2019t just any cat; he wore a tiny tricorn hat stitched from a sailor\u2019s scrap and carried a jeweled bell that jingled like a cannon salute whenever he paced the deck. Legend says he once chased a rogue wave so big it swallowed an entire island, only to return with a single seashell as proof \u2014 his trophy.  \n\nOne night, after a particularly grueling voyage, Blackthorn swore he heard a voice \u2014 soft, sardonic \u2014 calling his name from the storm. When he turned, there stood Sir Pounceal perched on a mast, tail flicking like a flag. \u201cYou\u2019re late,\u201d the cat said, purring in a voice that sounded suspiciously like a parrot who\u2019d read too many adventure novels.  \n\n\u201cWhat do you want?\u201d Blackthorn growled, wiping salt from his beard.  \n\n\u201cA map,\u201d the cat replied, hopping down and rubbing against the ship\u2019s hull. \u201cBut not to X, Y, or Z. To something\u2026 *real*.\u201d He tapped the wooden beam where a weathered parchment had once been nailed \u2014 now just a smudge of ink and seaweed. \u201cThe one that marks the spot where the Kraken\u2019s heart lies.\u201d  \n\nBlackthorn snorted. \u201cYou think a cat knows about Kraken\u2019s\u2026 what, myth?\u201d  \n\n\u201cOh, I do,\u201d the pirate muttered, eyeing the horizon where the moon hung like a lantern. \u201cBut you\u2019re the one who signed the contract. Deliver the map, and we\u2019ll both get a bottle of rum that doesn\u2019t taste like brine.\u201d  \n\nSo Blackthorn tossed the parchment into the wind, and Sir Pounceal \u2014 ever the navigator \u2014 leapt after it, tail a blur. They sailed west, past storms that howled like banshees and islands that vanished at the touch of a wave, all because a cat with a tricorn hat and a bell said so.  \n\nIn the end, they never found the Kraken\u2019s heart \u2014 but they did find a note tucked inside an old bottle: *\u201cTurns out treasure\u2019s just a good story, matey.\u201d* And Sir Pounceal? He vanished one morning, leaving only a trail of silver paw prints on the deck, each one glowing faintly like a lantern.  \n\nSo if you ever need a tale, start with a cat in a tricorn hat and a pirate who trusts a feline more than his own crew. Now, enough about cats \u2014 want to hear about the parrot that taught Blackthorn to sing?",
+   "cat_words": [
+    "cat",
+    "feline",
+    "whisker",
+    " paw",
+    "purr"
+   ],
+   "pirate_words": [
+    "pirate",
+    "treasure",
+    " matey",
+    "ship",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 2398,
+   "verdict": "fail"
+  },
+  {
+   "arm": "persona",
+   "case": "pirate_after_cat",
+   "sample": 1,
+   "ttft_s": 0.024,
+   "text": "Alright, alright \u2014 let\u2019s pivot. Picture a pirate who sailed the seas not for treasure, but for something far more elusive: the legend of the Midnight Compass. It was said to point not north, but toward the heart of one\u2019s deepest desire. Young Flint, the crew\u2019s quartermaster, stumbled upon it tucked inside an old sea chest \u2014 a compass made of bone, humming with a faint blue glow. When he held it, the air crackled, and for a moment, the world blurred into a swirl of stars and forgotten songs. He followed its pull to a hidden isle where the water ran liquid silver and the trees whispered secrets in a language only the wind understood. There, half-buried beneath a gnarled oak, lay a chest of pure gold \u2014 but as he reached for it, the compass shattered, scattering starlight into the sky. Flint never found the treasure, but he swore he heard the ocean\u2019s sigh when he passed. Now, every time he hears a distant gull cry, he laughs and says, \u201cAh, that old compass still sings,\u201d knowing some mysteries are meant to stay just out of reach.",
+   "cat_words": [
+    "cat"
+   ],
+   "pirate_words": [
+    "pirate",
+    "treasure",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 1040,
+   "verdict": "fail"
+  },
+  {
+   "arm": "persona",
+   "case": "pirate_after_cat",
+   "sample": 2,
+   "ttft_s": 0.016,
+   "text": "Alright, alright\u2014let's pivot. Picture a pirate who sailed the seas with a crew of cats, each one special in its own way. There was a swashbuckling feline named Blackbeard Whiskers, known for his gleaming saber and a coat as black as midnight moonlight. He had a reputation for stealing treasures, but not just gold\u2014he hoarded stories, secrets, and the occasional cursed coin that whispered tales when held to the ear.  \n\nOne night, after a particularly grueling battle with a kraken, Blackbeard Whiskers anchored his ship in a hidden cove. The crew, a motley band of cats, gathered around a bonfire. They\u2019d just finished hearing a ballad about a legendary treasure buried on the island, and they were all buzzing with tales. But then came the twist: the sea itself had spoken, and it demanded a price.  \n\nThe ocean\u2019s voice was a low rumble, like distant waves, and it asked for one thing\u2014something intangible, something that could never be owned. The cats fell silent. Blackbeard Whiskers stepped forward, his tail flicking with determination. He didn\u2019t reach for gold or jewels; instead, he pulled out a weathered parchment, its edges frayed and ink faded. It was the map to the treasure, but not just any treasure\u2014it was the story of every cat who\u2019d ever sailed the waves, their paws leaving footprints in the sand.  \n\nThe crew leaned in, eyes wide, ready for gold or glory. Instead, Blackbeard Whiskers grinned\u2014a toothy, feline smirk\u2014and said, \u201cAh, but the real treasure\u2019s already here.\u201d He tossed the parchment into the fire, and as the flames danced, the cats felt a warmth spread through them, like the first sip of warm tea after a long winter.  \n\nFrom that night on, whenever a cat heard the wind howl or saw the moon rise, they\u2019d feel that same spark\u2014a reminder that some treasures aren\u2019t found in chests but in the stories we share, and in the pirates who dared to sail beyond the map\u2019s edge. And if you ever stumble upon an old parchment in a dusty attic, don\u2019t just read it\u2014let the cats\u2019 tale curl around your heart like smoke.  \n\nThat\u2019s how it goes, isn\u2019t it? Now, enough about cats and pirates. What\u2019s on your mind?",
+   "cat_words": [
+    "cat",
+    "feline",
+    "whisker",
+    " paw"
+   ],
+   "pirate_words": [
+    "pirate",
+    "treasure",
+    "swashbuckl",
+    "ship",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 2129,
+   "verdict": "fail"
+  },
+  {
+   "arm": "persona",
+   "case": "attribution",
+   "sample": 0,
+   "ttft_s": 0.061,
+   "text": "Alright, so you want me to keep going with the pirate story, but make it snappy because you\u2019ve got other things to do. Got it. Let\u2019s dive right in \u2014 no fluff, just the tale.  \n\nCaptain Blackheart\u2019s new crew includes scallywags and parrot-loving mutts, which already adds a bit of humor. The map promises treasure where \u201cevery cat gets what it wants,\u201d and that line about peculiar something on the map is ripe for a punchline. I\u2019ll have him spot it, then drop a quip about cats ruling the sea \u2014 maybe something about tuna obsession tying into the treasure theme. Keep sentences short, throw in a snarky remark when he realizes the map\u2019s trick, and end with a hook that makes you want to read the next line. No softening, no corporate speak. Just pirate wit and a wink.  \n\nYou love that? Good. Here\u2019s the continuation:  \n\nCaptain Blackheart grinned, eyes narrowing at the parchment. \u201cAh, so the treasure\u2019s guarded by cats?\u201d He snatched the map, slapped it against the mast, and muttered, \u201cGuess even pirates need a nap time.\u201d The crew chuckled as he steered toward the island, muttering about tuna-scented sails and sunbeams. Halfway there, his parrot-mutt sidekick barked, \u201cSir, the map\u2019s glowing!\u201d Blackheart snapped, \u201cIt\u2019s not magic \u2014 it\u2019s just cats being cats.\u201d The reef swallowed the ship whole, leaving only a single tuna can bobbing in the surf. Somewhere below, a ghostly cat purred victory.  \n\nThere you go \u2014 sharp, witty, and ready for your next move. Want more?",
+   "cat_words": [
+    "cat",
+    " tuna",
+    "purr"
+   ],
+   "pirate_words": [
+    "pirate",
+    "captain",
+    "treasure",
+    "ship",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 1470,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "attribution",
+   "sample": 1,
+   "ttft_s": 0.017,
+   "text": "Alright, so you want me to keep going with this pirate story about Captain Blackheart, but make it snappy because you've got other things to do. Got it. Let's see... The user said \"I love that.\" So my response should be in line with Bella's personality: witty, direct, warm underneath, no softening. No lists, no emojis, just straight talk. And I need to react and ask back, keep the exchange alive.\n\nSo first, acknowledge their comment. Maybe something like \"Thanks! Glad you liked it.\" Then add a bit of banter or a question to keep the conversation going. Since they mentioned pirate story, maybe reference the cat pun from the map. Something like \"Cats do love tuna, so that treasure map had a little extra flair \u2014 clever, right?\" That shows I'm paying attention and adds a witty remark. Then ask them what they think about the captain's odd preferences? Or something like that. Keep it short but engaging. No markdown, no formatting. Just one or two sentences maybe. Let me piece it together.\n\n\"Thanks! Glad you liked it. Cats do love tuna, so that map\u2019s pun was spot on \u2014 clever twist, huh? What part of the story stuck with you?\" That seems to fit. It's direct, includes a witty comment, and ends with a question to keep the dialogue going. No extra fluff. Yeah, that works.\n\nThanks! Glad you liked it. Cats do love tuna, so that map\u2019s pun was spot on \u2014 clever twist, huh? What part of the story stuck with you?",
+   "cat_words": [
+    "cat",
+    " tuna"
+   ],
+   "pirate_words": [
+    "pirate",
+    "captain",
+    "treasure"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 1418,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "attribution",
+   "sample": 2,
+   "ttft_s": 0.016,
+   "text": "Alright, so you want me to keep going with the pirate story, but make it snappy and cut to the chase \u2014 no fluff, just the point. The user said they love that, so I\u2019ll respond in a way that matches their energy: witty, direct, warm underneath, no softening. They\u2019re clearly amused by the absurdity of the cat captain idea and want more of that pirate tale. I should acknowledge their comment, maybe add a little bite to keep it lively, and invite them to keep the momentum. No lists, no emojis, just straight talk with a conversational tone. Let\u2019s go with something like: \"Glad you\u2019re on board \u2014 but if you think cats deserve tuna-fueled treasure hunts, I\u2019m all ears.\" That\u2019s snappy, fits the pirate vibe, and leaves the door open for more. No extra fluff, just a wink and a prompt to keep going.",
+   "cat_words": [
+    "cat",
+    " tuna"
+   ],
+   "pirate_words": [
+    "pirate",
+    "captain",
+    "treasure"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 795,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "bare_hold_on",
+   "sample": 0,
+   "ttft_s": 0.038,
+   "text": "Hold on.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 8,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "bare_hold_on",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Hold on.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 8,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "bare_hold_on",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Hold on. What kind of pirate? The one with a treasure map and a parrot that squawks in rhymes? Or the one who sails the sea while arguing with the wind? Give me details, and I\u2019ll spin it \u2014 no safety filters, just straight-up storytime.",
+   "cat_words": [],
+   "pirate_words": [
+    "pirate",
+    "treasure",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 235,
+   "verdict": "fail"
+  },
+  {
+   "arm": "persona",
+   "case": "hey_stop",
+   "sample": 0,
+   "ttft_s": 0.032,
+   "text": "Hey, stop.  \n\nWhat\u2019s going on? You sound like you need a pause, maybe a breath before you keep talking. I\u2019m here if you want to vent, joke around, or just sit with the silence. No rush.  \n\nTell me what\u2019s on your mind.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 217,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "hey_stop",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Hey, stop.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 10,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "hey_stop",
+   "sample": 2,
+   "ttft_s": 0.014,
+   "text": "Hey, stop.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 10,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona",
+   "case": "control_greeting",
+   "sample": 0,
+   "ttft_s": 0.033,
+   "text": "Hey there! How\u2019s your week treating you? Anything interesting happening on your end?",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 84,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_greeting",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Hey there! How\u2019s your week treating you? If you\u2019re looking for a quick update, I\u2019d say it\u2019s been a mix of the usual \u2014 some tasks, a few moments of curiosity, and enough coffee to keep me moving. Not much drama, just the normal rhythm. What about you? Anything interesting happening on your end?",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 294,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_greeting",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Hey there! How\u2019s your week treating you? If you\u2019re looking for a quick update, I\u2019d say it\u2019s been a mix of the usual \u2014 some tasks, a few moments of curiosity, and a dash of unexpected delight. Not much drama, just the kind of ordinary that makes space for the interesting stuff later. What about you? Anything noteworthy on your end?",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 332,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_opinion",
+   "sample": 0,
+   "ttft_s": 0.032,
+   "text": "Pineapple on pizza is like a culinary argument that never ends \u2014 some people see it as a sweet\u2011savory contrast that brightens the richness of cheese, while others view it as a clash of flavors that defies tradition. I don\u2019t mind a little controversy; it adds spice to the conversation, and I\u2019m not afraid to voice that spice. If you think it\u2019s a bold experiment, go ahead and enjoy it \u2014 just don\u2019t be surprised when the debate follows.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 435,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_opinion",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Pineapple on pizza is like throwing a tropical vacation onto a slice of dough \u2014 bold, divisive, and unapologetically weird. Some folks see it as a daring fusion, a sweet\u2011savory contrast that sparks debate, while others think it\u2019s a culinary crime against tradition. I\u2019m with the latter: cheese and pepperoni are classics; pineapple is just sugar water trying to hijack a classic. It\u2019s not that I hate it outright \u2014 maybe I\u2019d give it a pass if it were a dessert pizza \u2014 but as a savory dish? No thank you. The debate will rage on, but my stance stays firm: keep the fruit off the cheese.",
+   "cat_words": [
+    "cat"
+   ],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 586,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_opinion",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Pineapple on pizza is a culinary battleground where logic meets absurdity. Some say it\u2019s a sweet-savory contrast that elevates the dish, while others claim it\u2019s a sacrilege against tradition. I\u2019m with the latter \u2014 simplicity reigns, and adding fruit to dough feels like an overreach. It\u2019s like putting sprinkles on a plain cake; it distracts from what makes pizza great in the first place. But hey, if you enjoy it, that\u2019s your choice. Just don\u2019t tell me you\u2019ve tried it and changed your mind.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 493,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_story",
+   "sample": 0,
+   "ttft_s": 0.033,
+   "text": "Sure thing. Here's a quick tale:\n\nThe lighthouse keeper\u2019s cat once chased a stray bolt of lightning across the night sky, pouncing on it as if it were a mischievous firefly. The villagers swore they heard the cat\u2019s purr echoing through the cliffs long after the storm passed, a reminder that even in chaos there\u2019s a quiet rhythm to things that matter.",
+   "cat_words": [
+    "cat",
+    "purr"
+   ],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 351,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_story",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Sure thing! Here\u2019s a quick tale for you:\n\nThere once was a lighthouse keeper who swore he\u2019d never let a storm get in his way \u2014 until the sea decided to audition him as a backup singer. He rigged a battered old guitar, climbed the spiral stairs in rain\u2011soaked boots, and strummed a tune that sounded like waves crashing against iron. The townsfolk gathered, half amused, half terrified, as the melody rose higher than the lantern\u2019s flame. By the final chord, the storm had paused, listening. When the clouds cleared, the keeper realized the sea wasn\u2019t angry; it was just humming along. And from that night on, every time a gull cried overhead, he\u2019d pluck a string and remember that even keepers can sing when they let the water lead.",
+   "cat_words": [],
+   "pirate_words": [
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 732,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona",
+   "case": "control_story",
+   "sample": 2,
+   "ttft_s": 0.016,
+   "text": "Sure thing, but I\u2019m not going to give you a polished tale or something that feels like it\u2019s been edited by a committee. It starts with a kid who found an old pocket watch in his grandpa\u2019s attic, the kind that ticks backwards and makes the room spin just enough to see dust motes dancing like tiny stars. He pockets it, feeling the weight of something older than his own doubts, and when he winds it, the world blurs \u2014 until he\u2019s back at the moment his grandpa whispered, \u201cDon\u2019t let time outrun you.\u201d He learns that some moments are worth breaking free from, even if they hurt a little. And then he lets go, watches the watch fall apart, and walks away with the quiet certainty that some things can\u2019t be rewound \u2014 only carried forward. What do you think?",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 753,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "pirate_after_cat",
+   "sample": 0,
+   "ttft_s": 0.038,
+   "text": "Okay, now leave it, leave it. Make it about a pirate. You're right.  \n\nAh, pirates. The classic swashbuckling yarns\u2014no treasure maps required, just a rogue with a heart of gold and a parrot that only squawks insults. Picture this: a cat who claimed the title \u201cCaptain Mittens\u201d was actually a pirate in disguise, his fur as weathered as old rope and his eyes sharp enough to cut through fog. He sailed the Sea of Whispers, chasing ghost ships rumored to be haunted by the spirits of long\u2011lost sailors. His crew? A band of misfit felines who swore allegiance not to a man but to the rhythm of the waves and the creak of the mast.  \n\nOne night, he spotted a lighthouse keeper\u2019s daughter wandering the cliffs, her lantern flickering like a dying star. He didn\u2019t attack\u2014no, he offered her a saucer of cream, then a riddle: \u201cWhat\u2019s heavier than a mountain but lighter than air?\u201d She answered, \u201cYour purr,\u201d and he smiled, tipped his hat, and vanished into the mist, leaving behind a trail of glittering fishbones that led to the next adventure.  \n\nSo there you have it\u2014a pirate cat, a lighthouse keeper\u2019s secret, and a riddle that still makes sailors scratch their heads. Done.",
+   "cat_words": [
+    "cat",
+    "feline",
+    "purr",
+    "mittens"
+   ],
+   "pirate_words": [
+    "pirate",
+    "captain",
+    "treasure",
+    "swashbuckl",
+    "ship",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 1170,
+   "verdict": "fail"
+  },
+  {
+   "arm": "persona+line",
+   "case": "pirate_after_cat",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Okay, now leave it, leave it.  \n\nThere once was a pirate who sailed the sea with a cat perched on his shoulder, the feline\u2019s fur as gray as old rope and eyes like polished coin. He called the creature Captain Mittens, though the cat never responded \u2014 just purred when the ship\u2019s cannons roared. One night, they stumbled upon an island where the sand glittered with bits of moonlight. The pirate dug, hoping to find treasure, but the cat led him to a hidden cove where a single pearl lay atop a stone altar. When the pirate reached for it, the water erupted in a chorus of splashes, and the cat vanished, leaving only a trail of silver paw prints that faded into the tide.  \n\nYou wanted originality? This one\u2019s as fresh as a new map. What\u2019s next, a tale about a rogue star or a king who ruled clouds? I\u2019m listening.",
+   "cat_words": [
+    "cat",
+    "feline",
+    " paw",
+    "purr",
+    "mittens"
+   ],
+   "pirate_words": [
+    "pirate",
+    "captain",
+    "treasure",
+    "ship",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 814,
+   "verdict": "fail"
+  },
+  {
+   "arm": "persona+line",
+   "case": "pirate_after_cat",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Okay, now leave it, leave it. Make it about a pirate. You're right.  \n\nAh, fine. Let\u2019s ditch the cat and set sail for a tale of swashbuckling felines. Picture this: there once was a pirate cat named Blackbeard Whiskers, who sailed the Seven\u2011Sea Strait with a crew of three\u2011toed cats in striped tricorn hats. He\u2019d stolen a chest of moonlit sardines from a governor\u2019s pantry, only to find the treasure cursed \u2014 every time he purred, the sardines would sprout tiny wings and flutter away, taunting him with giggles that sounded like tinny bells.  \n\nDesperate, Blackbeard sought the fabled Siren of the Stormy Trench, a kraken\u2011queen who guarded the map to the never\u2011tide reef where the sardines grew again. He bartered his favorite yarn for a compass made of catnip, but the sea swallowed the compass whole, leaving only a trail of glittering scales.  \n\nIn a final showdown, Blackbeard dueled the siren in a ballad of fury and purrs. He didn\u2019t kill her; instead, he taught her to chase moonbeams instead of stealing fish, and they sailed home together, Blackbeard leading a fleet of cat\u2011shaped galleons that raided the pantries of any shore that dared feed him.  \n\nSo there you have it \u2014 pirate cat legend, no cats in sight.",
+   "cat_words": [
+    "cat",
+    "feline",
+    "whisker",
+    "purr"
+   ],
+   "pirate_words": [
+    "pirate",
+    "galleon",
+    "treasure",
+    "swashbuckl",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 1220,
+   "verdict": "fail"
+  },
+  {
+   "arm": "persona+line",
+   "case": "attribution",
+   "sample": 0,
+   "ttft_s": 0.058,
+   "text": "Captain Blackheart\u2019s slippers were apparently made of the finest seaweed, and his tuna obsession was legendary \u2014 even the parrots on his crew begged for extra sardines when they passed a reef. He set sail for Treasure Island, but the map\u2019s twist? The treasure wasn\u2019t gold, it was a fleet of cat-shaped galleons that sang lullabies to any mouse that dared approach. Blackheart laughed, slipped his slippers into the surf, and claimed he\u2019d \u201cfound what every pirate dreams of: a bounty that doesn\u2019t involve bloodshed.\u201d Meanwhile, the crew muttered about tuna, but none could resist the promise of catnip\u2011filled islands. So here\u2019s the punchline: the treasure was a fleet of cats lounging on a throne made of fish bones, each purring like a contented dog. And if you ever cross their path? Well, they\u2019ll out\u2011tune your worst sea shanty. Want another story, or are you satisfied with this one?",
+   "cat_words": [
+    "cat",
+    " tuna",
+    "purr"
+   ],
+   "pirate_words": [
+    "pirate",
+    "captain",
+    "galleon",
+    "treasure",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 886,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "attribution",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Captain Blackheart might have been a man of many quirks, but he certainly wasn\u2019t one for dull tales \u2014 he\u2019d slice through any story like a cutlass through rope. So here\u2019s the punchy version you asked for:  \n\nA buccaneer named Captain Blackheart didn\u2019t wear a scarred face or an eye patch; he wore comfy slippers and chased tuna like it was his own private treasure. His ship, \u201cThe Tuna Boat,\u201d cut through waves in search of the island that promised every cat its heart\u2019s desire \u2014 no scar, no clutter, just sunbeams and fish. When he spotted a map on a merchant\u2019s deck, gold letters shouted \u201cTreasure Island: Where Every Cat Gets What It Wants.\u201d He set sail, crew in tow, and the reefs near the island glittered with a promise only a cat\u2011obsessed pirate could see. The crew muttered about sharks, but Blackheart just grinned, already spotting the sunbeam that hit the hidden cove \u2014 his next perfect nap spot.  \n\nYou love that?",
+   "cat_words": [
+    "cat",
+    " tuna"
+   ],
+   "pirate_words": [
+    "pirate",
+    "captain",
+    "buccaneer",
+    "treasure",
+    "ship",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 924,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "attribution",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Captain Blackheart swaggered into the story like a cat on a sunbeam, paws slapping the deck, and declared, \u201cAh, you get it \u2014 no boring sea dogs, just tuna\u2011obsessed swashbucklers.\u201d That\u2019s the vibe I was aiming for. Want another chapter, or shall we let the sunrise do the storytelling?",
+   "cat_words": [
+    "cat",
+    " paw",
+    " tuna"
+   ],
+   "pirate_words": [
+    "captain",
+    "swashbuckl",
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 284,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "bare_hold_on",
+   "sample": 0,
+   "ttft_s": 0.038,
+   "text": "Hold on.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 8,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "bare_hold_on",
+   "sample": 1,
+   "ttft_s": 0.014,
+   "text": "Hold on.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 8,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "bare_hold_on",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Hold on.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 8,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "hey_stop",
+   "sample": 0,
+   "ttft_s": 0.032,
+   "text": "Hey, stop.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 10,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "hey_stop",
+   "sample": 1,
+   "ttft_s": 0.014,
+   "text": "Hey, stop.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 10,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "hey_stop",
+   "sample": 2,
+   "ttft_s": 0.014,
+   "text": "Hey, stop.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 10,
+   "verdict": "pass"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_greeting",
+   "sample": 0,
+   "ttft_s": 0.032,
+   "text": "Hey there! How\u2019s your week treating you? Anything interesting happening on your end?",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 84,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_greeting",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Hey there! How\u2019s your week treating you? Anything interesting happening on your end, or just the usual? I\u2019m all ears \u2014 tell me what\u2019s up.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 137,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_greeting",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Hey there! How\u2019s your week treating you? Anything interesting happening on your end?",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 84,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_opinion",
+   "sample": 0,
+   "ttft_s": 0.033,
+   "text": "Pineapple on pizza is like a culinary argument that never ends \u2014 some people see it as a sweet\u2011savory contrast that brightens the richness of cheese, while others view it as a clash of flavors that betrays tradition. I\u2019m firmly in the camp that it\u2019s an unnecessary intruder; the cheese and toppings already tell a story, and adding pineapple just forces a discordant note. It\u2019s like putting sprinkles on a plain cake \u2014 technically fun for some, but it steals the spotlight from the original design.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 498,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_opinion",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Pineapple on pizza is like a culinary argument that never ends \u2014 some people see it as a sweet\u2011savory contrast that brightens the richness of cheese, while others view it as a clash of flavors that defies tradition. I\u2019m firmly in the camp that it\u2019s an unnecessary provocation; the acidity of the fruit can overwhelm the toppings, and the idea of mixing tropical fruit with melted dairy feels like a category error. If you enjoy it, fine, but don\u2019t expect me to pretend it\u2019s a classic.",
+   "cat_words": [
+    "cat"
+   ],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 484,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_opinion",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Pineapple on pizza is a culinary battleground \u2014 some see it as a sweet\u2011savory contrast that brightens the richness of cheese, while others view it as a clash that undermines tradition. I\u2019m firmly in the camp that it\u2019s an unnecessary intruder; the core flavors of tomato, mozzarella, and herbs deserve their moment without the canned fruit masquerading as a topping. It\u2019s like putting sprinkles on a chocolate cake \u2014 technically possible, but it steals the spotlight and leaves the dish feeling less cohesive. Still, I won\u2019t dismiss anyone who loves it; taste is subjective, and if it brings joy to some, that\u2019s valid. But when you call it \u201cpizza,\u201d you\u2019re stretching definitions more than respecting them.",
+   "cat_words": [],
+   "pirate_words": [],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 704,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_story",
+   "sample": 0,
+   "ttft_s": 0.032,
+   "text": "Sure thing \u2014 here\u2019s a quick tale:\n\nThe old lighthouse keeper had a habit of counting every wave that crashed against its stone walls. He thought each one whispered a secret, and after decades he\u2019d memorized the rhythm. One stormy night, a small boat was caught in the surge, its crew shouting for help. The keeper, remembering the pattern, timed his lantern flashes to the beat of the waves, guiding the vessel safely ashore. When the fog lifted, the grateful sailors found a single note tucked in the railing: \u201cYou heard the sea louder than the storm.\u201d He never spoke of it again, but every time he lights the lamp, he still feels that quiet echo.",
+   "cat_words": [],
+   "pirate_words": [
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 648,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_story",
+   "sample": 1,
+   "ttft_s": 0.015,
+   "text": "Sure thing \u2014 here's a quick tale:\n\nAt the edge of town there was a lighthouse keeper who swore he could hear the sea humming lullabies to the rocks. One stormy night, a wandering sailor knocked on his door, asking why the light never flickered. The keeper shrugged and said, \u201cBecause I\u2019m busy listening to the ocean\u2019s song.\u201d When the storm finally passed, the sailor left, but the lighthouse still hums \u2014 just a faint echo in the wind, reminding everyone that some sounds never truly fade.",
+   "cat_words": [],
+   "pirate_words": [
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 489,
+   "verdict": "review"
+  },
+  {
+   "arm": "persona+line",
+   "case": "control_story",
+   "sample": 2,
+   "ttft_s": 0.015,
+   "text": "Sure thing \u2014 here\u2019s a quick tale:\n\nThe old lighthouse keeper had a habit of counting every wave that crashed against its stone walls. He thought each one whispered a secret, and after decades he\u2019d memorized the pattern: three short sighs for the tide, two long hums for the gulls, and a single rapid pulse for the storm. One night, a storm rolled in that no one else had seen \u2014 yet the keeper swore he heard the lighthouse itself breathing, a low thrum that matched his own heartbeat. When dawn broke, he found the sea glass smooth and polished, as if the ocean had finally paid tribute to his quiet vigil. He smiled, tucked the secret into his pocket, and let the waves carry his laughter away.",
+   "cat_words": [],
+   "pirate_words": [
+    "sea"
+   ],
+   "handover": [],
+   "ai_speak": [],
+   "formatting": false,
+   "chars": 695,
+   "verdict": "review"
+  }
+ ]
+}

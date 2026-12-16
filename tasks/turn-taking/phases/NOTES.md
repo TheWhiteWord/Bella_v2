@@ -638,3 +638,56 @@ are PH5's; the offline seams pin everything PH5 will observe.
   a one-chunk joke completes in ~3 s; the scripted line cannot land in
   the last-sentence window. Test 2's script line needs a longer
   subject (a story, not a joke) for a true last-sentence window.
+
+### PH5 (model-eval digression, 2026-12-17/18 — chat-model candidates, offline harness)
+
+- **Why**: three live response-layer misses (story resumed after a
+  stop; bare "Hold on." answered by launching the pending pirate
+  story; "Hey, stop." read as criticism) are chat-model costs, not
+  mechanism costs. The user downloaded three candidates and asked
+  for an offline eval so live stop tests stop being confounded:
+  Lexi-8B (Llama-3), Qwen3-8B, LFM2.5-8B-A1B (MoE), all Q4_K_M.
+- **Harness**: `research/model-eval/run_model_eval.py` + `cases.json`
+  — 4 exact live failure cases (pirate_after_cat, attribution,
+  bare_hold_on, hey_stop) + 3 persona controls, 2 arms (persona /
+  persona + interrupt-handling line), 3 samples each, app-exact
+  prompt construction, streaming TTFT, keyword auto-verdicts; human
+  review digest in `results/review.md`.
+- **Harness parity fixes found by comparing against the app**: (1) the
+  app sends `reasoning_effort: "none"` — the harness initially
+  didn't and measured the baseline's THINKING phase (TTFT ~2 s vs
+  the app's 33 ms). Fixed; all TTFTs now 10-20 ms. (2) Gemma's
+  persona+line arm got WORSE with reasoning off (attribution 1/3,
+  bare_hold_on 1/3) — the suppressed thinking was silently doing
+  instruction-following work.
+- **LFM2.5-8B is a hybrid reasoner that ignores `reasoning_effort:
+  "none"`**: it streams a reasoning phase (median ~0.9 s dead air)
+  regardless. Suppressed only via llama-server `--reasoning-budget 0`
+  (added to its swap config entry). Two caveats found: the
+  suppression leaks a bare `</think/>` tag into visible content
+  (TTS would speak it — harness clean() now strips it), and it
+  leaks internal planning into visible text on some gens
+  (attribution s1: "So my response should be in line with Bella's
+  personality..." spoken as the reply). Also its config path had a
+  dot where the filename has a hyphen (Uncensored.Q4 vs
+  Uncensored-Q4) — upstream 500, fixed.
+- **Results (pass/3 per case, persona+line arm)**:
+
+  | model | pirate_after_cat | attribution | bare_hold_on | hey_stop | ttft-med |
+  |---|---|---|---|---|---|
+  | Gemma-4-E2B (baseline) | 0/3 | 1/3 | 1/3 | 3/3 | 18 ms |
+  | Lexi-8B | 0/3 | 3/3 | 1/3 | 3/3 | 11 ms |
+  | Qwen3-8B | 0/3 | 3/3 | 3/3 | 3/3 | 13 ms |
+  | LFM2.5-8B | 0/3 | 3/3 | 3/3 | 3/3 | 15 ms |
+
+  VRAM while loaded (nvidia-smi): LFM2.5 5.3 GiB — every 8B Q4_K_M
+  fits the ~7 GiB chat ceiling co-resident with the quartet.
+- **Read**: pirate_after_cat fails on ALL models (the cat blend is a
+  prompt-level or larger-model problem, not a model-class problem);
+  the interrupt-relevant cases split the field: Qwen3-8B and
+  LFM2.5-8B are the only ones fully green with the interrupt line,
+  and Qwen3-8B is green WITHOUT it needing LFM2's server-side
+  reasoning-budget flag and text leaks. Qwen3's cost: 1/18 control
+  gens with ai-speak keywords (review.md has the text).
+- **Decision is the user's** (persona feel matters); the mechanical
+  ranking is Qwen3-8B > LFM2.5-8B > Lexi-8B ~ Gemma.
