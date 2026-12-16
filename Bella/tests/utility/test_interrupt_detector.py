@@ -93,9 +93,9 @@ async def run_detector(monkeypatch, fake, recorder, max_s=2.0):
 
 class TestStreakGrammar:
     @pytest.mark.asyncio
-    async def test_three_consecutive_above_trigger(self, monkeypatch, fast_hop,
-                                                    trace_events):
-        fake = FakeDecide([0.9, 0.9, 0.9])
+    async def test_two_consecutive_above_trigger(self, monkeypatch, fast_hop,
+                                                 trace_events):
+        fake = FakeDecide([0.9, 0.9])
         recorder = Recorder()
         await run_detector(monkeypatch, fake, recorder)
         assert recorder.interrupts == 1
@@ -112,8 +112,8 @@ class TestStreakGrammar:
     @pytest.mark.asyncio
     async def test_below_threshold_resets_streak(self, monkeypatch, fast_hop,
                                                  trace_events):
-        # 2 above, 1 below, 2 above, then two below: never 3 in a row.
-        fake = FakeDecide([0.9, 0.9, 0.59, 0.9, 0.9, 0.59, 0.59])
+        # Alternating above/below: never 2 in a row.
+        fake = FakeDecide([0.9, 0.59, 0.9, 0.59, 0.9, 0.59, 0.59])
         recorder = Recorder()
         monkeypatch.setattr(jev_client, "decide", fake)
         task = asyncio.create_task(InterruptDetector().run(
@@ -129,32 +129,39 @@ class TestStreakGrammar:
     @pytest.mark.asyncio
     async def test_is_active_false_stops_mid_streak(self, monkeypatch, fast_hop,
                                                     trace_events):
-        fake = FakeDecide([0.9, 0.9])
+        fake = FakeDecide([0.9])
         recorder = Recorder()
-        recorder.active = False  # ends after the second poll
-        await run_detector(monkeypatch, fake, recorder, max_s=1.0)
+        monkeypatch.setattr(jev_client, "decide", fake)
+        task = asyncio.create_task(InterruptDetector().run(
+            window_source=lambda: WINDOW,
+            on_interrupt=recorder.on_interrupt,
+            # Stop after one poll: streak 1, never reaching the trigger.
+            is_active=lambda: len(fake.calls) < 1,
+            epoch=7,
+        ))
+        await asyncio.wait_for(task, timeout=1.0)
         assert recorder.interrupts == 0
-        assert len(fake.calls) <= 2
+        assert len(fake.calls) == 1
 
 
 class TestTrace:
     @pytest.mark.asyncio
     async def test_detect_traced_per_poll_with_streak(self, monkeypatch, fast_hop,
                                                       trace_events):
-        fake = FakeDecide([0.9, 0.2, 0.9, 0.9, 0.9])
+        fake = FakeDecide([0.9, 0.2, 0.2, 0.9, 0.9])
         recorder = Recorder()
         await run_detector(monkeypatch, fake, recorder)
         detects = [f for k, f in trace_events if k == "interrupt.detect"]
         assert len(detects) == 5
         assert detects[0]["p_true"] == 0.9
         assert detects[0]["window_s"] == WINDOW_SECONDS
-        # streak AFTER each poll: 1, reset, 1, 2, 3 (commit on 3)
-        assert [d["streak"] for d in detects] == [1, 0, 1, 2, 3]
+        # streak AFTER each poll: 1, reset, reset, 1, 2 (commit on 2)
+        assert [d["streak"] for d in detects] == [1, 0, 0, 1, 2]
 
     @pytest.mark.asyncio
     async def test_commit_traced_once_with_epoch(self, monkeypatch, fast_hop,
                                                  trace_events):
-        fake = FakeDecide([0.9, 0.9, 0.9])
+        fake = FakeDecide([0.9, 0.9])
         recorder = Recorder()
         await run_detector(monkeypatch, fake, recorder)
         commits = [f for k, f in trace_events if k == "interrupt.commit"]
@@ -212,7 +219,7 @@ class TestSlowDecisions:
     async def test_slow_decision_is_skip_not_backlog(self, monkeypatch,
                                                             trace_events):
         # Decision delay > hop: polls stay sequential, no queue grows.
-        fake = FakeDecide([0.9, 0.9, 0.9], delay=0.05)
+        fake = FakeDecide([0.9, 0.9], delay=0.05)
         recorder = Recorder()
         monkeypatch.setattr(jev_client, "decide", fake)
         task = asyncio.create_task(InterruptDetector().run(
@@ -223,5 +230,5 @@ class TestSlowDecisions:
         ))
         await asyncio.wait_for(task, timeout=3.0)
         assert recorder.interrupts == 1
-        # Exactly 3 sequential decisions — nothing queued behind.
-        assert len(fake.calls) == 3
+        # Exactly 2 sequential decisions — nothing queued behind.
+        assert len(fake.calls) == 2

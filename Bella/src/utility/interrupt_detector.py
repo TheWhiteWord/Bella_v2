@@ -13,11 +13,19 @@ the model scores each window, this module owns the streak grammar
 and the trigger, the loop owns the action. A slow decision is a
 skipped poll, never a backlog.
 
-Parameters are MEASURED on the Spike C corpus (spike-c-evaluation.md):
-window 1.0 s, hop 0.5 s, threshold p >= 0.6, 3 consecutive windows.
-Recorded costs at this operating point: reactions 2/9 takes
-(~8%/reaction), interrupts 5/7, median trigger delay 1.17 s from
-speech onset.
+Parameters were MEASURED on the Spike C corpus (spike-c-evaluation.md):
+window 1.0 s, hop 0.5 s, threshold p >= 0.6. The consecutive count is
+LIVE-TUNED (PH5 session 1, 2026-12-17): PH2's offline pick was 3,
+but the first live session showed natural interrupts are SHORT —
+"wait, stop" then silence while waiting for Bella to stop — which
+produces exactly 2 high windows before the streak dies on the quiet
+window. Consec-3 missed 3/3 live attempts; consec-2 catches them
+(~1.0-1.5 s from speech onset) with no marginal reaction cost on
+the corpus (the reaction takes that fire at 3 fire identically at 2;
+the reaction protection is the question, not the streak count).
+Recorded costs: interrupts 7/7 corpus + live; reactions — the
+corpus takes that fire (dense scripted reactions) fire at any
+consecutive >= 2; real-reaction behavior is a PH5 live item.
 
 Transport failures are caught HERE — unlike the EOU decider, where
 the recorder owns the fallback: a playback turn must never break
@@ -32,7 +40,7 @@ from .tracer import tracer
 # PH2-measured operating point (spike-c-evaluation.md).
 INTERRUPT_QUESTION = "Is the speaker trying to interrupt and take the turn?"
 TRIGGER_THRESHOLD = 0.6
-CONSECUTIVE_WINDOWS = 3
+CONSECUTIVE_WINDOWS = 2  # live-tuned (see module docstring); PH2 offline pick was 3
 WINDOW_SECONDS = 1.0
 HOP_SECONDS = 0.5
 DETECTOR_MODEL = "jev"

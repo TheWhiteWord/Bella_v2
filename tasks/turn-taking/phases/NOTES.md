@@ -381,3 +381,40 @@ fidelity 5). Flag OFF is the measurement baseline throughout. The
 live criteria (real interrupt latency, reaction behavior, no tail
 audio in the room, degradation with the endpoint actually stopped)
 are PH5's; the offline seams pin everything PH5 will observe.
+
+### PH5 (live session 1, 2026-12-17 — trigger retuned 3 -> 2 consecutive)
+
+- **Consec-3 missed 3/3 LIVE interrupt attempts.** The trace shows
+  each attempt scoring p 0.92-0.97 on two consecutive windows, then a
+  low window resetting the streak — the natural interrupt is SHORT
+  ("wait, stop") followed by SILENCE while waiting for Bella to stop;
+  that silence window reads as no-intent and kills the streak. The
+  corpus never exposed this: scripted interrupt takes spoke a FULL
+  utterance with a quiet tail, so 3 highs occurred inside the speech.
+  CONSECUTIVE_WINDOWS: 3 -> 2 in interrupt_detector.py (docstring
+  records the live evidence).
+- **Corpus recomputation (cached decisions, p >= 0.6)**: interrupts
+  7/7 at consec-2 (6/7 at 3); reaction takes that fire at 3 fire
+  identically at 2 (their max streaks are 3-5) — ZERO marginal
+  reaction cost for the +1 interrupt coverage. Silent controls 0/5
+  at every setting.
+- **REPORT DISCREPANCY (PH5 must resolve)**: spike-c-evaluation.md
+  claims 2/9 reaction false-fires at consec-3 (reaction_001,
+  reaction_006), but no threshold/gating on the CACHED decisions
+  reproduces it — the cache says 7/9 takes fire at BOTH consec-2 and
+  -3 (0.6-0.9 thresholds scanned; vad-gating tried). The deep-dive's
+  exact method is not reproducible from the report. Consequence:
+  the reaction protection must come from the question (most reaction
+  windows score low) plus SHORT reaction durations, not the streak
+  count — the live reaction test in the next session is the real
+  measurement. If natural single reactions ("aah funny", ~1 s) false-
+  fire at consec-2, the levers are threshold up or a 2-high + grace
+  rule; measure before touching.
+- Everything else in session 1 worked end-to-end: monitor mode live
+  through 4 turns, 55 detector polls, EOU commits 0.43-0.46 s, and
+  the two interrupt.clip events confirm the harvest path ran (the
+  attempts' speech was captured, trimmed, and correctly DISCARDED at
+  cleanup — only the trigger never fired).
+- Post-shutdown "Event loop is closed" tracebacks in the log are
+  cosmetic pipe-cleanup noise at exit (pre-existing; not this
+  feature).
