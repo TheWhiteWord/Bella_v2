@@ -1,0 +1,91 @@
+{"t": 1797450866.147, "kind": "state", "state": "WARMUP"}
+{"t": 1797450866.327, "kind": "warmup.jev", "ms": 49, "model": "qwen_audio_jev"}
+{"t": 1797450866.389, "kind": "stt.clip", "ms": 116, "text": "I."}
+{"t": 1797450866.389, "kind": "warmup.stt", "ms": 116, "model": "qwen3_asr_gpu"}
+{"t": 1797450866.544, "kind": "warmup.chat", "ms": 392, "model": "Gemma-4-E2B"}
+{"t": 1797450867.054, "kind": "tts.chunk", "ms": 907, "text": "TTS system initialized.", "deltas": 6, "ttft_ms": 205.199}
+{"t": 1797450867.054, "kind": "warmup.tts", "ms": 907, "model": "qwen3_tts"}
+{"t": 1797450868.95, "kind": "tts.chunk", "ms": 893, "text": "Voice Assistant ready! Start speaking when ready.", "deltas": 7, "ttft_ms": 95.2153}
+{"t": 1797450869.951, "kind": "state", "state": "LISTENING"}
+{"t": 1797450884.299, "kind": "eou.query", "p_true": 0.9857, "wall_ms": 18.9, "threshold": 0.5}
+{"t": 1797450884.3, "kind": "turn.commit", "source": "eou", "silence_ms": 455}
+{"t": 1797450884.3, "kind": "recorder.clip", "seconds": 2.58, "captured": 14.25}
+{"t": 1797450884.436, "kind": "stt.clip", "ms": 77, "text": "Hey Bella, please repeat after me."}
+{"t": 1797450884.436, "kind": "turn.heard", "text": "Hey Bella, please repeat after me."}
+{"t": 1797450884.437, "kind": "state", "state": "THINKING"}
+{"t": 1797450884.471, "kind": "chat.first_token", "ms": 34}
+{"t": 1797450884.529, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450884.971, "kind": "interrupt.detect", "p_true": 0.7514, "window_s": 1.0, "streak": 1}
+{"t": 1797450885.335, "kind": "tts.chunk", "ms": 806, "text": "Oh, you want me to repeat something?", "deltas": 6, "ttft_ms": 155.594}
+{"t": 1797450885.335, "kind": "chat.chunk", "index": 0, "text": "Oh, you want me to repeat something?"}
+{"t": 1797450885.503, "kind": "interrupt.detect", "p_true": 0.0716, "window_s": 1.0, "streak": 0}
+{"t": 1797450886.002, "kind": "tts.chunk", "ms": 665, "text": "What's it gonna be? Let's hear it.", "deltas": 6, "ttft_ms": 93.7132}
+{"t": 1797450886.002, "kind": "chat.chunk", "index": 1, "text": "What's it gonna be? Let's hear it."}
+{"t": 1797450886.002, "kind": "stream.complete", "complete": true}
+{"t": 1797450886.026, "kind": "interrupt.detect", "p_true": 0.2027, "window_s": 1.0, "streak": 0}
+{"t": 1797450886.544, "kind": "interrupt.detect", "p_true": 0.1745, "window_s": 1.0, "streak": 0}
+{"t": 1797450887.061, "kind": "interrupt.detect", "p_true": 0.0663, "window_s": 1.0, "streak": 0}
+{"t": 1797450887.58, "kind": "interrupt.detect", "p_true": 0.4011, "window_s": 1.0, "streak": 0}
+{"t": 1797450888.099, "kind": "interrupt.detect", "p_true": 0.2958, "window_s": 1.0, "streak": 0}
+{"t": 1797450888.618, "kind": "interrupt.detect", "p_true": 0.0402, "window_s": 1.0, "streak": 0}
+{"t": 1797450888.71, "kind": "speaking", "ms": 4273, "total_ms": 18759}
+{"t": 1797450888.71, "kind": "interrupt.clip", "seconds": 2.25}
+{"t": 1797450888.778, "kind": "stt.clip", "ms": 67, "text": "The cat is on the stove."}
+{"t": 1797450888.778, "kind": "interrupt.discard", "text": "The cat is on the stove."}
+{"t": 1797450888.778, "kind": "state", "state": "LISTENING"}
+{"t": 1797450894.094, "kind": "eou.query", "p_true": 0.975, "wall_ms": 15.0, "threshold": 0.5}
+{"t": 1797450894.094, "kind": "turn.commit", "source": "eou", "silence_ms": 458}
+{"t": 1797450894.095, "kind": "recorder.clip", "seconds": 2.64, "captured": 5.25}
+{"t": 1797450894.189, "kind": "stt.clip", "ms": 75, "text": "What I wanted to repeat is this sentence."}
+{"t": 1797450894.189, "kind": "turn.heard", "text": "What I wanted to repeat is this sentence."}
+{"t": 1797450894.19, "kind": "state", "state": "THINKING"}
+{"t": 1797450894.219, "kind": "chat.first_token", "ms": 29}
+{"t": 1797450894.29, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450894.713, "kind": "interrupt.detect", "p_true": 0.7028, "window_s": 1.0, "streak": 1}
+{"t": 1797450895.241, "kind": "interrupt.detect", "p_true": 0.5663, "window_s": 1.0, "streak": 0}
+{"t": 1797450895.287, "kind": "tts.chunk", "ms": 997, "text": "Hold on a second. You just said that yourself.", "deltas": 7, "ttft_ms": 139.932}
+{"t": 1797450895.287, "kind": "chat.chunk", "index": 0, "text": "Hold on a second. You just said that yourself."}
+{"t": 1797450895.768, "kind": "interrupt.detect", "p_true": 0.211, "window_s": 1.0, "streak": 0}
+{"t": 1797450896.18, "kind": "tts.chunk", "ms": 891, "text": "Why would I repeat what you already know how to say?", "deltas": 7, "ttft_ms": 89.8397}
+{"t": 1797450896.18, "kind": "chat.chunk", "index": 1, "text": "Why would I repeat what you already know how to say?"}
+{"t": 1797450896.18, "kind": "stream.complete", "complete": true}
+{"t": 1797450896.286, "kind": "interrupt.detect", "p_true": 0.0471, "window_s": 1.0, "streak": 0}
+{"t": 1797450896.803, "kind": "interrupt.detect", "p_true": 0.6664, "window_s": 1.0, "streak": 1}
+{"t": 1797450897.321, "kind": "interrupt.detect", "p_true": 0.0322, "window_s": 1.0, "streak": 0}
+{"t": 1797450897.838, "kind": "interrupt.detect", "p_true": 0.0311, "window_s": 1.0, "streak": 0}
+{"t": 1797450898.356, "kind": "interrupt.detect", "p_true": 0.023, "window_s": 1.0, "streak": 0}
+{"t": 1797450898.875, "kind": "interrupt.detect", "p_true": 0.0998, "window_s": 1.0, "streak": 0}
+{"t": 1797450899.393, "kind": "interrupt.detect", "p_true": 0.1745, "window_s": 1.0, "streak": 0}
+{"t": 1797450899.911, "kind": "interrupt.detect", "p_true": 0.3006, "window_s": 1.0, "streak": 0}
+{"t": 1797450900.43, "kind": "interrupt.detect", "p_true": 0.0662, "window_s": 1.0, "streak": 0}
+{"t": 1797450900.9, "kind": "speaking", "ms": 6710, "total_ms": 12122}
+{"t": 1797450900.901, "kind": "interrupt.clip", "seconds": 2.67}
+{"t": 1797450900.98, "kind": "stt.clip", "ms": 78, "text": "Cat is on the stove, and."}
+{"t": 1797450900.98, "kind": "interrupt.discard", "text": "Cat is on the stove, and."}
+{"t": 1797450900.98, "kind": "state", "state": "LISTENING"}
+{"t": 1797450905.926, "kind": "eou.query", "p_true": 0.7114, "wall_ms": 14.4, "threshold": 0.5}
+{"t": 1797450905.926, "kind": "turn.commit", "source": "eou", "silence_ms": 449}
+{"t": 1797450905.927, "kind": "recorder.clip", "seconds": 2.25, "captured": 4.89}
+{"t": 1797450906.072, "kind": "stt.clip", "ms": 56, "text": "That's funny."}
+{"t": 1797450906.072, "kind": "turn.heard", "text": "That's funny."}
+{"t": 1797450906.072, "kind": "state", "state": "THINKING"}
+{"t": 1797450906.103, "kind": "chat.first_token", "ms": 31}
+{"t": 1797450906.201, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450906.61, "kind": "interrupt.detect", "p_true": 0.2954, "window_s": 1.0, "streak": 0}
+{"t": 1797450907.14, "kind": "interrupt.detect", "p_true": 0.9173, "window_s": 1.0, "streak": 1}
+{"t": 1797450907.262, "kind": "tts.chunk", "ms": 1061, "text": "I guess some of us are just better at repetition than others", "deltas": 8, "ttft_ms": 135.451}
+{"t": 1797450907.262, "kind": "chat.chunk", "index": 0, "text": "I guess some of us are just better at repetition than others, huh?"}
+{"t": 1797450907.667, "kind": "interrupt.detect", "p_true": 0.1505, "window_s": 1.0, "streak": 0}
+{"t": 1797450907.824, "kind": "tts.chunk", "ms": 561, "text": "What do think about the situation?", "deltas": 5, "ttft_ms": 93.4883}
+{"t": 1797450907.824, "kind": "chat.chunk", "index": 1, "text": "What do *you* think about the situation?"}
+{"t": 1797450907.824, "kind": "stream.complete", "complete": true}
+{"t": 1797450908.184, "kind": "interrupt.detect", "p_true": 0.1697, "window_s": 1.0, "streak": 0}
+{"t": 1797450908.702, "kind": "interrupt.detect", "p_true": 0.0409, "window_s": 1.0, "streak": 0}
+{"t": 1797450909.219, "kind": "interrupt.detect", "p_true": 0.0231, "window_s": 1.0, "streak": 0}
+{"t": 1797450909.737, "kind": "interrupt.detect", "p_true": 0.0681, "window_s": 1.0, "streak": 0}
+{"t": 1797450910.255, "kind": "interrupt.detect", "p_true": 0.0499, "window_s": 1.0, "streak": 0}
+{"t": 1797450910.438, "kind": "speaking", "ms": 4366, "total_ms": 9458}
+{"t": 1797450910.439, "kind": "interrupt.clip", "seconds": 2.52}
+{"t": 1797450910.523, "kind": "stt.clip", "ms": 85, "text": "That's a good point, but that's another point."}
+{"t": 1797450910.523, "kind": "interrupt.discard", "text": "That's a good point, but that's another point."}
+{"t": 1797450910.524, "kind": "state", "state": "LISTENING"}
