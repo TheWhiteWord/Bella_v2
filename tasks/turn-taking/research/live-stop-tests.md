@@ -30,11 +30,12 @@ attribution, EOU tuning) is parked until the stop cases are settled.
 
 | Run | Case | Date | Result | Latency | Verdict | Fix | Status |
 |-----|------|------|--------|---------|---------|-----|--------|
-| 1 | A | | | | | | pending |
-| 2 | B | | | | | | pending |
-| 3 | C | | | | | | pending |
-| 4 | D | | | | | | pending |
-| 5 | E | | | | | | pending |
+| 1 | A | 2026-12-17 | 1 take: streak fire (p 0.875/0.943), promote took full utterance, next turn normal | ~1.5 s from onset | PASS | none | done |
+| 2 | A-variant | | | | | | pending |
+| 3 | B | | | | | | pending |
+| 4 | C | | | | | | pending |
+| 5 | D | | | | | | pending |
+| 6 | E | | | | | | pending |
 
 ## Prior evidence (sessions 1-7, NOT focused runs — context only)
 

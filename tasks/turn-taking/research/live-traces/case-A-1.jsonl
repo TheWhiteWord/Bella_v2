@@ -1,0 +1,60 @@
+{"t": 1797449896.265, "kind": "state", "state": "WARMUP"}
+{"t": 1797449896.46, "kind": "warmup.jev", "ms": 63, "model": "qwen_audio_jev"}
+{"t": 1797449896.526, "kind": "stt.clip", "ms": 133, "text": "I."}
+{"t": 1797449896.526, "kind": "warmup.stt", "ms": 133, "model": "qwen3_asr_gpu"}
+{"t": 1797449896.667, "kind": "warmup.chat", "ms": 397, "model": "Gemma-4-E2B"}
+{"t": 1797449897.195, "kind": "tts.chunk", "ms": 929, "text": "TTS system initialized.", "deltas": 6, "ttft_ms": 209.836}
+{"t": 1797449897.195, "kind": "warmup.tts", "ms": 929, "model": "qwen3_tts"}
+{"t": 1797449899.231, "kind": "tts.chunk", "ms": 1033, "text": "Voice Assistant ready! Start speaking when ready.", "deltas": 8, "ttft_ms": 99.275}
+{"t": 1797449901.383, "kind": "state", "state": "LISTENING"}
+{"t": 1797449912.298, "kind": "eou.query", "p_true": 0.0001, "wall_ms": 19.6, "threshold": 0.5}
+{"t": 1797449912.701, "kind": "eou.query", "p_true": 0.0, "wall_ms": 17.8, "threshold": 0.5}
+{"t": 1797449913.828, "kind": "eou.query", "p_true": 0.0009, "wall_ms": 13.4, "threshold": 0.5}
+{"t": 1797449916.135, "kind": "eou.query", "p_true": 0.229, "wall_ms": 13.5, "threshold": 0.5}
+{"t": 1797449916.537, "kind": "eou.query", "p_true": 0.985, "wall_ms": 14.1, "threshold": 0.5}
+{"t": 1797449916.537, "kind": "turn.commit", "source": "eou", "silence_ms": 834}
+{"t": 1797449916.538, "kind": "recorder.clip", "seconds": 7.71, "captured": 15.06}
+{"t": 1797449916.697, "kind": "stt.clip", "ms": 102, "text": "Please, do you know a good short joke?"}
+{"t": 1797449916.697, "kind": "turn.heard", "text": "Please, do you know a good short joke?"}
+{"t": 1797449916.698, "kind": "state", "state": "THINKING"}
+{"t": 1797449916.735, "kind": "chat.first_token", "ms": 37}
+{"t": 1797449916.819, "kind": "state", "state": "SPEAKING"}
+{"t": 1797449917.223, "kind": "interrupt.detect", "p_true": 0.0357, "window_s": 1.0, "streak": 0}
+{"t": 1797449917.653, "kind": "tts.chunk", "ms": 834, "text": "Oh yeah, I've got plenty of those lying around.", "deltas": 6, "ttft_ms": 171.988}
+{"t": 1797449917.653, "kind": "chat.chunk", "index": 0, "text": "Oh yeah, I've got plenty of those lying around."}
+{"t": 1797449917.752, "kind": "interrupt.detect", "p_true": 0.0637, "window_s": 1.0, "streak": 0}
+{"t": 1797449918.285, "kind": "interrupt.detect", "p_true": 0.1312, "window_s": 1.0, "streak": 0}
+{"t": 1797449918.817, "kind": "interrupt.detect", "p_true": 0.875, "window_s": 1.0, "streak": 1}
+{"t": 1797449918.947, "kind": "tts.chunk", "ms": 1292, "text": "What kind of humor are we aiming for here, dark or just plai", "deltas": 9, "ttft_ms": 109.415}
+{"t": 1797449918.947, "kind": "chat.chunk", "index": 1, "text": "What kind of humor are we aiming for here, dark or just plain silly?"}
+{"t": 1797449918.947, "kind": "stream.complete", "complete": true}
+{"t": 1797449919.336, "kind": "interrupt.detect", "p_true": 0.9429, "window_s": 1.0, "streak": 2}
+{"t": 1797449919.336, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 1, "trigger": "streak"}
+{"t": 1797449920.338, "kind": "interrupt.promote", "silent_s": 0.0}
+{"t": 1797449920.339, "kind": "state", "state": "LISTENING"}
+{"t": 1797449923.324, "kind": "eou.query", "p_true": 0.9998, "wall_ms": 16.4, "threshold": 0.5}
+{"t": 1797449923.324, "kind": "turn.commit", "source": "eou", "silence_ms": 431}
+{"t": 1797449923.324, "kind": "recorder.clip", "seconds": 4.98, "captured": 6.57}
+{"t": 1797449923.458, "kind": "stt.clip", "ms": 98, "text": "Now actually, make it a a medium length joke, please."}
+{"t": 1797449923.458, "kind": "turn.heard", "text": "Now actually, make it a a medium length joke, please."}
+{"t": 1797449923.459, "kind": "state", "state": "THINKING"}
+{"t": 1797449923.49, "kind": "chat.first_token", "ms": 31}
+{"t": 1797449923.593, "kind": "state", "state": "SPEAKING"}
+{"t": 1797449923.997, "kind": "interrupt.detect", "p_true": 0.0569, "window_s": 1.0, "streak": 0}
+{"t": 1797449924.528, "kind": "interrupt.detect", "p_true": 0.0555, "window_s": 1.0, "streak": 0}
+{"t": 1797449924.933, "kind": "tts.chunk", "ms": 1339, "text": "Alright, how about this one: Why don't scientists trust atom", "deltas": 9, "ttft_ms": 107.534}
+{"t": 1797449924.933, "kind": "chat.chunk", "index": 0, "text": "Alright, how about this one: Why don't scientists trust atoms?"}
+{"t": 1797449925.056, "kind": "interrupt.detect", "p_true": 0.0874, "window_s": 1.0, "streak": 0}
+{"t": 1797449925.522, "kind": "tts.chunk", "ms": 588, "text": "Because they make up everything!", "deltas": 5, "ttft_ms": 94.8939}
+{"t": 1797449925.523, "kind": "chat.chunk", "index": 1, "text": "Because they make up everything!"}
+{"t": 1797449925.523, "kind": "stream.complete", "complete": true}
+{"t": 1797449925.574, "kind": "interrupt.detect", "p_true": 0.024, "window_s": 1.0, "streak": 0}
+{"t": 1797449926.092, "kind": "interrupt.detect", "p_true": 0.0295, "window_s": 1.0, "streak": 0}
+{"t": 1797449926.611, "kind": "interrupt.detect", "p_true": 0.1691, "window_s": 1.0, "streak": 0}
+{"t": 1797449927.131, "kind": "interrupt.detect", "p_true": 0.0757, "window_s": 1.0, "streak": 0}
+{"t": 1797449927.65, "kind": "interrupt.detect", "p_true": 0.0882, "window_s": 1.0, "streak": 0}
+{"t": 1797449928.169, "kind": "interrupt.detect", "p_true": 0.0627, "window_s": 1.0, "streak": 0}
+{"t": 1797449928.688, "kind": "interrupt.detect", "p_true": 0.2507, "window_s": 1.0, "streak": 0}
+{"t": 1797449929.213, "kind": "interrupt.detect", "p_true": 0.0395, "window_s": 1.0, "streak": 0}
+{"t": 1797449929.384, "kind": "speaking", "ms": 5925, "total_ms": 9045}
+{"t": 1797449929.384, "kind": "state", "state": "LISTENING"}
