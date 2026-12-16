@@ -863,21 +863,21 @@ def collect(args) -> int:
             continue
         rolled = {name: rollup(name, ans, sheet.parent)
                    for name, ans in evaluators.items()}
-        # agreement between evaluator pairs — the 'does it match'
-        names = sorted(rolled)
+        # agreement between evaluator pairs — the 'does it match'.
+        # Computed over the FLAT per-answer dicts (test, sample, unit),
+        # not the rollups: every individual answer must match.
+        names = sorted(evaluators)
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
-                a, b = rolled[names[i]], rolled[names[j]]
+                a, b = evaluators[names[i]], evaluators[names[j]]
                 keys = set(a) & set(b)
                 if not keys:
                     continue
-                agree = sum(1 for k in keys
-                            if sorted(a[k])[0] == sorted(b[k])[0])
+                agree = sum(1 for k in keys if a[k] == b[k])
                 print(f"  agreement {names[i]} vs {names[j]}: "
                       f"{agree}/{len(keys)} ({100 * agree / len(keys):.0f}%)")
                 for unit in sorted({k[2] for k in keys}):
                     uk = [k for k in keys if k[2] == unit]
-                    u_agree = sum(1 for k in uk
-                                  if sorted(a[k])[0] == sorted(b[k])[0])
+                    u_agree = sum(1 for k in uk if a[k] == b[k])
                     print(f"    {unit:20s} {u_agree}/{len(uk)}")
     return 0

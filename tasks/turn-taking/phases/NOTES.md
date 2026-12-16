@@ -836,3 +836,14 @@ are PH5's; the offline seams pin everything PH5 will observe.
     judges read lenient vs the agent's earlier baseline read of the
     same test set (Gemma 81%). Human ground truth remains the
     calibrator; unit-level differences live in the reports.
+
+### PH5 (agreement bug fixed, 2026-12-18)
+
+- collect()'s evaluator agreement was computed over the per-unit
+  ROLLUPS after the refactor (compared one list element per unit —
+  the "12/12" figures were meaningless). Fixed: agreement is now
+  over the flat (test, sample, unit) answers — every individual
+  answer must match. True qwen-judge vs jev agreement on the clean
+  run: Lexi 161/162 (99%), Qwen3 155/162 (96%), LFM2.5 155/162 (96%).
+  The two machine evaluators converge tightly; the deciding round
+  remains the human ground truth.
