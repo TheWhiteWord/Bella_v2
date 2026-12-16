@@ -1,0 +1,126 @@
+{"t": 1797449981.819, "kind": "state", "state": "WARMUP"}
+{"t": 1797449982.014, "kind": "warmup.jev", "ms": 60, "model": "qwen_audio_jev"}
+{"t": 1797449982.073, "kind": "stt.clip", "ms": 124, "text": "I."}
+{"t": 1797449982.073, "kind": "warmup.stt", "ms": 124, "model": "qwen3_asr_gpu"}
+{"t": 1797449982.165, "kind": "warmup.chat", "ms": 341, "model": "Gemma-4-E2B"}
+{"t": 1797449982.764, "kind": "tts.chunk", "ms": 944, "text": "TTS system initialized.", "deltas": 6, "ttft_ms": 209.853}
+{"t": 1797449982.764, "kind": "warmup.tts", "ms": 945, "model": "qwen3_tts"}
+{"t": 1797449984.712, "kind": "tts.chunk", "ms": 945, "text": "Voice Assistant ready! Start speaking when ready.", "deltas": 7, "ttft_ms": 98.9785}
+{"t": 1797449985.713, "kind": "state", "state": "LISTENING"}
+{"t": 1797449993.895, "kind": "eou.query", "p_true": 0.9578, "wall_ms": 16.9, "threshold": 0.5}
+{"t": 1797449993.895, "kind": "turn.commit", "source": "eou", "silence_ms": 432}
+{"t": 1797449993.896, "kind": "recorder.clip", "seconds": 4.14, "captured": 8.1}
+{"t": 1797449994.079, "kind": "stt.clip", "ms": 103, "text": "Hey Bella, can you tell me a short story about a cat?"}
+{"t": 1797449994.079, "kind": "turn.heard", "text": "Hey Bella, can you tell me a short story about a cat?"}
+{"t": 1797449994.08, "kind": "state", "state": "THINKING"}
+{"t": 1797449994.116, "kind": "chat.first_token", "ms": 36}
+{"t": 1797449994.208, "kind": "state", "state": "SPEAKING"}
+{"t": 1797449994.62, "kind": "interrupt.detect", "p_true": 0.0986, "window_s": 1.0, "streak": 0}
+{"t": 1797449995.162, "kind": "interrupt.detect", "p_true": 0.0249, "window_s": 1.0, "streak": 0}
+{"t": 1797449995.7, "kind": "interrupt.detect", "p_true": 0.0965, "window_s": 1.0, "streak": 0}
+{"t": 1797449996.238, "kind": "interrupt.detect", "p_true": 0.0196, "window_s": 1.0, "streak": 0}
+{"t": 1797449996.768, "kind": "interrupt.detect", "p_true": 0.0175, "window_s": 1.0, "streak": 0}
+{"t": 1797449996.949, "kind": "tts.chunk", "ms": 2741, "text": "Oh, for goodness sake, another tale of a feline overlord.", "deltas": 8, "ttft_ms": 156.615}
+{"t": 1797449996.949, "kind": "chat.chunk", "index": 0, "text": "Oh, for goodness sake, another tale of a feline overlord."}
+{"t": 1797449997.301, "kind": "interrupt.detect", "p_true": 0.0552, "window_s": 1.0, "streak": 0}
+{"t": 1797449997.836, "kind": "interrupt.detect", "p_true": 0.0456, "window_s": 1.0, "streak": 0}
+{"t": 1797449998.365, "kind": "interrupt.detect", "p_true": 0.0698, "window_s": 1.0, "streak": 0}
+{"t": 1797449998.887, "kind": "interrupt.detect", "p_true": 0.0508, "window_s": 1.0, "streak": 0}
+{"t": 1797449998.981, "kind": "tts.chunk", "ms": 2030, "text": "Fine, let's see if I can conjure up some inspiration from my", "deltas": 9, "ttft_ms": 153.27}
+{"t": 1797449998.981, "kind": "chat.chunk", "index": 1, "text": "Fine, let's see if I can conjure up some inspiration from my vast digital archiv"}
+{"t": 1797449999.409, "kind": "interrupt.detect", "p_true": 0.7012, "window_s": 1.0, "streak": 1}
+{"t": 1797449999.937, "kind": "interrupt.detect", "p_true": 0.117, "window_s": 1.0, "streak": 0}
+{"t": 1797450000.459, "kind": "interrupt.detect", "p_true": 0.0257, "window_s": 1.0, "streak": 0}
+{"t": 1797450000.998, "kind": "interrupt.detect", "p_true": 0.0583, "window_s": 1.0, "streak": 0}
+{"t": 1797450001.056, "kind": "tts.chunk", "ms": 2073, "text": "There once was a tabby cat named Whiskers who believed himse", "deltas": 13, "ttft_ms": 94.6818}
+{"t": 1797450001.056, "kind": "chat.chunk", "index": 2, "text": "There once was a tabby cat named Whiskers who believed himself to be the most im"}
+{"t": 1797450001.539, "kind": "interrupt.detect", "p_true": 0.0844, "window_s": 1.0, "streak": 0}
+{"t": 1797450002.061, "kind": "interrupt.detect", "p_true": 0.7692, "window_s": 1.0, "streak": 1}
+{"t": 1797450002.591, "kind": "interrupt.detect", "p_true": 0.9282, "window_s": 1.0, "streak": 2}
+{"t": 1797450002.591, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 1, "trigger": "streak"}
+{"t": 1797450002.592, "kind": "turn.remainder", "text": "Oh, for goodness sake, another tale of a feline overlord. Fine, let's see if I can conjure up some inspiration from my vast digital archives.\n\nThere once was a tabby cat named Whiskers who believed himself to be the most important creature in the entire universe. His days were filled with napping on sunbeams, demanding attention with his meows and chirps, and generally ignoring all other forms of life. One"}
+{"t": 1797450002.592, "kind": "stream.complete", "complete": false}
+{"t": 1797450002.592, "kind": "interrupt.promote", "silent_s": 0.0}
+{"t": 1797450002.592, "kind": "state", "state": "LISTENING"}
+{"t": 1797450003.815, "kind": "eou.query", "p_true": 0.975, "wall_ms": 16.4, "threshold": 0.5}
+{"t": 1797450003.815, "kind": "turn.commit", "source": "eou", "silence_ms": 454}
+{"t": 1797450003.816, "kind": "recorder.clip", "seconds": 2.55, "captured": 9.21}
+{"t": 1797450003.986, "kind": "stt.clip", "ms": 86, "text": "Hold on one second. I'm getting a call."}
+{"t": 1797450003.986, "kind": "turn.heard", "text": "Hold on one second. I'm getting a call."}
+{"t": 1797450003.987, "kind": "state", "state": "THINKING"}
+{"t": 1797450004.022, "kind": "chat.first_token", "ms": 35}
+{"t": 1797450004.156, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450004.532, "kind": "interrupt.detect", "p_true": 0.3062, "window_s": 1.0, "streak": 0}
+{"t": 1797450005.065, "kind": "interrupt.detect", "p_true": 0.0578, "window_s": 1.0, "streak": 0}
+{"t": 1797450005.596, "kind": "interrupt.detect", "p_true": 0.0569, "window_s": 1.0, "streak": 0}
+{"t": 1797450005.816, "kind": "tts.chunk", "ms": 1660, "text": "Whiskers, naturally, had no idea how wrong he was about bein", "deltas": 9, "ttft_ms": 157.4}
+{"t": 1797450005.817, "kind": "chat.chunk", "index": 0, "text": "Whiskers, naturally, had no idea how wrong he was about being the boss of everyt"}
+{"t": 1797450006.119, "kind": "interrupt.detect", "p_true": 0.0377, "window_s": 1.0, "streak": 0}
+{"t": 1797450006.648, "kind": "interrupt.detect", "p_true": 0.23, "window_s": 1.0, "streak": 0}
+{"t": 1797450007.171, "kind": "interrupt.detect", "p_true": 0.0708, "window_s": 1.0, "streak": 0}
+{"t": 1797450007.519, "kind": "tts.chunk", "ms": 1700, "text": "He spent his days demanding tuna at 3 AM and batting around ", "deltas": 11, "ttft_ms": 94.7152}
+{"t": 1797450007.519, "kind": "chat.chunk", "index": 1, "text": "He spent his days demanding tuna at 3 AM and batting around dust bunnies like th"}
+{"t": 1797450007.696, "kind": "interrupt.detect", "p_true": 0.0388, "window_s": 1.0, "streak": 0}
+{"t": 1797450008.226, "kind": "interrupt.detect", "p_true": 0.0594, "window_s": 1.0, "streak": 0}
+{"t": 1797450008.753, "kind": "interrupt.detect", "p_true": 0.1087, "window_s": 1.0, "streak": 0}
+{"t": 1797450009.275, "kind": "interrupt.detect", "p_true": 0.0967, "window_s": 1.0, "streak": 0}
+{"t": 1797450009.803, "kind": "interrupt.detect", "p_true": 0.0471, "window_s": 1.0, "streak": 0}
+{"t": 1797450010.35, "kind": "interrupt.detect", "p_true": 0.1185, "window_s": 1.0, "streak": 0}
+{"t": 1797450010.754, "kind": "tts.chunk", "ms": 3231, "text": "One day, a small mouse named Squeaky stumbled into Whiskers'", "deltas": 18, "ttft_ms": 95.482}
+{"t": 1797450010.754, "kind": "chat.chunk", "index": 2, "text": "One day, a small mouse named Squeaky stumbled into Whiskers' lair, accidentally "}
+{"t": 1797450010.754, "kind": "stream.complete", "complete": true}
+{"t": 1797450010.868, "kind": "interrupt.detect", "p_true": 0.1029, "window_s": 1.0, "streak": 0}
+{"t": 1797450011.386, "kind": "interrupt.detect", "p_true": 0.2012, "window_s": 1.0, "streak": 0}
+{"t": 1797450011.905, "kind": "interrupt.detect", "p_true": 0.0668, "window_s": 1.0, "streak": 0}
+{"t": 1797450012.424, "kind": "interrupt.detect", "p_true": 0.0485, "window_s": 1.0, "streak": 0}
+{"t": 1797450012.943, "kind": "interrupt.detect", "p_true": 0.037, "window_s": 1.0, "streak": 0}
+{"t": 1797450013.463, "kind": "interrupt.detect", "p_true": 0.0567, "window_s": 1.0, "streak": 0}
+{"t": 1797450013.985, "kind": "interrupt.detect", "p_true": 0.0567, "window_s": 1.0, "streak": 0}
+{"t": 1797450014.512, "kind": "interrupt.detect", "p_true": 0.0457, "window_s": 1.0, "streak": 0}
+{"t": 1797450015.032, "kind": "interrupt.detect", "p_true": 0.0559, "window_s": 1.0, "streak": 0}
+{"t": 1797450015.553, "kind": "interrupt.detect", "p_true": 0.2651, "window_s": 1.0, "streak": 0}
+{"t": 1797450016.072, "kind": "interrupt.detect", "p_true": 0.8905, "window_s": 1.0, "streak": 1}
+{"t": 1797450016.592, "kind": "interrupt.detect", "p_true": 0.986, "window_s": 1.0, "streak": 2}
+{"t": 1797450016.592, "kind": "interrupt.commit", "detector_model": "jev", "epoch": 3, "trigger": "streak"}
+{"t": 1797450017.594, "kind": "interrupt.promote", "silent_s": 0.0}
+{"t": 1797450017.594, "kind": "state", "state": "LISTENING"}
+{"t": 1797450021.033, "kind": "eou.query", "p_true": 0.992, "wall_ms": 18.5, "threshold": 0.5}
+{"t": 1797450021.033, "kind": "turn.commit", "source": "eou", "silence_ms": 434}
+{"t": 1797450021.034, "kind": "recorder.clip", "seconds": 5.64, "captured": 11.4}
+{"t": 1797450021.26, "kind": "stt.clip", "ms": 140, "text": "Hold on, hold on. I'm getting a call on my on my phone. Just hold there."}
+{"t": 1797450021.26, "kind": "turn.heard", "text": "Hold on, hold on. I'm getting a call on my on my phone. Just hold there."}
+{"t": 1797450021.261, "kind": "state", "state": "THINKING"}
+{"t": 1797450021.333, "kind": "chat.first_token", "ms": 73}
+{"t": 1797450021.48, "kind": "state", "state": "SPEAKING"}
+{"t": 1797450021.803, "kind": "interrupt.detect", "p_true": 0.059, "window_s": 1.0, "streak": 0}
+{"t": 1797450022.329, "kind": "interrupt.detect", "p_true": 0.0473, "window_s": 1.0, "streak": 0}
+{"t": 1797450022.86, "kind": "interrupt.detect", "p_true": 0.0465, "window_s": 1.0, "streak": 0}
+{"t": 1797450023.281, "kind": "tts.chunk", "ms": 1801, "text": "Oh no, not another one of those melodramatic tales about cat", "deltas": 10, "ttft_ms": 155.073}
+{"t": 1797450023.281, "kind": "chat.chunk", "index": 0, "text": "Oh no, not another one of those melodramatic tales about cats being dethroned by"}
+{"t": 1797450023.382, "kind": "interrupt.detect", "p_true": 0.048, "window_s": 1.0, "streak": 0}
+{"t": 1797450023.905, "kind": "interrupt.detect", "p_true": 0.071, "window_s": 1.0, "streak": 0}
+{"t": 1797450024.428, "kind": "interrupt.detect", "p_true": 0.0553, "window_s": 1.0, "streak": 0}
+{"t": 1797450024.949, "kind": "interrupt.detect", "p_true": 0.0854, "window_s": 1.0, "streak": 0}
+{"t": 1797450025.069, "kind": "tts.chunk", "ms": 1785, "text": "What's got you so preoccupied? Is it someone trying to convi", "deltas": 11, "ttft_ms": 112.084}
+{"t": 1797450025.069, "kind": "chat.chunk", "index": 1, "text": "What's got you so preoccupied? Is it someone trying to convince you that your ca"}
+{"t": 1797450025.481, "kind": "interrupt.detect", "p_true": 0.2852, "window_s": 1.0, "streak": 0}
+{"t": 1797450025.512, "kind": "tts.chunk", "ms": 443, "text": "Spill the tea.", "deltas": 5, "ttft_ms": 91.2959}
+{"t": 1797450025.512, "kind": "chat.chunk", "index": 2, "text": "Spill the tea."}
+{"t": 1797450025.513, "kind": "stream.complete", "complete": true}
+{"t": 1797450025.999, "kind": "interrupt.detect", "p_true": 0.1779, "window_s": 1.0, "streak": 0}
+{"t": 1797450026.517, "kind": "interrupt.detect", "p_true": 0.0617, "window_s": 1.0, "streak": 0}
+{"t": 1797450027.034, "kind": "interrupt.detect", "p_true": 0.0746, "window_s": 1.0, "streak": 0}
+{"t": 1797450027.552, "kind": "interrupt.detect", "p_true": 0.0935, "window_s": 1.0, "streak": 0}
+{"t": 1797450028.072, "kind": "interrupt.detect", "p_true": 0.1595, "window_s": 1.0, "streak": 0}
+{"t": 1797450028.59, "kind": "interrupt.detect", "p_true": 0.0468, "window_s": 1.0, "streak": 0}
+{"t": 1797450029.108, "kind": "interrupt.detect", "p_true": 0.0214, "window_s": 1.0, "streak": 0}
+{"t": 1797450029.625, "kind": "interrupt.detect", "p_true": 0.048, "window_s": 1.0, "streak": 0}
+{"t": 1797450030.142, "kind": "interrupt.detect", "p_true": 0.0611, "window_s": 1.0, "streak": 0}
+{"t": 1797450030.667, "kind": "interrupt.detect", "p_true": 0.0351, "window_s": 1.0, "streak": 0}
+{"t": 1797450031.186, "kind": "interrupt.detect", "p_true": 0.0467, "window_s": 1.0, "streak": 0}
+{"t": 1797450031.705, "kind": "interrupt.detect", "p_true": 0.0796, "window_s": 1.0, "streak": 0}
+{"t": 1797450032.224, "kind": "interrupt.detect", "p_true": 0.0563, "window_s": 1.0, "streak": 0}
+{"t": 1797450032.742, "kind": "interrupt.detect", "p_true": 0.1877, "window_s": 1.0, "streak": 0}
+{"t": 1797450033.263, "kind": "interrupt.detect", "p_true": 0.0508, "window_s": 1.0, "streak": 0}
+{"t": 1797450033.781, "kind": "interrupt.detect", "p_true": 0.3607, "window_s": 1.0, "streak": 0}
+{"t": 1797450034.3, "kind": "interrupt.detect", "p_true": 0.1445, "window_s": 1.0, "streak": 0}
