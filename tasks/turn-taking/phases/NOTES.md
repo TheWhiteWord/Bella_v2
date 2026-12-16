@@ -894,3 +894,18 @@ are PH5's; the offline seams pin everything PH5 will observe.
   the method is derivable without filename conventions; collect()
   now writes one `scores.json` per model (machine evaluator; the
   human ground truth stays in review.md).
+
+### PH5 (technical report wired into human_result, 2026-12-18)
+
+- The technical suite gets the same human-readable treatment:
+  `--report` now dispatches per suite (any suite module exposing
+  report()/collect()), and technical.py renders its STORED results —
+  no rerun — into `evaluation/human_result/technical.html`: one
+  comparison table over all measured models (params, cold boot,
+  ttft median/max, decode tok/s, vram with a bar vs total GPU) plus
+  a what-is-measured legend. One page, not per model: technical
+  facts are comparative.
+- Shared report style extracted to `evaluation/llm/report_style.py`
+  (REPORT_CSS + bar + human_dir); behavioral.py now imports it
+  instead of defining its own copy (behavioral reports regenerated
+  and verified unchanged).

@@ -87,8 +87,10 @@ async def main():
                     help="behavioral: aggregate every evaluator's answers "
                          "into compliance matrices (no model needed)")
     ap.add_argument("--report", action="store_true",
-                    help="behavioral: write a deterministic score report "
-                         "per model per evaluator (no model needed)")
+                    help="write the deterministic HTML report into "
+                         "evaluation/human_result/ from the stored "
+                         "results (technical: model comparison; "
+                         "behavioral: score report; no model run)")
     ap.add_argument("--first-stage", default="none",
                     type=str.lower, choices=("none", "jev", "llm"),
                     help="behavioral: who answers the judge questions "
@@ -118,15 +120,24 @@ async def main():
         return await module.llm_assessment(args)
 
     if args.collect or args.report:
+        # dispatch to whichever loaded suite exposes the hook:
+        # technical -> report, behavioral -> collect + report
         import importlib.util
-        module_path = EVAL_ROOT / args.type / "behavioral.py"
-        spec = importlib.util.spec_from_file_location(
-            f"evaluation.{args.type}.behavioral", module_path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        if args.collect:
-            return module.collect(args)
-        return module.report(args)
+        suites = (args.suite,) if args.suite != "all" else SUITES
+        status = 0
+        for suite in suites:
+            module_path = EVAL_ROOT / args.type / f"{suite}.py"
+            if not module_path.exists():
+                continue
+            spec = importlib.util.spec_from_file_location(
+                f"evaluation.{args.type}.{suite}", module_path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if args.collect and hasattr(module, "collect"):
+                status = module.collect(args) or status
+            if args.report and hasattr(module, "report"):
+                status = module.report(args) or status
+        return status
 
     registry = load_registry(args.type)
     if not registry:

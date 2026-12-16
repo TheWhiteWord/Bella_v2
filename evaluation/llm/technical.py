@@ -16,9 +16,11 @@ Measures, per model, against the llama-swap plane (localhost:8080):
                 context), plus total GPU memory.
 
 Results: evaluation/llm/results/technical/<model>.json and a printed
-summary. Boot requires the model NOT to be resident: pass --cold to
-make the entry point kill a resident child first (llama-swap reloads
-on the next request).
+summary. --report (no model run needed) renders every stored result
+into the human-readable comparison page
+evaluation/human_result/technical.html. Boot requires the model NOT
+to be resident: pass --cold to make the entry point kill a resident
+child first (llama-swap reloads on the next request).
 """
 import json
 import re
@@ -185,3 +187,78 @@ async def run(model: str, args) -> dict:
 
     (RESULTS_DIR / f"{model}.json").write_text(json.dumps(out, indent=1))
     return out
+
+
+def report(args) -> int:
+    """Write the technical report to evaluation/human_result/.
+
+    Deterministic, no LLM and no model run: the stored JSON results
+    re-presented for direct visual reading — one comparison table
+    over every measured model, then a note on what each metric
+    means. One page for all models: technical facts are comparative.
+    """
+    import html as H
+    import sys
+    sys.path.insert(0, str(HERE))
+    from report_style import REPORT_CSS, bar, human_dir
+
+    stored = sorted(RESULTS_DIR.glob("*.json"))
+    if not stored:
+        print("no technical results found under", RESULTS_DIR)
+        return 1
+    docs = [json.loads(p.read_text()) for p in stored]
+
+    def fmt(v, unit=""):
+        return "—" if v is None else f"{v}{unit}"
+
+    page = ["<h1>Technical report</h1>",
+            "<p class='sub'>machine facts, no opinions — measured "
+            "against the llama-swap plane (localhost:8080), reasoning "
+            "suppressed exactly like the app</p>",
+            "<h2>Model comparison</h2>",
+            "<table class='units'>",
+            "<tr><th>model</th><th>params</th><th>boot (cold)</th>"
+            "<th>ttft median</th><th>ttft max</th><th>decode</th>"
+            "<th>vram</th></tr>"]
+    for d in docs:
+        params = ", ".join(f"{k} {v}" for k, v in
+                           sorted(d.get("params", {}).items()))
+        total = d.get("gpu_total_mib")
+        vram = d.get("vram_mib")
+        vram_cell = "—"
+        if vram is not None and total:
+            vram_cell = (bar(100 * vram / total, "#9aa5b1")
+                         + f"{vram} of {total} MiB")
+        page.append(
+            f"<tr><td><b>{H.escape(d['model'])}</b></td>"
+            f"<td>{H.escape(params)}</td>"
+            f"<td>{fmt(d.get('boot_cold_s'), ' s')}</td>"
+            f"<td>{fmt(d.get('ttft_median_s'), ' s')}</td>"
+            f"<td>{fmt(d.get('ttft_max_s'), ' s')}</td>"
+            f"<td>{fmt(d.get('gen_speed_tps'), ' tok/s')}</td>"
+            f"<td>{vram_cell}</td></tr>")
+    page.append("</table>")
+
+    page += ["<h2>What is measured</h2>",
+             "<ul class='assessment'>",
+             "<li><b>boot (cold)</b> request -> first token when "
+             "llama-swap must load the model (includes the warm "
+             "TTFT; the load itself is that minus the warm TTFT)</li>",
+             "<li><b>ttft</b> warm time-to-first-visible-token over "
+             "the streaming probes (median / max)</li>",
+             "<li><b>decode</b> warm content tokens/s over a fixed "
+             "~256-token generation</li>",
+             "<li><b>vram</b> the model's llama-server child after a "
+             "generation (weights + KV for the used context) vs total "
+             "GPU memory</li>",
+             "</ul>"]
+
+    doc = ("<html><head><meta charset='utf-8'>"
+           "<style>" + REPORT_CSS + "</style></head><body>"
+           + "".join(page) + "</body></html>")
+    out_dir = human_dir(HERE)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / "technical.html"
+    out.write_text(doc)
+    print(f"== technical: {len(docs)} models -> {out}")
+    return 0

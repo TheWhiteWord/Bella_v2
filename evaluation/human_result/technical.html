@@ -1,0 +1,28 @@
+<html><head><meta charset='utf-8'><style>
+body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;max-width:920px;margin:24px auto;padding:0 18px;color:#222;background:#fafafa}
+h1{font-size:1.5rem;margin-bottom:2px}
+h2{font-size:1.05rem;margin-top:30px;border-bottom:1px solid #ddd;padding-bottom:4px}
+.sub{color:#777;margin-top:0}
+.bar{display:inline-block;width:180px;height:14px;background:#e4e4e4;border-radius:4px;vertical-align:middle;margin:0 10px}
+.fill{height:100%;border-radius:4px}
+.overall .bar{width:320px;height:22px}
+.score{font-weight:600;font-size:1.1em}
+.grade{font-weight:800;font-size:1.15em;margin-left:8px}
+ul.assessment{list-style:none;padding-left:0}
+ul.assessment li{margin:10px 0}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;font-size:.75em;font-weight:700;margin:0 6px}
+.chip.pass{background:#58b04c}
+.chip.fail{background:#c62828}
+.note{color:#555}
+table.units{border-collapse:collapse;margin-top:8px}
+table.units td,table.units th{padding:4px 10px;border-bottom:1px solid #e4e4e4;text-align:left;font-size:.9em}
+.msg{background:#eef3ff;padding:8px 12px;border-radius:6px;margin:8px 0}
+.hist{color:#888;font-size:.9em;margin:2px 0}
+.run{margin:12px 0;padding:10px 12px;background:#fff;border:1px solid #e4e4e4;border-radius:6px}
+.reply{margin:0 0 6px 0}
+.marks{margin:0}
+.um{margin-right:12px;font-size:.85em;color:#555}
+.yes{color:#1a8a3c;font-weight:800}
+.no{color:#c62828;font-weight:800}
+.na{color:#aaa}
+</style></head><body><h1>Technical report</h1><p class='sub'>machine facts, no opinions — measured against the llama-swap plane (localhost:8080), reasoning suppressed exactly like the app</p><h2>Model comparison</h2><table class='units'><tr><th>model</th><th>params</th><th>boot (cold)</th><th>ttft median</th><th>ttft max</th><th>decode</th><th>vram</th></tr><tr><td><b>Gemma-4-E2B</b></td><td>temperature 0.7, top_p 0.9</td><td>2.3 s</td><td>0.014 s</td><td>0.015 s</td><td>149.8 tok/s</td><td><div class="bar"><div class="fill" style="width:17%;background:#9aa5b1"></div></div>2726 of 16376 MiB</td></tr><tr><td><b>bella_eval_lexi8b</b></td><td>repeat_penalty 1.0, temperature 0.8, top_p 0.9</td><td>1.44 s</td><td>0.015 s</td><td>0.016 s</td><td>112.8 tok/s</td><td><div class="bar"><div class="fill" style="width:35%;background:#9aa5b1"></div></div>5798 of 16376 MiB</td></tr><tr><td><b>bella_eval_lfm2_8b</b></td><td>repeat_penalty 1.05, temperature 0.2, top_k 80</td><td>2.47 s</td><td>0.015 s</td><td>0.016 s</td><td>337.5 tok/s</td><td><div class="bar"><div class="fill" style="width:32%;background:#9aa5b1"></div></div>5314 of 16376 MiB</td></tr><tr><td><b>bella_eval_qwen3_8b</b></td><td>min_p 0.0, repeat_penalty 1.0, temperature 0.6, top_k 20, top_p 0.95</td><td>1.45 s</td><td>0.015 s</td><td>0.016 s</td><td>108.5 tok/s</td><td><div class="bar"><div class="fill" style="width:36%;background:#9aa5b1"></div></div>5966 of 16376 MiB</td></tr></table><h2>What is measured</h2><ul class='assessment'><li><b>boot (cold)</b> request -> first token when llama-swap must load the model (includes the warm TTFT; the load itself is that minus the warm TTFT)</li><li><b>ttft</b> warm time-to-first-visible-token over the streaming probes (median / max)</li><li><b>decode</b> warm content tokens/s over a fixed ~256-token generation</li><li><b>vram</b> the model's llama-server child after a generation (weights + KV for the used context) vs total GPU memory</li></ul></body></html>

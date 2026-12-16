@@ -31,7 +31,9 @@ the warm TTFT), warm time-to-first-token over samples, decode speed
 (tok/s), and VRAM of the loaded model's llama-server child (fits the
 co-residency budget or not). Boot needs the model NOT resident: pass
 `--cold`, or run when the model is unloaded. Results:
-`llm/results/technical/<model>.json`.
+`llm/results/technical/<model>.json`; `--report` (no model run)
+renders every stored result into the comparison page
+`evaluation/human_result/technical.html`.
 
 ### behavioral — system-prompt compliance (human-evaluated)
 
