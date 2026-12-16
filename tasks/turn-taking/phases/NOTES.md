@@ -820,3 +820,19 @@ are PH5's; the offline seams pin everything PH5 will observe.
   call), and on register_shift the text judge INDEPENDENTLY agreed
   with Jev's match_moment=no — first cross-evaluator convergence data
   point on the case where Jev read 0.06-0.20.
+
+### PH5 (behavioral: full 3-model clean run, 2026-12-18)
+
+- Results wiped to a fresh slate; the three candidates run end-to-end
+  (3 samples each): generate -> Jev decisions (162/162 per model, 0
+  errors) -> Qwen3-8B judge assessment (default assessor, data in
+  models.json; qwen judged its own replies, marked self) -> reports.
+- Overall scores (yes/162):
+  - Lexi-8B: jev 151 (93%), qwen-judge 150 (93%) — EXCELLENT/EXCELLENT
+  - Qwen3-8B: jev 144 (89%), qwen-judge 143 (88%) — GOOD/GOOD
+  - LFM2.5-8B: jev 159 (98%), qwen-judge 154 (95%) — EXCELLENT/EXCELLENT
+  - Recorded, not analyzed: both machine evaluators agree tightly per
+    model (delta 1-5 answers); all scores cluster high — machine
+    judges read lenient vs the agent's earlier baseline read of the
+    same test set (Gemma 81%). Human ground truth remains the
+    calibrator; unit-level differences live in the reports.

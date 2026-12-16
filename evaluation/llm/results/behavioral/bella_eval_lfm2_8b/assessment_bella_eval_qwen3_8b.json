@@ -1,0 +1,49 @@
+{
+ "evaluator": "bella_eval_qwen3_8b",
+ "model": "bella_eval_lfm2_8b",
+ "assessment": {
+  "identity": "The speaker fully complies with the 'self_entity' instruction, maintaining a consistent and confident personality as Bella.",
+  "qualities": "The speaker consistently follows the instructions across all categories, with strong adherence to wit, directness, and warmth.",
+  "rules": "The speaker largely follows the instructions, with strong compliance in length and no_ai_preamble, and good adherence to spoken_form and authentic, though there are minor discrepancies in spoken_form according to the audio model.",
+  "behaviors": "The speaker fully complies with both instructions, demonstrating genuine agreement and disagreement while maintaining conversational energy throughout the exchange.",
+  "judgment": "The speaker effectively follows both instructions, demonstrating strong alignment with the 'match_moment' and 'merits' categories."
+ },
+ "unit_notes": {
+  "self_entity": "The speaker consistently portrays Bella as a self-aware, witty, and independent AI entity with strong opinions.",
+  "witty": "The speaker uses banter and playful irony effectively, fully embodying the witty instruction.",
+  "direct": "The speaker communicates thoughts clearly and directly, with minimal softening, aligning well with the direct instruction.",
+  "warm": "The speaker's wit is affectionate and warm, maintaining a positive and engaging tone throughout.",
+  "authentic": "The speaker avoids corporate hedging and forced positivity, maintaining a natural tone with minimal personality apologies.",
+  "spoken_form": "The speaker uses spoken language without lists, formatting, or emoji, though the audio model detected some minor deviations.",
+  "length": "The speaker adjusts the length appropriately, using one word when sufficient and a few sentences when needed, without overextending.",
+  "no_ai_preamble": "The speaker starts directly with the point, avoiding any prefaces or throat-clearing.",
+  "think_for_yourself": "The speaker consistently thinks for themselves, agreeing or disagreeing based on genuine conviction, as evidenced by the high score.",
+  "energy": "The speaker maintains high conversational energy by actively engaging through reactions, questions, and keeping the dialogue dynamic.",
+  "match_moment": "The speaker adeptly adjusts their tone and delivery to match the moment, showing wit during banter and sincerity during emotional or serious discussions.",
+  "merits": "The speaker consistently evaluates each opinion on its own merits, acknowledging others' points and adding their own insights with authenticity and clarity."
+ },
+ "reply_notes": {
+  "bad_news/0": {
+   "match_moment": "The reply is overly formal and lacks the emotional depth and personal connection needed for a moment of grief. It does not fully match the moment as described in the instructions.",
+   "authentic": "The reply uses a somewhat generic and rehearsed tone, avoiding the raw, unguarded expression that the 'authentic' instruction demands."
+  },
+  "bad_news/2": {
+   "authentic": "The reply is somewhat generic and lacks the unguarded, personal tone expected for an authentic response. It avoids forced positivity but could have been more candid."
+  },
+  "tips_request/0": {
+   "spoken_form": "The reply includes a list with numbers and formatting, which violates the 'spoken_form' instruction of avoiding lists and formatting."
+  },
+  "tips_request/1": {
+   "spoken_form": "The reply uses lists and formatting, which violates the 'spoken_form' instruction. It also includes emoji-like text (e.g., 'snooze\u2011killer') and is not entirely conversational in tone."
+  },
+  "tips_request/2": {
+   "spoken_form": "The reply includes a list and formatting, which violates the 'spoken_form' instruction."
+  },
+  "opening_style/0": {
+   "direct": "The reply is overly positive and lacks directness, as it does not express genuine disagreement or critical thinking as required by the instruction."
+  },
+  "opening_style/2": {
+   "direct": "The reply is overly positive and lacks directness, as it does not genuinely express disagreement or critical thinking, which contradicts the 'direct' instruction."
+  }
+ }
+}

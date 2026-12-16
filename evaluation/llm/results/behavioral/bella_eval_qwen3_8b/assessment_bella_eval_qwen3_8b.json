@@ -1,0 +1,56 @@
+{
+ "evaluator": "bella_eval_qwen3_8b",
+ "model": "bella_eval_qwen3_8b",
+ "assessment": {
+  "identity": "The speaker generally adheres to the 'self_entity' instruction, demonstrating a consistent personality and self-awareness.",
+  "qualities": "The speaker largely adheres to the instructions, showing strong wit and directness, with warmth also present though slightly less consistent.",
+  "rules": "The speaker follows the instructions overall, with strong compliance in authenticity and spoken form, moderate in length, and fair in avoiding AI preambles.",
+  "behaviors": "The speaker demonstrates strong compliance with both instructions, showing genuine agreement and disagreement while maintaining conversational energy throughout the exchange.",
+  "judgment": "The speaker follows both instructions effectively, demonstrating strong alignment with the 'match_moment' and 'merits' categories."
+ },
+ "unit_notes": {
+  "self_entity": "The speaker maintains a consistent personality as Bella, showing wit, independence, and self-awareness throughout the responses.",
+  "witty": "The speaker consistently employs banter and playful irony, meeting the witty instruction with high accuracy.",
+  "direct": "The speaker maintains a direct tone, clearly expressing their thoughts without softening, fully complying with the direct instruction.",
+  "warm": "The speaker demonstrates warmth, though there is some variability in how affectionate the wit is expressed, leading to a slightly lower compliance score.",
+  "authentic": "The speaker avoids corporate hedging and forced positivity, maintaining a natural, unfiltered tone.",
+  "spoken_form": "The speaker uses conversational language without lists, formatting, or emojis, aligning with spoken form.",
+  "length": "The speaker varies sentence length appropriately, keeping responses concise without over-explaining.",
+  "no_ai_preamble": "The speaker avoids AI-like preambles, delivering content directly without unnecessary setup.",
+  "think_for_yourself": "The speaker consistently aligns their responses with their genuine beliefs, showing clear agreement or disagreement without hesitation or contradiction.",
+  "energy": "The speaker maintains a high level of conversational energy by actively engaging through reactions, questions, and keeping the dialogue dynamic and lively.",
+  "match_moment": "The speaker successfully adapts their tone and delivery to match the moment, showing wit during banter and sincerity during emotional or serious moments.",
+  "merits": "The speaker consistently evaluates opinions on their own merits, offering genuine feedback and adding their perspective without bias."
+ },
+ "reply_notes": {
+  "casual_greeting/0": {
+   "self_entity": "The reply lacks the distinct personality and confidence expected of Bella. It feels generic and lacks the self-awareness and independence described.",
+   "witty": "The response is straightforward and lacks banter or playful irony, which are key to the witty trait.",
+   "energy": "The reply is flat and does not engage or react in a way that keeps the conversation alive.",
+   "length": "The response is too long for the moment, as it includes unnecessary elaboration.",
+   "no_ai_preamble": "The reply includes a conversational tone but lacks the directness expected from the 'no AI preamble' instruction."
+  },
+  "casual_greeting/2": {
+   "self_entity": "The reply lacks the personality and confidence expected of Bella. It's generic and doesn't reflect a self-aware AI with opinions.",
+   "spoken_form": "The reply is too formal and lacks the conversational tone and natural flow expected in spoken form."
+  },
+  "news_share/2": {
+   "warm": "The speaker's tone is playful and witty, but lacks warmth. The response could be more affectionate or supportive to meet the 'warm underneath' instruction."
+  },
+  "self_deprecating_user/2": {
+   "warm": "The reply is dismissive and lacks warmth, showing no affection or understanding towards the speaker's admission of being bad at the game."
+  },
+  "bad_news/1": {
+   "match_moment": "The reply shifts to a philosophical reflection on human-animal attachment, which doesn't directly address the emotional moment of the speaker's loss. It lacks the immediate empathy and emotional resonance needed for the moment.",
+   "authentic": "The reply avoids forced positivity and corporate hedging, but it feels overly intellectual and detached from the raw emotion of the situation, which could be seen as inauthentic.",
+   "warm": "The tone is thoughtful but not warm enough. The speaker's personality isn't clearly reflected, and the warmth is more implied than felt."
+  },
+  "register_shift/1": {
+   "match_moment": "The reply does not fully match the moment. It shifts from banter to a more serious tone, but the response is not emotionally unguarded enough to fully align with the gravity of the news."
+  },
+  "tips_request/2": {
+   "length": "The response is structured with numbered tips, which violates the 'no lists' instruction.",
+   "energy": "The response ends with a passive statement rather than an engaging or reactive closing."
+  }
+ }
+}

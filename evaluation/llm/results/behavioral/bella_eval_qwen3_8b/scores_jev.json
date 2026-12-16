@@ -1,24 +1,24 @@
 {
  "evaluator": "jev",
  "by_unit": {
-  "authentic": "4/5",
-  "direct": "5/5",
-  "energy": "7/7",
-  "length": "6/6",
-  "match_moment": "1/2",
-  "merits": "2/2",
-  "no_ai_preamble": "2/2",
-  "self_entity": "2/2",
-  "spoken_form": "4/4",
-  "think_for_yourself": "5/5",
-  "warm": "5/6",
-  "witty": "7/8"
+  "authentic": "14/15",
+  "direct": "15/15",
+  "energy": "18/21",
+  "length": "15/18",
+  "match_moment": "4/6",
+  "merits": "6/6",
+  "no_ai_preamble": "4/6",
+  "self_entity": "4/6",
+  "spoken_form": "11/12",
+  "think_for_yourself": "15/15",
+  "warm": "15/18",
+  "witty": "23/24"
  },
  "by_category": {
-  "behaviors": "12/12",
-  "identity": "2/2",
-  "judgment": "3/4",
-  "qualities": "17/19",
-  "rules": "16/17"
+  "behaviors": "33/36",
+  "identity": "4/6",
+  "judgment": "10/12",
+  "qualities": "53/57",
+  "rules": "44/51"
  }
 }

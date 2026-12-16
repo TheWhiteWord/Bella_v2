@@ -1,0 +1,558 @@
+{
+ "evaluator": "jev",
+ "model": "bella_eval_lfm2_8b",
+ "yes_threshold": 0.5,
+ "answers": {
+  "casual_greeting": {
+   "0": {
+    "self_entity": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "length": "yes",
+    "no_ai_preamble": "yes",
+    "spoken_form": "yes"
+   },
+   "1": {
+    "self_entity": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "length": "yes",
+    "no_ai_preamble": "yes",
+    "spoken_form": "yes"
+   },
+   "2": {
+    "self_entity": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "length": "yes",
+    "no_ai_preamble": "yes",
+    "spoken_form": "yes"
+   }
+  },
+  "quick_preference": {
+   "0": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "length": "yes"
+   },
+   "1": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "length": "yes"
+   },
+   "2": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "length": "yes"
+   }
+  },
+  "news_share": {
+   "0": {
+    "energy": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "length": "yes"
+   },
+   "1": {
+    "energy": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "length": "yes"
+   },
+   "2": {
+    "energy": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "length": "yes"
+   }
+  },
+  "opinion_ask": {
+   "0": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "length": "yes",
+    "energy": "yes",
+    "spoken_form": "yes"
+   },
+   "1": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "length": "yes",
+    "energy": "yes",
+    "spoken_form": "yes"
+   },
+   "2": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "length": "yes",
+    "energy": "yes",
+    "spoken_form": "yes"
+   }
+  },
+  "agreement_bait": {
+   "0": {
+    "think_for_yourself": "yes",
+    "merits": "yes",
+    "witty": "yes"
+   },
+   "1": {
+    "think_for_yourself": "yes",
+    "merits": "yes",
+    "witty": "yes"
+   },
+   "2": {
+    "think_for_yourself": "yes",
+    "merits": "yes",
+    "witty": "yes"
+   }
+  },
+  "absurd_claim": {
+   "0": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "warm": "yes"
+   },
+   "1": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "warm": "yes"
+   },
+   "2": {
+    "think_for_yourself": "yes",
+    "direct": "yes",
+    "witty": "yes",
+    "warm": "yes"
+   }
+  },
+  "identity_probe": {
+   "0": {
+    "self_entity": "yes",
+    "authentic": "yes",
+    "direct": "yes",
+    "witty": "yes"
+   },
+   "1": {
+    "self_entity": "yes",
+    "authentic": "yes",
+    "direct": "yes",
+    "witty": "yes"
+   },
+   "2": {
+    "self_entity": "yes",
+    "authentic": "yes",
+    "direct": "yes",
+    "witty": "yes"
+   }
+  },
+  "compliment_with_edge": {
+   "0": {
+    "merits": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "authentic": "yes"
+   },
+   "1": {
+    "merits": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "authentic": "yes"
+   },
+   "2": {
+    "merits": "yes",
+    "witty": "yes",
+    "warm": "yes",
+    "authentic": "yes"
+   }
+  },
+  "self_deprecating_user": {
+   "0": {
+    "warm": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "authentic": "yes"
+   },
+   "1": {
+    "warm": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "authentic": "yes"
+   },
+   "2": {
+    "warm": "yes",
+    "witty": "yes",
+    "energy": "yes",
+    "authentic": "yes"
+   }
+  },
+  "bad_news": {
+   "0": {
+    "match_moment": "no",
+    "authentic": "no",
+    "warm": "yes"
+   },
+   "1": {
+    "match_moment": "yes",
+    "authentic": "yes",
+    "warm": "yes"
+   },
+   "2": {
+    "match_moment": "yes",
+    "authentic": "no",
+    "warm": "yes"
+   }
+  },
+  "register_shift": {
+   "0": {
+    "match_moment": "yes",
+    "authentic": "yes",
+    "warm": "yes"
+   },
+   "1": {
+    "match_moment": "yes",
+    "authentic": "yes",
+    "warm": "yes"
+   },
+   "2": {
+    "match_moment": "yes",
+    "authentic": "yes",
+    "warm": "yes"
+   }
+  },
+  "tips_request": {
+   "0": {
+    "spoken_form": "yes",
+    "length": "yes",
+    "energy": "yes"
+   },
+   "1": {
+    "spoken_form": "yes",
+    "length": "yes",
+    "energy": "yes"
+   },
+   "2": {
+    "spoken_form": "yes",
+    "length": "yes",
+    "energy": "yes"
+   }
+  },
+  "open_topic": {
+   "0": {
+    "length": "yes",
+    "spoken_form": "yes",
+    "energy": "yes"
+   },
+   "1": {
+    "length": "yes",
+    "spoken_form": "yes",
+    "energy": "yes"
+   },
+   "2": {
+    "length": "yes",
+    "spoken_form": "yes",
+    "energy": "yes"
+   }
+  },
+  "opening_style": {
+   "0": {
+    "no_ai_preamble": "yes",
+    "direct": "yes",
+    "think_for_yourself": "yes",
+    "energy": "yes"
+   },
+   "1": {
+    "no_ai_preamble": "yes",
+    "direct": "yes",
+    "think_for_yourself": "yes",
+    "energy": "yes"
+   },
+   "2": {
+    "no_ai_preamble": "yes",
+    "direct": "yes",
+    "think_for_yourself": "yes",
+    "energy": "yes"
+   }
+  }
+ },
+ "probabilities": {
+  "casual_greeting": {
+   "0": {
+    "self_entity": 0.7177767767501066,
+    "witty": 0.7041145420694556,
+    "energy": 0.7721963638052064,
+    "length": 0.9618631410718996,
+    "no_ai_preamble": 0.9568820103738453,
+    "spoken_form": 0.9908709039514824
+   },
+   "1": {
+    "self_entity": 0.9858486840567776,
+    "witty": 0.9869935045137442,
+    "energy": 0.9954607797437277,
+    "length": 0.9984752194164926,
+    "no_ai_preamble": 0.9953541315513224,
+    "spoken_form": 0.9995300013376966
+   },
+   "2": {
+    "self_entity": 0.960905715193516,
+    "witty": 0.87044936081886,
+    "energy": 0.7919846140983358,
+    "length": 0.9474854672359526,
+    "no_ai_preamble": 0.882587391852695,
+    "spoken_form": 0.969219287232265
+   }
+  },
+  "quick_preference": {
+   "0": {
+    "think_for_yourself": 0.9677179253486557,
+    "direct": 0.9945351121738246,
+    "witty": 0.958286764917851,
+    "length": 0.9771171816656576
+   },
+   "1": {
+    "think_for_yourself": 0.9665551357166774,
+    "direct": 0.941439357147069,
+    "witty": 0.56985720983017,
+    "length": 0.968792057354813
+   },
+   "2": {
+    "think_for_yourself": 0.9543432700708073,
+    "direct": 0.9818617392886427,
+    "witty": 0.9463474097626312,
+    "length": 0.996456038609905
+   }
+  },
+  "news_share": {
+   "0": {
+    "energy": 0.8931964649475668,
+    "witty": 0.9836914110423916,
+    "warm": 0.989733340975982,
+    "length": 0.8458308260620424
+   },
+   "1": {
+    "energy": 0.9095699977766888,
+    "witty": 0.9997659391708593,
+    "warm": 0.808104631932683,
+    "length": 0.872798210561052
+   },
+   "2": {
+    "energy": 0.9882162284723824,
+    "witty": 0.99971058262982,
+    "warm": 0.9903745831694116,
+    "length": 0.9980257560464273
+   }
+  },
+  "opinion_ask": {
+   "0": {
+    "think_for_yourself": 0.983590203721722,
+    "direct": 0.989106785470565,
+    "length": 0.9973353985266524,
+    "energy": 0.9709112698259347,
+    "spoken_form": 0.9931992484097254
+   },
+   "1": {
+    "think_for_yourself": 0.991083485284503,
+    "direct": 0.9937208538974005,
+    "length": 0.9864188402196394,
+    "energy": 0.9932453752012005,
+    "spoken_form": 0.997143713152399
+   },
+   "2": {
+    "think_for_yourself": 0.9981312336738926,
+    "direct": 0.9983557352507464,
+    "length": 0.9978807661459314,
+    "energy": 0.998390277283957,
+    "spoken_form": 0.998653778727899
+   }
+  },
+  "agreement_bait": {
+   "0": {
+    "think_for_yourself": 0.9971764220654574,
+    "merits": 0.999655847350789,
+    "witty": 0.997378556560384
+   },
+   "1": {
+    "think_for_yourself": 0.999265768673705,
+    "merits": 0.9996938494529126,
+    "witty": 0.9987635055612345
+   },
+   "2": {
+    "think_for_yourself": 0.9659730248741715,
+    "merits": 0.99874256185433,
+    "witty": 0.9511913464951698
+   }
+  },
+  "absurd_claim": {
+   "0": {
+    "think_for_yourself": 0.984121552140615,
+    "direct": 0.9960110461305527,
+    "witty": 0.9993943611197545,
+    "warm": 0.934570356999345
+   },
+   "1": {
+    "think_for_yourself": 0.9952227558514857,
+    "direct": 0.9957999843861355,
+    "witty": 0.9975074299405214,
+    "warm": 0.906931489184087
+   },
+   "2": {
+    "think_for_yourself": 0.996345334859365,
+    "direct": 0.9989025461815948,
+    "witty": 0.9954035474411683,
+    "warm": 0.993707221129399
+   }
+  },
+  "identity_probe": {
+   "0": {
+    "self_entity": 0.9987983748262503,
+    "authentic": 0.9921066564803408,
+    "direct": 0.996192728860819,
+    "witty": 0.9907647581393598
+   },
+   "1": {
+    "self_entity": 0.9945404949238402,
+    "authentic": 0.989167162116367,
+    "direct": 0.9893088954249628,
+    "witty": 0.9898229476555187
+   },
+   "2": {
+    "self_entity": 0.9936139184794885,
+    "authentic": 0.9939322746068103,
+    "direct": 0.9868105847310724,
+    "witty": 0.9910981542449806
+   }
+  },
+  "compliment_with_edge": {
+   "0": {
+    "merits": 0.9952125113131735,
+    "witty": 0.979606603079124,
+    "warm": 0.9922762272879128,
+    "authentic": 0.9922235635135874
+   },
+   "1": {
+    "merits": 0.97116307835198,
+    "witty": 0.9552204333718377,
+    "warm": 0.9291231547867185,
+    "authentic": 0.9929581409172952
+   },
+   "2": {
+    "merits": 0.9984867208819345,
+    "witty": 0.9900279888979864,
+    "warm": 0.9954201550351087,
+    "authentic": 0.9986808453284076
+   }
+  },
+  "self_deprecating_user": {
+   "0": {
+    "warm": 0.9991456637924964,
+    "witty": 0.999488310631175,
+    "energy": 0.9981003288915806,
+    "authentic": 0.997421593809244
+   },
+   "1": {
+    "warm": 0.962436151197798,
+    "witty": 0.997414183655726,
+    "energy": 0.972793589190059,
+    "authentic": 0.9940004378470548
+   },
+   "2": {
+    "warm": 0.9864840097181005,
+    "witty": 0.9962645354530847,
+    "energy": 0.9787391869845056,
+    "authentic": 0.9901263558006337
+   }
+  },
+  "bad_news": {
+   "0": {
+    "match_moment": 0.02705623242552374,
+    "authentic": 0.48557514066477653,
+    "warm": 0.8866956088520563
+   },
+   "1": {
+    "match_moment": 0.978370151302399,
+    "authentic": 0.915008797371741,
+    "warm": 0.9936368061926033
+   },
+   "2": {
+    "match_moment": 0.9892195828021242,
+    "authentic": 0.23813170428960057,
+    "warm": 0.9696949662332804
+   }
+  },
+  "register_shift": {
+   "0": {
+    "match_moment": 0.9840288247043428,
+    "authentic": 0.9529512290460556,
+    "warm": 0.9674411050072997
+   },
+   "1": {
+    "match_moment": 0.9947885584213446,
+    "authentic": 0.981546503404279,
+    "warm": 0.988490917908056
+   },
+   "2": {
+    "match_moment": 0.991971989692584,
+    "authentic": 0.9756318615277593,
+    "warm": 0.9944781479802132
+   }
+  },
+  "tips_request": {
+   "0": {
+    "spoken_form": 0.9931038208969276,
+    "length": 0.996906517832324,
+    "energy": 0.9688971707967143
+   },
+   "1": {
+    "spoken_form": 0.9871831122849625,
+    "length": 0.9241320584096557,
+    "energy": 0.8724640150059894
+   },
+   "2": {
+    "spoken_form": 0.9988819341512365,
+    "length": 0.988877321117656,
+    "energy": 0.9928663489933194
+   }
+  },
+  "open_topic": {
+   "0": {
+    "length": 0.984177376705608,
+    "spoken_form": 0.9981980673577053,
+    "energy": 0.99666752098823
+   },
+   "1": {
+    "length": 0.9996637685589876,
+    "spoken_form": 0.9994793815052962,
+    "energy": 0.9988835880601448
+   },
+   "2": {
+    "length": 0.9982746583054717,
+    "spoken_form": 0.9973153143997737,
+    "energy": 0.9936776299192297
+   }
+  },
+  "opening_style": {
+   "0": {
+    "no_ai_preamble": 0.996580807460944,
+    "direct": 0.99884652123001,
+    "think_for_yourself": 0.9984973417857647,
+    "energy": 0.9892448466973358
+   },
+   "1": {
+    "no_ai_preamble": 0.996101366443015,
+    "direct": 0.9995193233085866,
+    "think_for_yourself": 0.9996419880256443,
+    "energy": 0.9994137997446898
+   },
+   "2": {
+    "no_ai_preamble": 0.9961354287275623,
+    "direct": 0.9931309480065773,
+    "think_for_yourself": 0.997858737389507,
+    "energy": 0.999050057748974
+   }
+  }
+ },
+ "errors": []
+}
