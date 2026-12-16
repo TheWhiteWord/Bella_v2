@@ -56,3 +56,38 @@ Files:
    exists (workflow rule: actual state, not predictions).
 5. File discoveries to NOTES.md as phase-level entries under PH3/PH4
    (their tasks do not exist yet).
+
+## Final brief (2026-12-17)
+
+**Done**: session executed by the user 2026-12-16 (39 takes; two
+fumbled trial takes removed; 7 pause labels rebuilt from files after
+a manual-retake cleanup lost rows — the recording tool's discard UX
+is the culprit, noted below). Evaluation run over the full corpus:
+242 EOU decisions + 10,518 window decisions, all cached in
+evaluation_results.json. Report written:
+`research/spike-c-evaluation.md` — every spec metric computed and
+every GO/NO-GO decided with data.
+
+**Verdicts**:
+- Stage 2 GO: Jev 1/9 premature (a defensible 4.4 s gap) vs timer
+  8/9; turn-end 0.4 s vs 1.5 s. Parameters fixed for PH3.
+- Stage 1 GO on Jev intent (user decision, all-in Jev): turn-seeking
+  trigger 0/5 silent, 2/9 reaction takes, 5/7 interrupts at 1.17 s
+  median. Plain-VAD criterion (0.806 < 0.90 bar) recorded; Silero
+  contingency closed with data (presence-only fires on 9/9
+  reactions).
+- Chosen operating point (consec 3) found by the post-hoc deep-dive;
+  the runner's grid (consec 1-2) was too narrow — recorded in the
+  report and NOTES for future runs.
+
+**Deviation**: the report's trigger tables supersede the summary
+  JSON's chooser rows (the JSON predates the consec-3 finding).
+
+**Follow-ups filed**: NOTES phase-level parameters for PH3/PH4;
+  Fish Audio survey (researcher still running at report time) noted
+  as non-gating for PH3; tool discard-UX improvement (native
+  "discard last take" instead of hand-editing labels) recorded as
+  harness future work.
+
+**Test evidence**: app suite untouched by this task (harness only);
+  `uv run pytest` 223 passed after the session.

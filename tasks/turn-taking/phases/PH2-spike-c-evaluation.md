@@ -26,7 +26,7 @@ GO/NO-GO decisions. Corpus audio is NOT committed (gitignored);
   — EOU-vs-timer simulation over turn/pause files, rolling-window
   stage-1 metrics over playback files, parameter sweeps, results
   tables.
-- [ ] **PH2TSK3 — recording session + report**: the user performs
+- [x] **PH2TSK3 — recording session + report**: the user performs
   the session; the runner consumes the corpus; the report
   (`research/spike-c-evaluation.md`) records every GO/NO-GO with
   data.

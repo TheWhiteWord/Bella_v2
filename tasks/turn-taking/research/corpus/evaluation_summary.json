@@ -1,0 +1,113 @@
+{
+  "generated": "2026-12-16T18:12:59+00:00",
+  "stage2": {
+    "sweep": [
+      {
+        "threshold": 0.3,
+        "premature_cuts": 1,
+        "premature_total": 9,
+        "median_delay_s": 0.4,
+        "turn_committed": 9,
+        "turn_total": 9
+      },
+      {
+        "threshold": 0.4,
+        "premature_cuts": 1,
+        "premature_total": 9,
+        "median_delay_s": 0.4,
+        "turn_committed": 9,
+        "turn_total": 9
+      },
+      {
+        "threshold": 0.5,
+        "premature_cuts": 1,
+        "premature_total": 9,
+        "median_delay_s": 0.4,
+        "turn_committed": 9,
+        "turn_total": 9
+      },
+      {
+        "threshold": 0.6,
+        "premature_cuts": 1,
+        "premature_total": 9,
+        "median_delay_s": 0.4,
+        "turn_committed": 9,
+        "turn_total": 9
+      },
+      {
+        "threshold": 0.7,
+        "premature_cuts": 1,
+        "premature_total": 9,
+        "median_delay_s": 0.4,
+        "turn_committed": 9,
+        "turn_total": 9
+      }
+    ],
+    "baseline": {
+      "threshold": "timer 1.5 s",
+      "premature_cuts": 8,
+      "premature_total": 9,
+      "median_delay_s": 1.5,
+      "turn_committed": 9,
+      "turn_total": 9
+    }
+  },
+  "stage1": {
+    "accuracy": {
+      "p_vad": {
+        "best_balanced_accuracy": 0.806,
+        "at": [
+          1.0,
+          0.5,
+          0.8
+        ]
+      },
+      "p_turnseek": {
+        "best_balanced_accuracy": 0.651,
+        "at": [
+          1.5,
+          0.5,
+          0.5
+        ]
+      }
+    },
+    "trigger_best": {
+      "p_vad": {
+        "length_s": 1.0,
+        "hop_s": 0.5,
+        "threshold": 0.9,
+        "consecutive": 2,
+        "silent_false": 0,
+        "silent_total": 5,
+        "reaction_false": 9,
+        "reaction_total": 9,
+        "interrupt_detected": 7,
+        "interrupt_total": 7,
+        "interrupt_delays": [
+          0.8300000000000001,
+          0.9900000000000002,
+          0.6699999999999999,
+          0.46999999999999886,
+          0.8399999999999999,
+          0.5599999999999987,
+          0.8299999999999983
+        ]
+      },
+      "p_turnseek": {
+        "length_s": 2.0,
+        "hop_s": 0.5,
+        "threshold": 0.9,
+        "consecutive": 2,
+        "silent_false": 0,
+        "silent_total": 5,
+        "reaction_false": 2,
+        "reaction_total": 9,
+        "interrupt_detected": 1,
+        "interrupt_total": 7,
+        "interrupt_delays": [
+          0.46999999999999886
+        ]
+      }
+    }
+  }
+}

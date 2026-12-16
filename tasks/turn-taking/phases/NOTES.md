@@ -54,6 +54,17 @@ consumes (context, already incorporated into the spec):
 - The mock grew `JEV_TASK_DELAY_S` (handler sleep) for real-HTTP
   timeout tests; the threaded server means only that request stalls.
 
+### PH1TSK3 — accessors + live smoke
+
+- **The live smoke FAILS on a cold Jev** (seen 2026-12-17): the smoke's
+  0.5 s decide timeout is shorter than the 2.4 s cold load, so the
+  first invocation after a plane start fails and the rerun passes.
+  Consequences: (a) warm Jev BEFORE any timing-sensitive live work
+  (PH2TSK3 does; now validated as necessary, not polite); (b) PH5's
+  degradation story ("Jev unreachable -> fallbacks") must include
+  cold-start latency — an EOU decision on a cold model is a decision
+  TIMEOUT (falls back to the timer), not an error to crash on.
+
 ### PH1TSK1 — mock /v1/tasks/run route
 
 - **Response parse path has a `data` level** (survey §1.3, easy to
@@ -73,6 +84,29 @@ consumes (context, already incorporated into the spec):
   tests can assert what was sent, not just the status.
 
 ## PH2 — Spike C: real-audio evaluation
+
+### PH2 (phase-level, forward-looking — parameters the next phases MUST incorporate)
+
+- **PH3 (EOU) parameters, measured** (spike-c-evaluation.md): EOU
+  threshold **0.5** (sweep flat 0.3-0.7 — pick the midpoint), candidate
+  delay **0.4 s**, poll interval **0.4 s**, force ceiling **5 s**,
+  question tail **8 s**. Baseline result: Jev 1/9 premature vs timer
+  8/9, turn-end 0.4 s vs 1.5 s. Commit sources: timer | eou |
+  eou-force. Cold Jev = decision timeout -> timer fallback.
+- **PH4 (barge-in) detector verdict, user decision 2026-12-17:
+  all-in Jev, turn-seeking question.** Parameters: question "Is the
+  speaker trying to interrupt and take the turn?", window **1.0 s**,
+  hop **0.5 s**, threshold **p >= 0.6**, **3 consecutive windows**.
+  Known costs (recorded, spec provision): reactions 2/9 takes
+  (~8%/reaction), interrupts 5/7 (self-correcting), median latency
+  1.17 s. Silero contingency CLOSED — presence-only triggers fire on
+  9/9 reaction takes; intent is the only measured separator.
+- **PH5 live-tuning note**: the two reaction false-fires were
+  dense/long takes; if they are sustained laughter, consecutive 4
+  trades latency for reaction safety (untested — grid must include
+  consecutive 3/4 in future runner runs).
+- The plain-VAD question still has value as a DEBUG trace signal
+  (presence per window) even though it must not drive the trigger.
 
 ### PH2TSK2 — evaluation runner
 

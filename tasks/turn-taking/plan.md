@@ -60,7 +60,7 @@ feature's seams are implemented and green; this plan consumes them.
   - Exit: client + accessors green offline; live smoke against the
     plane once (one real cls decision) to pin the wire for real.
 
-- [ ] **PH2 — Spike C: real-audio evaluation** (spec piece 1; gates
+- [x] **PH2 — Spike C: real-audio evaluation** (spec piece 1; gates
   PH3's parameters and PH4's detector)
   - Harness in `tasks/turn-taking/research/harness/`: corpus runner
     (batch decisions over labeled windows), metrics (premature-cut
