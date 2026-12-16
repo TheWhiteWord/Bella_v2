@@ -743,3 +743,28 @@ are PH5's; the offline seams pin everything PH5 will observe.
   positivity) and spoken_form to opinion_ask (pros/cons list trap),
   self_entity + spoken_form to casual_greeting ("how's it going" is
   the 'as an AI I have no state' trap).
+
+### PH5 (behavioral process round-tripped with an agent evaluation, 2026-12-18)
+
+- The evaluation became MULTI-EVALUATOR by design (user-driven): the
+  agent (me) evaluated all 42 baseline replies (162 yes/no) as
+  `answers_agent.json` — kept on the side, never touching the human
+  sheet. `--collect` now rolls up every evaluator (human A: lines +
+  any answers_<name>.json) and reports per-unit agreement between
+  pairs; Jev's later answers land as `answers_jev.json` and get the
+  same comparison against the human ground truth.
+- Agent read of the Gemma baseline (full matrix in
+  scores_agent.json): rules 46/51 and judgment 9/12 strong; behaviors
+  28/36 and qualities 43/57 weak. Dominant failure: opinion
+  questions get dodged or both-sides-hedged (think_for_yourself
+  9/15, direct 10/15; 5 of 9 stance-probed samples dodge). Cross-
+  cuts: every one of the 42 replies opens with "Oh" (register tic);
+  two incoherent samples (absurd_claim s2 self-contradicts,
+  self_deprecating s0 misreads who is being self-deprecating);
+  markdown emphasis (*you*) leaked into a spoken reply; confidently
+  false facts twice (marine-vs-insects, fish-vs-stars) with NO
+  taxonomy unit to catch them — factual grounding is a candidate
+  new category for a future prompt.
+- Calibration notes live inside answers_agent.json so borderline
+  calls (length strictness, verbal ordinals vs lists, conditional
+  stances) are auditable and adjustable before the human round.

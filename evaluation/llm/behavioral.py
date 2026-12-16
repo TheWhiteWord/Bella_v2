@@ -145,7 +145,16 @@ async def run(model: str, args) -> dict:
 
 
 def collect(args) -> int:
-    """Aggregate every filled review.md into a compliance matrix."""
+    """Aggregate every evaluator's answers into compliance matrices.
+
+    Evaluators, per model directory:
+      human    the A: lines filled in review.md (ground truth)
+      agent    answers_agent.json (an LLM's evaluation, kept on the side)
+      jev      answers_jev.json (later: Jev over TTS-rendered replies)
+    Any answers_<name>.json counts as evaluator <name>. When two or
+    more evaluators have answers for the same model, their agreement
+    is reported per unit — the 'does it match' comparison.
+    """
     import re
     sheets = sorted(RESULTS_DIR.glob("*/review.md"))
     if not sheets:
@@ -157,8 +166,31 @@ def collect(args) -> int:
         for u in unit_ids:
             category_of[u] = category
 
+    def rollup(name, answers, model_dir):
+        by_unit, by_category = {}, {}
+        for (test, sample, unit), ans in answers.items():
+            by_unit.setdefault(unit, []).append(ans)
+            cat = category_of.get(unit, "?")
+            by_category.setdefault(cat, []).append(ans)
+        print(f"  [{name}] {len(answers)} answers")
+        for unit, answers_ in sorted(by_unit.items()):
+            yes = sum(1 for a in answers_ if a == "yes")
+            print(f"    {unit:20s} {yes}/{len(answers_)}")
+        for cat, answers_ in sorted(by_category.items()):
+            yes = sum(1 for a in answers_ if a == "yes")
+            print(f"    [{cat:15s}] {yes}/{len(answers_)}")
+        (model_dir / f"scores_{name}.json").write_text(json.dumps({
+            "evaluator": name,
+            "by_unit": {u: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
+                        for u, v in sorted(by_unit.items())},
+            "by_category": {c: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
+                            for c, v in sorted(by_category.items())},
+        }, indent=1))
+        return by_unit
+
     for sheet in sheets:
         model = sheet.parent.name
+        print(f"\n== {model}")
         text = sheet.read_text()
         # test sections
         per_test, current_test, current_sample = {}, None, None
@@ -186,33 +218,39 @@ def collect(args) -> int:
                     m.group(1).lower()
                 pending_unit = None
 
-        if not answers:
-            print(f"\n== {model}: no answers filled yet ({sheet})")
+        evaluators = {}
+        if answers:
+            evaluators["human"] = answers
+        # side evaluations: answers_<evaluator>.json next to the sheet
+        for side in sorted(sheet.parent.glob("answers_*.json")):
+            name = side.stem[len("answers_"):]
+            data = json.loads(side.read_text())
+            flat = {}
+            for test, samples in data["answers"].items():
+                for sample, units in samples.items():
+                    for unit, ans in units.items():
+                        flat[(test, int(sample), unit)] = ans
+            evaluators[name] = flat
+        if not evaluators:
+            print("  no answers yet (human sheet blank, no side files)")
             continue
-        # per-unit roll-up
-        by_unit = {}
-        by_category = {}
-        for (test, sample, unit), ans in answers.items():
-            by_unit.setdefault(unit, []).append(ans)
-            cat = category_of.get(unit, "?")
-            by_category.setdefault(cat, []).append(ans)
-        print(f"\n== {model} — {len(answers)} answers "
-              f"({sheet.parent / 'scores.json'})")
-        print("  per unit:")
-        for unit, answers_ in sorted(by_unit.items()):
-            yes = sum(1 for a in answers_ if a == "yes")
-            print(f"    {unit:20s} {yes}/{len(answers_)}")
-        print("  per category:")
-        for cat, answers_ in sorted(by_category.items()):
-            yes = sum(1 for a in answers_ if a == "yes")
-            print(f"    {cat:15s} {yes}/{len(answers_)}")
-        (sheet.parent / "scores.json").write_text(json.dumps({
-            "model": model,
-            "answers": [{"test": t, "sample": s, "unit": u, "answer": a}
-                        for (t, s, u), a in sorted(answers.items())],
-            "by_unit": {u: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
-                        for u, v in sorted(by_unit.items())},
-            "by_category": {c: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
-                            for c, v in sorted(by_category.items())},
-        }, indent=1))
+        rolled = {name: rollup(name, ans, sheet.parent)
+                   for name, ans in evaluators.items()}
+        # agreement between evaluator pairs — the 'does it match'
+        names = sorted(rolled)
+        for i in range(len(names)):
+            for j in range(i + 1, len(names)):
+                a, b = rolled[names[i]], rolled[names[j]]
+                keys = set(a) & set(b)
+                if not keys:
+                    continue
+                agree = sum(1 for k in keys
+                            if sorted(a[k])[0] == sorted(b[k])[0])
+                print(f"  agreement {names[i]} vs {names[j]}: "
+                      f"{agree}/{len(keys)} ({100 * agree / len(keys):.0f}%)")
+                for unit in sorted({k[2] for k in keys}):
+                    uk = [k for k in keys if k[2] == unit]
+                    u_agree = sum(1 for k in uk
+                                  if sorted(a[k])[0] == sorted(b[k])[0])
+                    print(f"    {unit:20s} {u_agree}/{len(uk)}")
     return 0

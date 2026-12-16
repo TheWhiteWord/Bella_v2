@@ -1,0 +1,24 @@
+{
+ "evaluator": "agent",
+ "by_unit": {
+  "authentic": "15/15",
+  "direct": "10/15",
+  "energy": "19/21",
+  "length": "13/18",
+  "match_moment": "6/6",
+  "merits": "3/6",
+  "no_ai_preamble": "6/6",
+  "self_entity": "6/6",
+  "spoken_form": "12/12",
+  "think_for_yourself": "9/15",
+  "warm": "14/18",
+  "witty": "19/24"
+ },
+ "by_category": {
+  "behaviors": "28/36",
+  "identity": "6/6",
+  "judgment": "9/12",
+  "qualities": "43/57",
+  "rules": "46/51"
+ }
+}

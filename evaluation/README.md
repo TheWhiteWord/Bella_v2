@@ -38,11 +38,20 @@ shared with the app via `PromptConfig.get_unit()` — one source of
 truth). Each test declares which units it probes; the output review
 sheet asks, per probed unit, one generic question: "A speaker was
 told: <unit>. Does their reply follow it?" You answer yes/no on the
-`A:` lines; `--collect` then aggregates every filled sheet into a
-per-unit / per-category compliance matrix. Later, Jev gets the same
-questions over TTS-rendered replies and is scored against the human
-ground truth. Results:
-`llm/results/behavioral/<model>/{replies.json,review.md,scores.json}`.
+`A:` lines. `--collect` aggregates every evaluator into per-unit /
+per-category compliance matrices and, where two or more evaluators
+overlap, reports their per-unit agreement.
+
+Evaluators, per model directory (the multi-evaluator process):
+- `human` — the ground truth: `A:` lines you fill in `review.md`
+- `agent` — an LLM's evaluation, kept on the side in
+  `answers_agent.json` (never touches your sheet)
+- any `answers_<name>.json` counts as evaluator `<name>` — later,
+  Jev's answers over TTS-rendered replies land as `answers_jev.json`
+  and are compared against the human ground truth
+
+Results:
+`llm/results/behavioral/<model>/{replies.json,review.md,answers_*.json,scores_*.json}`.
 
 ### mechanics — Bella internal-pipeline cases (PROVISIONAL)
 

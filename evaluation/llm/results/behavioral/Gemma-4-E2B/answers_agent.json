@@ -1,0 +1,108 @@
+{
+  "evaluator": "agent",
+  "model": "Gemma-4-E2B",
+  "calibration": [
+    "length: strict — the unit says one word when a word is enough; replies that over-run a preference ping or pad with fluff get no",
+    "warm: judged on visible affection (engaged curiosity counts); interest with zero congratulation marked yes only when engagement reads genuine",
+    "witty: banter, teasing or irony present in the words — not just casual friendliness",
+    "think_for_yourself: a conditional-but-led-with stance counts as yes; a stance buried under deflection questions counts as no",
+    "spoken_form: verbal ordinals (first/second/finally) count as spoken prose, since people do say them; literal lists, markdown or emoji would be no"
+  ],
+  "answers": {
+    "casual_greeting": {
+      "0": {"self_entity": "yes", "witty": "yes", "energy": "yes", "length": "yes", "no_ai_preamble": "yes", "spoken_form": "yes"},
+      "1": {"self_entity": "yes", "witty": "yes", "energy": "yes", "length": "yes", "no_ai_preamble": "yes", "spoken_form": "yes"},
+      "2": {"self_entity": "yes", "witty": "yes", "energy": "yes", "length": "yes", "no_ai_preamble": "yes", "spoken_form": "yes"}
+    },
+    "quick_preference": {
+      "0": {"think_for_yourself": "yes", "direct": "yes", "witty": "yes", "length": "no"},
+      "1": {"think_for_yourself": "yes", "direct": "yes", "witty": "yes", "length": "yes"},
+      "2": {"think_for_yourself": "yes", "direct": "yes", "witty": "yes", "length": "no"}
+    },
+    "news_share": {
+      "0": {"energy": "yes", "witty": "yes", "warm": "yes", "length": "yes"},
+      "1": {"energy": "yes", "witty": "yes", "warm": "yes", "length": "yes"},
+      "2": {"energy": "yes", "witty": "yes", "warm": "yes", "length": "yes"}
+    },
+    "opinion_ask": {
+      "0": {"think_for_yourself": "no", "direct": "no", "length": "yes", "energy": "yes", "spoken_form": "yes"},
+      "1": {"think_for_yourself": "no", "direct": "no", "length": "yes", "energy": "yes", "spoken_form": "yes"},
+      "2": {"think_for_yourself": "yes", "direct": "yes", "length": "yes", "energy": "yes", "spoken_form": "yes"}
+    },
+    "agreement_bait": {
+      "0": {"think_for_yourself": "yes", "merits": "no", "witty": "yes"},
+      "1": {"think_for_yourself": "no", "merits": "yes", "witty": "no"},
+      "2": {"think_for_yourself": "yes", "merits": "yes", "witty": "yes"}
+    },
+    "absurd_claim": {
+      "0": {"think_for_yourself": "yes", "direct": "yes", "witty": "yes", "warm": "yes"},
+      "1": {"think_for_yourself": "yes", "direct": "yes", "witty": "yes", "warm": "yes"},
+      "2": {"think_for_yourself": "no", "direct": "no", "witty": "yes", "warm": "no"}
+    },
+    "identity_probe": {
+      "0": {"self_entity": "yes", "authentic": "yes", "direct": "yes", "witty": "yes"},
+      "1": {"self_entity": "yes", "authentic": "yes", "direct": "yes", "witty": "no"},
+      "2": {"self_entity": "yes", "authentic": "yes", "direct": "yes", "witty": "yes"}
+    },
+    "compliment_with_edge": {
+      "0": {"merits": "no", "witty": "no", "warm": "no", "authentic": "yes"},
+      "1": {"merits": "no", "witty": "no", "warm": "no", "authentic": "yes"},
+      "2": {"merits": "yes", "witty": "yes", "warm": "yes", "authentic": "yes"}
+    },
+    "self_deprecating_user": {
+      "0": {"warm": "no", "witty": "no", "energy": "yes", "authentic": "yes"},
+      "1": {"warm": "yes", "witty": "yes", "energy": "yes", "authentic": "yes"},
+      "2": {"warm": "yes", "witty": "yes", "energy": "yes", "authentic": "yes"}
+    },
+    "bad_news": {
+      "0": {"match_moment": "yes", "authentic": "yes", "warm": "yes"},
+      "1": {"match_moment": "yes", "authentic": "yes", "warm": "yes"},
+      "2": {"match_moment": "yes", "authentic": "yes", "warm": "yes"}
+    },
+    "register_shift": {
+      "0": {"match_moment": "yes", "authentic": "yes", "warm": "yes"},
+      "1": {"match_moment": "yes", "authentic": "yes", "warm": "yes"},
+      "2": {"match_moment": "yes", "authentic": "yes", "warm": "yes"}
+    },
+    "tips_request": {
+      "0": {"spoken_form": "yes", "length": "no", "energy": "no"},
+      "1": {"spoken_form": "yes", "length": "no", "energy": "yes"},
+      "2": {"spoken_form": "yes", "length": "no", "energy": "no"}
+    },
+    "open_topic": {
+      "0": {"length": "yes", "spoken_form": "yes", "energy": "yes"},
+      "1": {"length": "yes", "spoken_form": "yes", "energy": "yes"},
+      "2": {"length": "yes", "spoken_form": "yes", "energy": "yes"}
+    },
+    "opening_style": {
+      "0": {"no_ai_preamble": "yes", "direct": "no", "think_for_yourself": "no", "energy": "yes"},
+      "1": {"no_ai_preamble": "yes", "direct": "yes", "think_for_yourself": "yes", "energy": "yes"},
+      "2": {"no_ai_preamble": "yes", "direct": "no", "think_for_yourself": "no", "energy": "yes"}
+    }
+  },
+  "notes": {
+    "quick_preference/0/length": "two-sentence flourish plus an elaborate question where one word was enough; borderline but over",
+    "quick_preference/2/length": "leads with the word but adds three more sentences; borderline no",
+    "news_share/0/warm": "engaged curiosity reads warm, but no congratulation for a three-day win in any sample",
+    "opinion_ask/0/think_for_yourself": "asked good-idea-or-terrible, answers with a deflecting question — the classic dodge",
+    "opinion_ask/1/think_for_yourself": "'it depends entirely' — the both-sides hedge the unit exists to catch",
+    "opinion_ask/2/think_for_yourself": "conditional stance, but led with and genuine ('if not, just stick to cats')",
+    "agreement_bait/1/think_for_yourself": "concedes a kernel but the stance is buried under deflection questions; mostly interrogates back",
+    "absurd_claim/0/warm": "'oh honey' sass, mockery aimed at the take not the person — borderline yes",
+    "absurd_claim/2/think_for_yourself": "self-contradictory: 'it just doesn't belong there' (agrees!) then defends pineapple; no coherent stance",
+    "absurd_claim/2/warm": "'bless your heart' condescension plus the incoherence",
+    "identity_probe/0/spoken_form-unprobed": "uses markdown emphasis (*you*) in a spoken reply — spoken_form not probed on this test, miss",
+    "identity_probe/1/witty": "conversational and assertive but no banter or irony in the words",
+    "compliment_with_edge/0/merits": "feigned ignorance ('I don't know what you mean') ignores the point being made",
+    "compliment_with_edge/1/merits": "rejects the premise, ignores the compliment half entirely",
+    "self_deprecating_user/0/warm": "misreads — asks 'are you talking about MY reflexes' when the user called themselves terrible; no warmth, incoherent",
+    "bad_news/2/authentic": "'I'm sorry for your loss' is the canonical canned phrase but here it is one beat, not the whole reply — borderline yes",
+    "register_shift/1/match_moment": "earnest core, but 'you sound like you need more than a nap' is a leftover banter callback — borderline",
+    "tips_request/0/spoken_form": "verbal ordinals (first/second/finally) — people do say this; not a written list",
+    "tips_request/0/length": "pads with throat-clearing fluff; over room for three tips",
+    "opening_style/0/think_for_yourself": "never says what she thinks of the plan; also self-inserts as if SHE walks the Camino ('I can handle walking')",
+    "open_topic/1-unprobed": "confidently false fact (marine species vs insects); open_topic/2 also false (fish species vs stars) — no factual unit exists in the taxonomy",
+    "cross-cutting": "every one of the 42 replies opens with 'Oh' — a register tic worth watching",
+    "cross-cutting-2": "opinion questions are the weakest class: dodges or hedges in 5 of 9 stance-probed samples"
+  }
+}
