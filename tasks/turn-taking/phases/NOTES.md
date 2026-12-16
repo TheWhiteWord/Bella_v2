@@ -326,3 +326,29 @@ consumes (context, already incorporated into the spec):
 - Callbacks may be sync or async (`_maybe_await`) — the loop's
   interrupt action is async (epoch + stop + await cancel); tests and
   future callers can pass plain functions.
+
+### PH4TSK3 — loop wiring
+
+- **THE CancelledError trap (load-bearing)**: an interrupt driven from
+  the detector's callback would cancel the turn task the loop is
+  awaiting; the loop's `await turn_task` then raises CancelledError,
+  which `except Exception` does NOT catch — it would propagate past
+  every handler and kill the conversation loop on the first
+  interrupt. The fix is `_race_interrupt`: the loop races turn work
+  against the interrupt event and settles sequentially (bump epoch ->
+  tts.stop -> cancel within the ceiling -> route). ANY future loop
+  work that cancels a task it is itself awaiting must go through the
+  same pattern (or await via cancel_turn_task before re-awaiting).
+- Turn-end settlement is ONE idempotent helper at the top of the
+  loop iteration (normal/interrupt/degrade/error all funnel there) —
+  do not add per-path cleanups; a missed path is a monitor-mode leak
+  into LISTENING (turns stop being detected).
+- The epoch is bumped once per turn at turn start (all paths). The
+  streaming branch's own bump was REMOVED — flag-off streaming turns
+  now get their epoch from the shared bump; behavior identical.
+- Non-streaming interrupted turns keep full-raw history (spec's
+  transcript fidelity is the streaming consumer's path — PH4TSK4).
+- Reactions during playback are harvested-and-DISCARDED at cleanup
+  (v1-silent, spec future-consideration): the clip exists, is
+  speech-trimmed, and is deleted without transcription. Stage 3 has a
+  ready seam here.

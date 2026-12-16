@@ -105,3 +105,56 @@ discoveries filed to NOTES.md.
 
 _Record: what was done, files touched, test evidence, deviations
 from this directive, discoveries for NOTES.md._
+
+## Final brief (2026-12-17)
+
+**Done**: `main.py` — barge-in wiring throughout the loop:
+- Turn start: epoch bumped once per turn (all paths; the streaming
+  branch's own bump removed), then with the flag ON:
+  `enter_monitor_mode()` + recorder restart if needed + the
+  `InterruptDetector` task (window_source = `recorder.snapshot(1.0)`,
+  epoch-carried commit trace, `_degrade` async callback). Flag OFF:
+  today's hard-stop, unchanged.
+- **`_race_interrupt`** (new helper): the loop races turn work against
+  the interrupt event instead of letting the detector's callback race
+  the loop's awaits — a cancelled task raises CancelledError, which
+  `except Exception` does NOT catch and which would have killed the
+  conversation loop on the first interrupt. On interrupt win: epoch
+  bump -> `tts.stop()` -> `cancel_turn_task(work)` -> `_route_interrupt_input`
+  -> pending-input -> continue. On work win: result unpacks (or its
+  exception propagates into the existing handlers).
+- Playback tails raced too (streaming and non-streaming cells) — the
+  detector stays live through final audio; the matrix cell
+  (STREAM_CHAT OFF) is tts.stop() alone, no task cancel.
+- **`_route_interrupt_input`**: harvest -> transcribe -> delete ->
+  trace turn.heard; returns None when no speech (plain resume). The
+  pending input is consumed at the loop top, bypassing the LISTENING
+  roundtrip (resume_session wipes clips; the ASM polling seam is out
+  of the interrupt path entirely).
+- **`_cleanup_monitor_turn`**: ONE idempotent settlement at the top of
+  each iteration for every end path (normal, interrupt, degradation,
+  error) — detector cancelled/suppressed, monitor exited, monitored
+  speech discarded (reactions are v1-silent).
+- Shutdown cancels the detector task.
+
+**Tests**: `tests/test_barge_in_loop.py`, 11 — race semantics (5:
+work-first, interrupt-wins-leaves-work-running, exception
+propagation, flag-off plain await, concurrent-fire interrupt wins),
+input routing (speech routed + file deleted + turn.heard; silence ->
+None), cleanup (discards monitored speech, cancels the detector,
+idempotent), and the interrupt action sequence verbatim against a
+REAL streaming consumer mid-turn (exactly one chunk before stop,
+nothing after — no tail audio, no double-speak; interrupt before
+first audio: no SPEAKING marker, utterance still routes).
+
+**Evidence**: `env -u LD_LIBRARY_PATH uv run pytest` — 285 passed
+(274 + 11), 3 live deselected.
+
+**Deviations**: full-loop integration test skipped (needs live audio);
+the action sequence test pins the loop's exact sequence instead; PH5
+covers the closed loop live. Non-streaming interrupted turns keep
+full-raw history (the spec's transcript-fidelity work is the
+streaming consumer's — TSK4; noted for the flag matrix).
+
+**Discoveries filed**: NOTES `PH4TSK3` — the CancelledError trap and
+the race pattern are load-bearing for any future loop work.

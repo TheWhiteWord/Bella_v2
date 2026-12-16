@@ -38,6 +38,7 @@ from src.inference.remote_stt import transcribe_audio
 from src.utility.response_cleaner import clean_response_for_tts
 from src.utility.tracer import tracer
 from src.utility.turn_end_decider import JevTurnEndDecider
+from src.utility.interrupt_detector import InterruptDetector, WINDOW_SECONDS
 import signal
 
 def list_audio_devices() -> None:
@@ -243,6 +244,78 @@ _EMPTY_RESPONSE_APOLOGY = (
 )
 
 
+async def _race_interrupt(work, interrupt_fired):
+    """Await `work` (task or coroutine) but return early on an interrupt.
+
+    The loop's deterministic interrupt seam: instead of the detector's
+    callback racing the loop's awaits (a cancelled task raises
+    CancelledError, which `except Exception` does NOT catch and which
+    would kill the loop), the loop races the turn work against the
+    interrupt event and settles everything sequentially.
+
+    Returns:
+        (result, interrupted, work_task). When interrupted, result is
+        None and work_task is STILL RUNNING — the caller settles it
+        (cancel_turn_task for a streaming turn; await after tts.stop()
+        for a playback wait). When work completed first, interrupted
+        is False and result is its result (or raises its exception).
+        An interrupt that fires concurrently with normal completion
+        wins: the user spoke during the turn's final moments.
+    """
+    work_task = asyncio.ensure_future(work)
+    if interrupt_fired is None:
+        return await work_task, False, work_task
+    interrupt_wait = asyncio.ensure_future(interrupt_fired.wait())
+    done, _ = await asyncio.wait({work_task, interrupt_wait},
+                                 return_when=asyncio.FIRST_COMPLETED)
+    if interrupt_wait in done and interrupt_fired.is_set():
+        return None, True, work_task
+    interrupt_wait.cancel()
+    try:
+        await interrupt_wait
+    except (asyncio.CancelledError, Exception):
+        pass
+    return work_task.result(), False, work_task
+
+
+async def _cleanup_monitor_turn(recorder, detector_task, turn_active):
+    """Settle monitor state after a barge-in turn ended any way
+    (normal end, interrupt, degradation, error): stop the detector,
+    exit monitor mode, discard any monitored speech — reactions are
+    v1-silent (spec future-consideration). Idempotent."""
+    turn_active["on"] = False
+    if detector_task is not None and not detector_task.done():
+        detector_task.cancel()
+        try:
+            await detector_task
+        except (asyncio.CancelledError, Exception):
+            pass
+    path = recorder.harvest_interrupt_clip()
+    if path:
+        os.unlink(path)
+
+
+async def _route_interrupt_input(recorder):
+    """Exit monitor mode; return the interrupting utterance's text.
+
+    The harvested WAV is transcribed and deleted here — the caller
+    owns nothing. Returns None when no speech was detected during
+    monitoring (a detector trigger with no captured voice routes to a
+    plain resume instead)."""
+    path = recorder.harvest_interrupt_clip()
+    if not path:
+        return None
+    try:
+        text = await transcribe_audio(path)
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    tracer.event("turn.heard", text=text)
+    return text
+
+
 async def cancel_turn_task(task: asyncio.Task, ceiling: float = 0.5) -> bool:
     """Cancel a live turn task and await it within a time ceiling.
 
@@ -439,17 +512,39 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
         # live streaming turn task (cancelled on shutdown; the interrupt
         # caller arrives with turn-taking stage 1).
         turn_epoch = 0
+        # Barge-in state, settled at the top of each iteration (one
+        # idempotent place for every turn end: normal, interrupt,
+        # degradation, error).
+        pending_input = None
+        turn_active = None
+        detector_task = None
 
         while True:
             try:
-                # Reset states for new interaction through the manager
-                print("\nWaiting for voice...")
-                tracer.event("state", state="LISTENING")
-                turn_started = time.perf_counter()
-                await audio_manager.resume_session()
+                # Barge-in hygiene: a turn that ended in ANY way leaves
+                # monitor state for this point to settle before listening
+                # resumes.
+                if turn_active is not None:
+                    await _cleanup_monitor_turn(recorder, detector_task,
+                                                turn_active)
+                    turn_active = None
 
-                # Wait for complete utterance
-                transcribed_text, segments = await audio_manager.start_session()
+                if pending_input is not None:
+                    # The interrupting utterance was transcribed at
+                    # interrupt time; skip the LISTENING roundtrip (the
+                    # session-manager polling seam wipes clips on resume).
+                    transcribed_text, pending_input = pending_input, None
+                    turn_started = time.perf_counter()
+                    tracer.event("state", state="LISTENING")
+                else:
+                    # Reset states for new interaction through the manager
+                    print("\nWaiting for voice...")
+                    tracer.event("state", state="LISTENING")
+                    turn_started = time.perf_counter()
+                    await audio_manager.resume_session()
+
+                    # Wait for complete utterance
+                    transcribed_text, segments = await audio_manager.start_session()
 
                 if not transcribed_text:
                     print("\nNo speech detected, continuing...")
@@ -463,12 +558,51 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     await tts_engine.wait_until_done()
                     break
 
-                # Fully stop recording while processing response
-                print("\nRecording paused...")
-                recorder.should_stop = True
-                recorder.is_recording = False
-                await audio_manager.pause_session()
-                await asyncio.sleep(0.3)  # Give more time to ensure stop
+                # Turn start. One epoch per turn regardless of flags —
+                # the streaming consumer's stale-turn guard and the
+                # interrupt detector's trace both key on it.
+                turn_epoch += 1
+                epoch = turn_epoch
+                interrupt_fired = None
+                if endpoint_config.barge_in():
+                    # Barge-in: the recorder stays live in monitor mode;
+                    # the interrupt detector owns interpretation from
+                    # here through playback (pre-first-audio included).
+                    interrupt_fired = asyncio.Event()
+                    turn_active = {"on": True}
+                    recorder.enter_monitor_mode()
+                    if not recorder.is_recording:
+                        await recorder.start_recording()
+
+                    async def _degrade():
+                        # The detector already traced interrupt.degrade;
+                        # exit monitor + hard-stop the recorder exactly
+                        # like the flag-off path. Playback is untouched:
+                        # barge-in is off for the rest of this turn.
+                        path = recorder.harvest_interrupt_clip()
+                        if path:
+                            os.unlink(path)
+                        recorder.should_stop = True
+                        recorder.is_recording = False
+                        await recorder.stop_recording()
+
+                    detector_task = asyncio.create_task(
+                        InterruptDetector().run(
+                            window_source=lambda: recorder.snapshot(WINDOW_SECONDS),
+                            on_interrupt=interrupt_fired.set,
+                            is_active=lambda: (turn_active["on"]
+                                               and not interrupt_fired.is_set()),
+                            on_degraded=_degrade,
+                            epoch=epoch,
+                        )
+                    )
+                else:
+                    # Fully stop recording while processing response
+                    print("\nRecording paused...")
+                    recorder.should_stop = True
+                    recorder.is_recording = False
+                    await audio_manager.pause_session()
+                    await asyncio.sleep(0.3)  # Give more time to ensure stop
 
                 # Format conversation history for context
                 formatted_history = []
@@ -483,11 +617,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
 
                 if endpoint_config.stream_chat():
                     # Streaming turn: sentences speak while generation runs.
-                    # The turn epoch is loop-level state shared with any
-                    # future interrupt source; the consumer discards late
-                    # chunks of a stale turn.
-                    turn_epoch += 1
-                    epoch = turn_epoch
+                    # The turn epoch was bumped at turn start; the consumer
+                    # discards late chunks of a stale turn (the interrupt
+                    # bumps the epoch before cancelling).
                     turn_committed = time.perf_counter()
                     deltas = stream_chat_response(
                         user_input=transcribed_text,
@@ -504,7 +636,21 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     ))
                     speaking_started = time.perf_counter()
                     try:
-                        response, stream_completed = await turn_task
+                        result, interrupted, work = await _race_interrupt(
+                            turn_task, interrupt_fired)
+                        if interrupted:
+                            # The documented recipe, settled sequentially:
+                            # bump the epoch (late chunks discard), drain
+                            # TTS (no tail audio), cancel within the
+                            # ceiling; then route the interrupting
+                            # utterance as the next turn's input.
+                            turn_epoch += 1
+                            await tts_engine.stop()
+                            await cancel_turn_task(work)
+                            pending_input = await _route_interrupt_input(recorder)
+                            print("\nInterrupted.")
+                            continue
+                        response, stream_completed = result
                     except Exception as e:
                         print(f"\nError during streaming turn: {e}")
                         continue
@@ -518,7 +664,18 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     if not stream_completed:
                         print("\nNote: response was incomplete; what arrived was spoken.")
 
-                    await tts_engine.wait_until_done()
+                    # Playback tail: race the queue drain against a late
+                    # interrupt (the detector is alive through the final
+                    # audio). No consumer remains to invalidate — the
+                    # epoch stays; tts.stop() drains the unspoken chunks.
+                    result, interrupted, work = await _race_interrupt(
+                        tts_engine.wait_until_done(), interrupt_fired)
+                    if interrupted:
+                        await tts_engine.stop()
+                        await work  # the drain ends the wait promptly
+                        pending_input = await _route_interrupt_input(recorder)
+                        print("\nInterrupted.")
+                        continue
                     tracer.timed("speaking", speaking_started,
                                  total_ms=round((time.perf_counter() - turn_started) * 1000))
                     print("\n" + "="*50)
@@ -548,9 +705,19 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     cleaned_response = clean_response_for_tts(response)
                     # stream=True splits into sentence chunks for lower latency
                     await tts_engine.generate_speech(cleaned_response, stream=True)
+                    # STREAM_CHAT OFF + BARGE_IN ON: generation is already
+                    # complete, so the interrupt is tts.stop() alone (the
+                    # matrix cell) — raced against the playback wait.
+                    result, interrupted, work = await _race_interrupt(
+                        tts_engine.wait_until_done(), interrupt_fired)
+                    if interrupted:
+                        await tts_engine.stop()
+                        await work
+                        pending_input = await _route_interrupt_input(recorder)
+                        print("\nInterrupted.")
+                        continue
                     # Wait for all segments to finish playing before resuming recording
                     # This prevents the microphone from picking up the assistant's own voice
-                    await tts_engine.wait_until_done()
                     tracer.timed("speaking", speaking_started,
                                  total_ms=round((time.perf_counter() - turn_started) * 1000))
                 except Exception as e:
@@ -572,6 +739,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
 
         if turn_task:
             await cancel_turn_task(turn_task)
+
+        if detector_task:
+            detector_task.cancel()
 
         if vis_monitor_task:
             vis_monitor_task.cancel()

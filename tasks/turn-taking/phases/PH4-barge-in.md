@@ -49,7 +49,7 @@ Warmup needs no work: `jev_warmup_needed()` already covers
 - [x] **PH4TSK2 — Jev interrupt detector**: the poll state machine —
   question/threshold/consecutive constants, streak logic,
   `interrupt.detect` trace, offline tests with fake decisions.
-- [ ] **PH4TSK3 — loop wiring**: monitor from turn start (THINKING
+- [x] **PH4TSK3 — loop wiring**: monitor from turn start (THINKING
   through `wait_until_done`, pre-first-audio included), interrupt
   action = the documented recipe, interrupting utterance routed as
   the next turn, degradation path, both stream-chat cells.
