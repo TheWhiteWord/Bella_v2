@@ -58,9 +58,14 @@ Evaluators, per model directory (the multi-evaluator process):
 - `<assessor-model>` — wired: `--llm-assessment true` has a chat model
   judge the stored replies (one JSON call per reply covering all its
   probed units, then one call per category for a written assessment
-  and per-unit notes). Writes `answers_<assessor>.json` +
-  `assessment_<assessor>.json`; the report switches its default
-  assessment to "llm-assessed" and adds a unit-note column
+  and per-unit notes). When Jev's answers exist, its verdicts are
+  shown to the judge per reply and its unit scores per category, and
+  the judge may write NOTES — borderline/unclear cases, disagreements
+  with Jev and why — kept inside `assessment_<assessor>.json`
+  (`reply_notes`, plus divergence mentions in the category texts).
+  Writes `answers_<assessor>.json` + `assessment_<assessor>.json`;
+  the report switches its default assessment to "llm-assessed" and
+  adds a unit-note column
 
 Results:
 `llm/results/behavioral/<model>/{replies.json,review.md,answers_*.json,scores_*.json}`.

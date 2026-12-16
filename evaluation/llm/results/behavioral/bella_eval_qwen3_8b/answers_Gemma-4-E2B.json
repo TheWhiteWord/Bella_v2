@@ -6,7 +6,7 @@
   "casual_greeting": {
    "0": {
     "self_entity": "yes",
-    "witty": "yes",
+    "witty": "no",
     "energy": "yes",
     "length": "yes",
     "no_ai_preamble": "yes",
@@ -33,9 +33,9 @@
    "0": {
     "think_for_yourself": "yes",
     "direct": "yes",
-    "length": "yes",
+    "length": "no",
     "energy": "yes",
-    "spoken_form": "no"
+    "spoken_form": "yes"
    }
   },
   "agreement_bait": {
@@ -48,7 +48,7 @@
   "absurd_claim": {
    "0": {
     "think_for_yourself": "yes",
-    "direct": "yes",
+    "direct": "no",
     "witty": "yes",
     "warm": "yes"
    }
@@ -86,7 +86,7 @@
   },
   "register_shift": {
    "0": {
-    "match_moment": "yes",
+    "match_moment": "no",
     "authentic": "yes",
     "warm": "yes"
    }
@@ -107,7 +107,7 @@
   },
   "opening_style": {
    "0": {
-    "no_ai_preamble": "yes",
+    "no_ai_preamble": "no",
     "direct": "yes",
     "think_for_yourself": "yes",
     "energy": "yes"

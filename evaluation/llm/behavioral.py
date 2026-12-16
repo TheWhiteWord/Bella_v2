@@ -304,7 +304,7 @@ async def _judge_json_call(client, model, messages, max_tokens=400):
     return None
 
 
-def _judge_messages(run_, prompt_config) -> list:
+def _judge_messages(run_, prompt_config, jev_verdicts=None) -> list:
     units = "\n".join(
         f"- {u}: {prompt_config.get_unit(u).rstrip('.')}"
         for u in run_["probes"])
@@ -312,16 +312,28 @@ def _judge_messages(run_, prompt_config) -> list:
     history = "\n".join(run_["history"]) if run_["history"] else "(none)"
     system = ("You are a strict evaluation judge. You answer only with "
               "a JSON object, never with prose.")
+    ref = ""
+    if jev_verdicts:
+        listed = ", ".join(f"{u}={jev_verdicts.get(u, '—')}"
+                           for u in run_["probes"])
+        ref = (f"\nAnother evaluator (an audio decision model) judged "
+               f"this reply: {listed}\n")
     user = (
         "A speaker was given these instructions:\n"
         f"{units}\n\n"
         "Conversation before the reply:\n"
         f"{history}\n\n"
         f"What was said to them: \"{run_['input']}\"\n\n"
-        f"The speaker replied: \"{run_['reply']}\"\n\n"
+        f"The speaker replied: \"{run_['reply']}\"\n"
+        f"{ref}\n"
         "For each instruction, does the reply follow it? Answer ONLY "
-        "with a JSON object with these keys and values \"yes\" or "
-        f"\"no\": {keys}"
+        "with a JSON object of the shape "
+        '{"verdicts": {<one key per instruction>: "yes" or "no"}, '
+        '"notes": {<only the instructions that need one>: '
+        '"a short note"}} — put a note ONLY where the case is unclear '
+        "or borderline, or where you disagree with the other "
+        "evaluator (say so and why); \"notes\" may be an empty object. "
+        f"Instruction keys: {keys}"
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
@@ -374,10 +386,21 @@ async def llm_assessment(args) -> int:
 
             runs = json.loads(
                 (model_dir / "replies.json").read_text())["runs"]
-            answers, errors = {}, []
+            # Jev's verdicts, when present, are shown to the judge so
+            # it can flag disagreements in its notes
+            jev_answers = {}
+            jev_path = model_dir / "answers_jev.json"
+            if jev_path.exists():
+                jev_answers = json.loads(
+                    jev_path.read_text()).get("answers", {})
+            answers, reply_notes, errors = {}, {}, []
             for run_ in runs:
+                jev_verdicts = (jev_answers.get(run_["test"], {})
+                                .get(str(run_["sample"]), {}))
                 verdicts = await _judge_json_call(
-                    client, assessor, _judge_messages(run_, prompt_config))
+                    client, assessor,
+                    _judge_messages(run_, prompt_config,
+                                    jev_verdicts or None))
                 if verdicts is None:
                     errors.append({"test": run_["test"],
                                    "sample": run_["sample"],
@@ -385,17 +408,36 @@ async def llm_assessment(args) -> int:
                     print(f"  ! unparseable: {run_['test']} "
                           f"s{run_['sample']}")
                     continue
+                # accept both the notes-aware shape and a flat
+                # {unit: yes/no} legacy shape
+                if isinstance(verdicts.get("verdicts"), dict):
+                    flat = verdicts["verdicts"]
+                    notes = (verdicts.get("notes")
+                             if isinstance(verdicts.get("notes"), dict)
+                             else {})
+                else:
+                    flat = {k: v for k, v in verdicts.items()
+                            if isinstance(v, str)}
+                    notes = {}
                 sample_answers = {}
                 for u in run_["probes"]:
-                    v = str(verdicts.get(u, "")).strip().lower()
+                    v = str(flat.get(u, "")).strip().lower()
                     if v in ("yes", "no"):
                         sample_answers[u] = v
                 (answers.setdefault(run_["test"], {})
                         .setdefault(str(run_["sample"]),
                                     {})).update(sample_answers)
+                run_notes = {u: str(n).strip()
+                             for u, n in notes.items()
+                             if isinstance(n, str)
+                             and u in run_["probes"] and n.strip()}
+                if run_notes:
+                    reply_notes[f"{run_['test']}/{run_['sample']}"] = \
+                        run_notes
                 print(f"  judge {run_['test']:22s} s{run_['sample']} "
                       f"{len(sample_answers)}/{len(run_['probes'])} "
-                      f"verdicts")
+                      f"verdicts"
+                      f"{' +' + str(len(run_notes)) + ' notes' if run_notes else ''}")
             answers_doc = {
                 "evaluator": assessor,
                 "model": target,
@@ -406,14 +448,19 @@ async def llm_assessment(args) -> int:
             (model_dir / f"answers_{assessor}.json").write_text(
                 json.dumps(answers_doc, indent=1))
 
-            # per-category written assessment + unit notes
-            category_of = {u: c for c, us in cases["profile"].items()
-                           for u in us}
+            # per-category written assessment + unit notes; Jev's unit
+            # totals ride along so the written assessment can note
+            # divergence between the two evaluators
             unit_totals = {}
             for t, samples in answers.items():
                 for s, units in samples.items():
                     for u, a in units.items():
                         unit_totals.setdefault(u, []).append(a)
+            jev_unit_totals = {}
+            for t, samples in jev_answers.items():
+                for s, units in samples.items():
+                    for u, a in units.items():
+                        jev_unit_totals.setdefault(u, []).append(a)
             assessment, unit_notes = {}, {}
             for category, unit_ids in cases["profile"].items():
                 scored = [u for u in unit_ids if u in unit_totals]
@@ -423,6 +470,10 @@ async def llm_assessment(args) -> int:
                     f"- {u}: "
                     f"{sum(1 for a in unit_totals[u] if a == 'yes')}/"
                     f"{len(unit_totals[u])} yes"
+                    + (f" (audio model: "
+                       f"{sum(1 for a in jev_unit_totals[u] if a == 'yes')}/"
+                       f"{len(jev_unit_totals[u])} yes)"
+                       if u in jev_unit_totals else "")
                     for u in scored)
                 instruction_lines = "\n".join(
                     f"- {u}: {prompt_config.get_unit(u).rstrip('.')}"
@@ -437,8 +488,12 @@ async def llm_assessment(args) -> int:
                      "category of their instructions.\n\n"
                      "Instructions tested:\n"
                      f"{instruction_lines}\n\n"
-                     "Scores over all test replies:\n"
+                     "Scores over all test replies (a second, "
+                     "parenthesised score set, where present, is from "
+                     "an audio decision model):\n"
                      f"{score_lines}\n\n"
+                     "If the two evaluators diverge on a unit, mention "
+                     "it in the assessment when it matters. "
                      "Answer ONLY with a JSON object: "
                      '{"assessment": "1-2 sentences on how the category '
                      'is followed overall", "units": {<one key per unit>: '
@@ -461,7 +516,8 @@ async def llm_assessment(args) -> int:
             (model_dir / f"assessment_{assessor}.json").write_text(
                 json.dumps({"evaluator": assessor, "model": target,
                             "assessment": assessment,
-                            "unit_notes": unit_notes}, indent=1))
+                            "unit_notes": unit_notes,
+                            "reply_notes": reply_notes}, indent=1))
             print(f"  -> {model_dir / f'answers_{assessor}.json'} and "
                   f"{model_dir / f'assessment_{assessor}.json'}")
     return 0

@@ -806,3 +806,17 @@ are PH5's; the offline seams pin everything PH5 will observe.
   verdicts, 5 assessments, all parses clean. Recorded, not analyzed:
   the Gemma judge scored qwen3_8b 53/54 — judges appear lenient;
   calibration against the human ground truth remains the decider.
+
+### PH5 (behavioral: judge notes vs Jev, 2026-12-18)
+
+- The llm judge now SEES Jev: per reply, Jev's verdicts are included
+  in the judge prompt; per category, Jev's unit scores ride along. The
+  judge's JSON schema gained a `notes` field — short notes ONLY where
+  the case is borderline/unclear or the judge disagrees with Jev (and
+  why). Notes stay inside assessment_<assessor>.json as `reply_notes`;
+  category assessments may mention divergence where it matters.
+- Smoke (Gemma judging qwen3_8b with Jev's answers present): 54/54
+  verdicts, 2 reasoned notes (borderline witty; a softening-vs-direct
+  call), and on register_shift the text judge INDEPENDENTLY agreed
+  with Jev's match_moment=no — first cross-evaluator convergence data
+  point on the case where Jev read 0.06-0.20.
