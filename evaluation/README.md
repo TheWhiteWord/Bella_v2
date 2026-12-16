@@ -17,7 +17,7 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | `--samples` | int (default 3) | samples per latency probe / per case |
 | `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
 | `--collect` | flag | behavioral: aggregate every evaluator's answers into compliance matrices |
-| `--report` | flag | behavioral: write the deterministic score report (overall score, per-test question/reply/verdicts, rule-based assessment) |
+| `--report` | flag | behavioral: write the deterministic HTML score report (overall bar + grade, category assessment bars, per-case runs with green/red marks) |
 
 ## Test sets
 

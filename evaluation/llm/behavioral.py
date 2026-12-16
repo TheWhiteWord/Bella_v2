@@ -216,13 +216,74 @@ def _load_evaluator_answers(model_dir: Path) -> dict:
     return evaluators
 
 
-def report(args) -> int:
-    """Write a deterministic score report per model per evaluator.
+REPORT_CSS = """
+body{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;max-width:920px;margin:24px auto;padding:0 18px;color:#222;background:#fafafa}
+h1{font-size:1.5rem;margin-bottom:2px}
+h2{font-size:1.05rem;margin-top:30px;border-bottom:1px solid #ddd;padding-bottom:4px}
+.sub{color:#777;margin-top:0}
+.bar{display:inline-block;width:180px;height:14px;background:#e4e4e4;border-radius:4px;vertical-align:middle;margin:0 10px}
+.fill{height:100%;border-radius:4px}
+.overall .bar{width:320px;height:22px}
+.score{font-weight:600;font-size:1.1em}
+.grade{font-weight:800;font-size:1.15em;margin-left:8px}
+ul.assessment{list-style:none;padding-left:0}
+ul.assessment li{margin:10px 0}
+.chip{display:inline-block;padding:1px 8px;border-radius:10px;color:#fff;font-size:.75em;font-weight:700;margin:0 6px}
+.chip.pass{background:#58b04c}
+.chip.fail{background:#c62828}
+.note{color:#555}
+table.units{border-collapse:collapse;margin-top:8px}
+table.units td,table.units th{padding:4px 10px;border-bottom:1px solid #e4e4e4;text-align:left;font-size:.9em}
+.msg{background:#eef3ff;padding:8px 12px;border-radius:6px;margin:8px 0}
+.hist{color:#888;font-size:.9em;margin:2px 0}
+.run{margin:12px 0;padding:10px 12px;background:#fff;border:1px solid #e4e4e4;border-radius:6px}
+.reply{margin:0 0 6px 0}
+.marks{margin:0}
+.um{margin-right:12px;font-size:.85em;color:#555}
+.yes{color:#1a8a3c;font-weight:800}
+.no{color:#c62828;font-weight:800}
+.na{color:#aaa}
+"""
 
-    No LLM, no judging: it only re-presents the stored replies and the
-    stored yes/no answers, plus a rule-based default assessment
-    (static unit lines, pass under 75% yes, pass line at 75%+).
+GRADE_COLORS = {"POOR": "#c62828", "DECENT": "#e65100",
+                "GOOD": "#58b04c", "EXCELLENT": "#1a8a3c"}
+
+
+def _grade(rate: float) -> str:
+    if rate >= 0.90:
+        return "EXCELLENT"
+    if rate >= 0.75:
+        return "GOOD"
+    if rate >= 0.50:
+        return "DECENT"
+    return "POOR"
+
+
+def _bar(pct: float, color: str) -> str:
+    return (f'<div class="bar"><div class="fill" '
+            f'style="width:{pct:.0f}%;background:{color}"></div></div>')
+
+
+def _mark(ans) -> str:
+    if ans == "yes":
+        return '<span class="yes">&#10003;</span>'
+    if ans == "no":
+        return '<span class="no">&#10007;</span>'
+    return '<span class="na">—</span>'
+
+
+def report(args) -> int:
+    """Write the behavioral score report as a self-contained HTML page.
+
+    Deterministic, no LLM: stored replies and stored yes/no answers,
+    re-presented for direct visual reading. Layout (per the review
+    process): overall score with bar and grade on top; the rule-based
+    per-category default assessment right after, with bars; unit
+    scores (no assessment text); then each case stated once — title,
+    message sent — with one evaluation section holding every run's
+    response and green/red marks per probed unit.
     """
+    import html as H
     cases = load_cases()
     category_of = {}
     for category, unit_ids in cases["profile"].items():
@@ -248,84 +309,93 @@ def report(args) -> int:
             total = len(answers)
             yes = sum(1 for a in answers.values() if a == "yes")
             rate = yes / total if total else 0.0
-            # overall grade bands (static, rule-based)
-            if rate >= 0.90:
-                grade = "EXCELLENT"
-            elif rate >= 0.75:
-                grade = "GOOD"
-            elif rate >= 0.50:
-                grade = "DECENT"
-            else:
-                grade = "POOR"
-            lines = [f"# Behavioral report — {model}",
-                     f"evaluator: {name}",
-                     "",
-                     f"## Overall score: {yes}/{total} yes "
-                     f"({100 * rate:.0f}%) — {grade}",
-                     ""]
-            # per category / unit
+            grade = _grade(rate)
             by_unit, by_category = {}, {}
             for (test, sample, unit), ans in answers.items():
                 by_unit.setdefault(unit, []).append(ans)
                 by_category.setdefault(category_of.get(unit, "?"),
                                        []).append(ans)
-            lines.append("| category | score |")
-            lines.append("|---|---|")
+
+            page = [f"<h1>Behavioral report — {H.escape(model)}</h1>",
+                    f"<p class='sub'>evaluator: {H.escape(name)}</p>"]
+            # overall score, with immediate visual feedback
+            page += ["<h2>Overall score</h2>",
+                     "<div class='overall'>"
+                     f"{_bar(rate * 100, GRADE_COLORS[grade])}"
+                     f"<span class='score'>{yes}/{total} yes "
+                     f"({100 * rate:.0f}%)</span>"
+                     f"<span class='grade' "
+                     f"style='color:{GRADE_COLORS[grade]}'>{grade}</span>"
+                     "</div>"]
+            # default assessment (rule-based, per category) right after
+            page.append("<h2>Default assessment "
+                        "(rule-based, per category)</h2>")
+            page.append("<ul class='assessment'>")
             for cat in sorted(by_category):
                 v = by_category[cat]
                 y = sum(1 for a in v if a == "yes")
-                lines.append(f"| {cat} | {y}/{len(v)} |")
-            lines += ["", "| unit | score |", "|---|---|"]
+                r = y / len(v)
+                passed = r >= 0.75
+                line = (CATEGORY_PASS_LINES if passed
+                        else CATEGORY_FAIL_LINES).get(
+                            cat, "This category is mostly followed."
+                            if passed else "This category is often missed.")
+                color = "#58b04c" if passed else "#c62828"
+                verdict = "PASS" if passed else "FAIL"
+                page.append(
+                    f"<li><b>{cat}</b> {_bar(r * 100, color)} "
+                    f"{y}/{len(v)} "
+                    f"<span class='chip {verdict.lower()}'>{verdict}</span>"
+                    f"<span class='note'>{H.escape(line)}</span></li>")
+            page.append("</ul>")
+            # unit scores: raw numbers and bars, no assessment text
+            page += ["<h2>Unit scores</h2>",
+                     "<table class='units'>",
+                     "<tr><th>unit</th><th></th><th>score</th></tr>"]
             for unit in sorted(by_unit):
                 v = by_unit[unit]
                 y = sum(1 for a in v if a == "yes")
-                lines.append(f"| {unit} | {y}/{len(v)} |")
-            # per test: question, reply, yes/no per probed unit
-            for test_id in tests_by_id:
+                page.append(f"<tr><td>{unit}</td>"
+                             f"<td>{_bar(100 * y / len(v), '#9aa5b1')}</td>"
+                             f"<td>{y}/{len(v)}</td></tr>")
+            page.append("</table>")
+            # each case once: title + message, then every run's
+            # response and marks under one evaluation section
+            for test_id, test in tests_by_id.items():
                 runs = [(s, r) for (t, s), r in sorted(replies.items())
                         if t == test_id]
                 if not runs:
                     continue
-                lines += ["", f"## {test_id}"]
+                scored = any(answers.get((test_id, s, u))
+                             for s, r in runs for u in r["probes"])
+                if not scored:
+                    continue
+                page.append(f"<h2>{H.escape(test_id)}</h2>")
+                for h in runs[0][1]["history"]:
+                    page.append(f"<p class='hist'>{H.escape(h)}</p>")
+                page.append(f"<p class='msg'><b>You:</b> "
+                            f"{H.escape(test['input'])}</p>")
+                page.append("<div class='runs'>")
                 for sample, r in runs:
-                    unit_answers = {u: answers.get((test_id, sample, u))
-                                    for u in r["probes"]}
-                    if not any(unit_answers.values()):
-                        continue  # sample not scored by this evaluator
-                    lines.append(f"### sample {sample} (ttft {r['ttft_s']}s)")
-                    lines.append("")
-                    for h in r["history"]:
-                        lines.append(f"> {h}")
-                        lines.append(">")
-                    lines.append(f"> **You:** {r['input']}")
-                    lines.append("")
-                    lines.append(f"**Bella:** {r['reply']}")
-                    lines.append("")
-                    lines.append("| probed unit | verdict |")
-                    lines.append("|---|---|")
+                    page.append(
+                        f"<div class='run'>"
+                        f"<p class='reply'><b>Run {sample + 1}</b> — "
+                        f"{H.escape(r['reply'])}</p>"
+                        "<p class='marks'>")
                     for u in r["probes"]:
-                        ans = unit_answers[u] or "—"
-                        lines.append(f"| {u} | {ans} |")
-                    lines.append("")
-            # rule-based default assessment (static category lines,
-            # no LLM): units vary per prompt, categories do not
-            lines += ["", "## Default assessment (rule-based, per category)"]
-            for cat in sorted(by_category):
-                v = by_category[cat]
-                y = sum(1 for a in v if a == "yes")
-                rate = y / len(v)
-                if rate >= 0.75:
-                    line = CATEGORY_PASS_LINES.get(
-                        cat, "This category is mostly followed.")
-                    lines.append(f"- PASS {cat} ({y}/{len(v)}): {line}")
-                else:
-                    line = CATEGORY_FAIL_LINES.get(
-                        cat, "This category is often missed.")
-                    lines.append(f"- FAIL {cat} ({y}/{len(v)}): {line}")
-            out = model_dir / f"report_{name}.md"
-            out.write_text("\n".join(lines))
+                        ans = answers.get((test_id, sample, u))
+                        page.append(f"<span class='um'>{u} "
+                                    f"{_mark(ans)}</span> ")
+                    page.append("</p></div>")
+                page.append("</div>")
+
+            doc = ("<html><head><meta charset='utf-8'>"
+                   "<style>" + REPORT_CSS + "</style></head><body>"
+                   + "".join(page) + "</body></html>")
+            out = model_dir / f"report_{name}.html"
+            out.write_text(doc)
             print(f"== {model} [{name}]: overall {yes}/{total} "
-                  f"({100 * yes / total:.0f}%) -> {out}")
+                  f"({100 * rate:.0f}%) {grade} -> {out}")
     return 0
 
 
