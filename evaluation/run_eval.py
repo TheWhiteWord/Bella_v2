@@ -87,6 +87,11 @@ async def main():
     ap.add_argument("--report", action="store_true",
                     help="behavioral: write a deterministic score report "
                          "per model per evaluator (no model needed)")
+    ap.add_argument("--decision-model", default="false",
+                    type=str.lower, choices=("true", "false"),
+                    help="behavioral: true = also run Jev over "
+                         "TTS-rendered replies (writes answers_jev.json); "
+                         "false = results only, for external evaluation")
     args = ap.parse_args()
 
     if args.collect or args.report:

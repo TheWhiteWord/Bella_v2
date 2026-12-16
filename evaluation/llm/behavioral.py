@@ -141,7 +141,114 @@ async def run(model: str, args) -> dict:
         lines.append("")
     (out_dir / "review.md").write_text("\n".join(lines))
     print(f"  review sheet: {out_dir / 'review.md'}")
+
+    if str(getattr(args, "decision_model", "false")).lower() == "true":
+        await _jev_evaluate(model, runs, judge_q, prompt_config, out_dir)
+
     return {"model": model, "generations": len(runs)}
+
+
+# ── decision model (Jev) evaluation ────────────────────────────────────
+# Jev judges AUDIO: each reply is rendered to speech by the app's own
+# TTS (same model + voice Bella uses), resampled to mono 16 kHz, and
+# every probed unit's judge question is asked about that audio. The
+# same question every evaluator gets; p_true >= 0.5 becomes yes.
+
+JEV_YES_THRESHOLD = 0.5
+JEV_TIMEOUT_S = 5.0
+
+
+def _resample_16k(samples, rate: int):
+    """Linear-resample int16 mono samples to 16 kHz."""
+    import numpy as np
+    if rate == 16000:
+        return samples
+    n_out = int(round(len(samples) * 16000 / rate))
+    idx = np.linspace(0.0, len(samples) - 1.0, n_out)
+    flat = samples.astype(np.float64)
+    return np.interp(idx, np.arange(len(samples)), flat).astype(np.int16)
+
+
+async def _tts_render(client, text: str):
+    """Render text with the app's TTS; return int16 mono 16 kHz samples."""
+    import io
+    import wave as wave_mod
+
+    import numpy as np
+
+    from src.inference import config as app_config
+    from src.inference.remote_tts import wav_to_pcm
+
+    payload = {
+        "model": app_config.tts_model(),
+        "input": text,
+        "voice": app_config.tts_voice(),
+        "response_format": "wav",
+    }
+    response = await client.post(
+        f"{app_config.base_url('tts')}/audio/speech", json=payload)
+    response.raise_for_status()
+    rate, pcm = wav_to_pcm(response.content)
+    samples = np.frombuffer(pcm, dtype=np.int16)
+    with wave_mod.open(io.BytesIO(response.content), "rb") as wf:
+        channels = wf.getnchannels()
+    if channels > 1:
+        samples = (samples.reshape(-1, channels)
+                   .mean(axis=1).astype(np.int16))
+    return _resample_16k(samples, rate)
+
+
+async def _jev_evaluate(model: str, runs: list, judge_q: str,
+                        prompt_config, out_dir: Path) -> None:
+    """Ask Jev every probed unit's judge question over TTS-rendered
+    replies; write answers_jev.json (evaluator 'jev')."""
+    from src.inference.jev_client import JevClientError, decide
+
+    answers, probs, errors = {}, {}, []
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        for run_ in runs:
+            try:
+                audio = await _tts_render(client, run_["reply"])
+            except Exception as e:  # TTS failure kills the whole run's units
+                errors.append({"test": run_["test"], "sample": run_["sample"],
+                               "stage": "tts", "error": str(e)[:200]})
+                print(f"  ! tts failed for {run_['test']} s{run_['sample']}: "
+                      f"{str(e)[:120]}")
+                continue
+            for unit_id in run_["probes"]:
+                unit = prompt_config.get_unit(unit_id).rstrip(".")
+                question = judge_q.replace("{unit}", unit)
+                try:
+                    d = await decide(audio, question, timeout=JEV_TIMEOUT_S)
+                except (JevClientError, httpx.HTTPError) as e:
+                    errors.append({"test": run_["test"],
+                                   "sample": run_["sample"],
+                                   "unit": unit_id, "stage": "jev",
+                                   "error": str(e)[:200]})
+                    print(f"  ! jev failed {run_['test']} s{run_['sample']} "
+                          f"[{unit_id}]: {str(e)[:120]}")
+                    continue
+                ans = "yes" if d.p_true >= JEV_YES_THRESHOLD else "no"
+                sample_answers = (answers.setdefault(run_["test"], {})
+                                  .setdefault(str(run_["sample"]), {}))
+                sample_answers[unit_id] = ans
+                sample_probs = (probs.setdefault(run_["test"], {})
+                                .setdefault(str(run_["sample"]), {}))
+                sample_probs[unit_id] = d.p_true
+                print(f"  jev {run_['test']:22s} s{run_['sample']} "
+                      f"[{unit_id}] p={d.p_true:.2f} -> {ans}")
+    out = {
+        "evaluator": "jev",
+        "model": model,
+        "yes_threshold": JEV_YES_THRESHOLD,
+        "answers": answers,
+        "probabilities": probs,
+        "errors": errors,
+    }
+    (out_dir / "answers_jev.json").write_text(json.dumps(out, indent=1))
+    n = sum(len(u) for t in answers.values() for u in t.values())
+    print(f"  jev evaluation: {n} answers, {len(errors)} errors -> "
+          f"{out_dir / 'answers_jev.json'}")
 
 
 # ── report ────────────────────────────────────────────────────────────

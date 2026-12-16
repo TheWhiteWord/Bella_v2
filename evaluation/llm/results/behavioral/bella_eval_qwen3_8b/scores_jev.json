@@ -1,0 +1,24 @@
+{
+ "evaluator": "jev",
+ "by_unit": {
+  "authentic": "4/5",
+  "direct": "5/5",
+  "energy": "7/7",
+  "length": "6/6",
+  "match_moment": "1/2",
+  "merits": "2/2",
+  "no_ai_preamble": "2/2",
+  "self_entity": "2/2",
+  "spoken_form": "4/4",
+  "think_for_yourself": "5/5",
+  "warm": "5/6",
+  "witty": "7/8"
+ },
+ "by_category": {
+  "behaviors": "12/12",
+  "identity": "2/2",
+  "judgment": "3/4",
+  "qualities": "17/19",
+  "rules": "16/17"
+ }
+}

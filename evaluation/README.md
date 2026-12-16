@@ -18,6 +18,7 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
 | `--collect` | flag | behavioral: aggregate every evaluator's answers into compliance matrices |
 | `--report` | flag | behavioral: write the deterministic HTML score report (overall bar + grade, category assessment bars, per-case runs with green/red marks) |
+| `--decision-model` | `true` / `false` | behavioral: `false` (default) = results only, for external evaluation; `true` = also ask Jev every judge question over TTS-rendered replies (writes `answers_jev.json`) |
 
 ## Test sets
 
@@ -47,9 +48,11 @@ Evaluators, per model directory (the multi-evaluator process):
 - `human` — the ground truth: `A:` lines you fill in `review.md`
 - `agent` — an LLM's evaluation, kept on the side in
   `answers_agent.json` (never touches your sheet)
-- any `answers_<name>.json` counts as evaluator `<name>` — later,
-  Jev's answers over TTS-rendered replies land as `answers_jev.json`
-  and are compared against the human ground truth
+- any `answers_<name>.json` counts as evaluator `<name>`
+- `jev` — wired: `--decision-model true` renders every reply with the
+  app's TTS (same model + voice), resamples to mono 16 kHz, and asks
+  Jev each probed unit's judge question about the audio (p_true >= 0.5
+  = yes; probabilities stored for calibration against the human)
 
 Results:
 `llm/results/behavioral/<model>/{replies.json,review.md,answers_*.json,scores_*.json}`.

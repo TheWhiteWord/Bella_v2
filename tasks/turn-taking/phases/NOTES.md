@@ -768,3 +768,20 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - Calibration notes live inside answers_agent.json so borderline
   calls (length strictness, verbal ordinals vs lists, conditional
   stances) are auditable and adjustable before the human round.
+
+### PH5 (behavioral: --decision-model wired, 2026-12-18)
+
+- behavioral runs now take `--decision-model true|false` (default
+  false = generation + review sheet only, for external evaluation).
+  true = after generating, every reply is rendered by the app's own
+  TTS (BELLA_TTS_MODEL/VOICE, whole-file WAV), resampled to mono
+  16 kHz, and Jev is asked each probed unit's judge question about
+  the AUDIO — same question as the human sheet; p_true >= 0.5 = yes;
+  probabilities stored in answers_jev.json for later calibration
+  against the human ground truth. TTS/Jev failures are recorded per
+  run, not fatal.
+- Smoke (qwen3_8b, 1 sample): 54/54 decisions, 0 errors. First
+  calibration signal (recorded, NOT analyzed yet per the process):
+  Jev is strongly yes-biased (most p=1.00) EXCEPT register_shift,
+  where all three units read 0.06-0.20 — worth checking once the
+  human ground truth exists.
