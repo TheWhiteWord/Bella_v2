@@ -715,3 +715,31 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - Behavioral suite ported unchanged but marked PROVISIONAL in the
   module docstring and results: the keyword verdicts are known-fragile
   and the case set rethink is tracked work (user decision pending).
+
+### PH5 (behavioral eval design + prompts.yaml keyed units, 2026-12-18)
+
+- The evaluation design generalized (user-driven): the persona prompt
+  decomposes into CATEGORIES (identity / qualities / rules /
+  behaviors / judgment + boundaries, self_knowledge defined-empty for
+  future prompts) x UNITS (one prompt bullet, the judgeable
+  granularity). Tests declare probed unit ids; the judge — human
+  first, Jev later over TTS — answers ONE generic question per unit:
+  "A speaker was told: <unit>. Does their reply follow it?" Result
+  shape: compliance matrix (test x unit) rolled up per category. No
+  hand-crafted feature questions, no auto-verdicts; Jev's round is
+  scored against the human ground truth.
+- **prompts.yaml restructured into keyed units + assembly layout**
+  (kills the drift problem): PromptConfig.get_system_prompt()
+  assembles from units; PromptConfig.get_unit(id) exposes instruction
+  texts to the evaluation harness — one source of truth for what the
+  model hears and what it is judged against. Byte-pinned by a golden
+  test (test_prompt_config.py) written and verified against the OLD
+  blob first, then the restructure proved byte-identical (302 passed).
+  chat_manager untouched (same interface).
+- behavioral_cases.yaml v4 (DRAFT, not runnable yet): 14 tests,
+  probes audited so every unit is probed by >= 2 tests; audit added
+  authentic to compliment_with_edge (apologizing-for-personality
+  trap), self_deprecating_user (empty reassurance = forced
+  positivity) and spoken_form to opinion_ask (pros/cons list trap),
+  self_entity + spoken_form to casual_greeting ("how's it going" is
+  the 'as an AI I have no state' trap).
