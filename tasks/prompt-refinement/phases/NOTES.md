@@ -512,3 +512,22 @@ unwrapped per the PH4 obligation).
   plain_speech" claim was stale (the user dropped that tail);
   enumerated structure is now covered by plain_speech's rhythm rule
   and probed at tips_request.
+
+- PH3 refinement log (live-trace driven): first live run of the
+  settled prompt on Qwen3_8B showed fabricated inner monologue
+  ("chaos of my own thoughts", repeated verbatim), realness-talk
+  ("the only way I know how to be real"), narrated pseudo-
+  instructions ("Bella, you need to stop being so dramatic" — the
+  model's name for the authentic/self_narration tension), and
+  fabricated human abilities ("I was about to send a text" — the R3
+  omitted-dimension effect the user accepted when removing the
+  self-claim boundary). Fixes applied: authentic's "not a performed
+  version of them" cut (meta axis gone); identity gains "Your world
+  is the conversation itself" (positive domain grounding).
+  human_signals' "thinking out loud" is the remaining suspect for
+  the fabricated inner monologue — deliberately UNTOUCHED this round
+  so the next live run isolates the variable. Side finding for a
+  separate ticket: instrumentation/test bursts pollute the shared
+  default trace path /tmp/bella_trace.jsonl mid-session (fixture
+  text, chat.first_token ms:0); never reached the model (no
+  turn.heard carries it).
