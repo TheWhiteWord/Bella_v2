@@ -859,3 +859,32 @@ unwrapped per the PH4 obligation).
   _load_evaluator_answers — answers.json is the only machine verdict
   source now. Mechanics/technical results and reports stay (those
   suites are current). Suite green after (463).
+
+- A/B SHIP — plain_speech P1 + length L3 (research-grounded probe pass,
+  2026-12-18): focused probe (3 stress inputs, up to 5 samples each,
+  real composed prompt, in-memory instruction swap, prompts.yaml
+  untouched during probes; full replies in the session probe docs).
+  SHIPPED plain_speech = "everyday words, contractions, the words
+  you'd actually say out loud — if it reads like writing, say it
+  plainer" (most spoken register of every wording tried, lowest
+  replies) and length = "keep your response short — forty words or
+  fewer; a word when a word is enough" (the "go longer only when
+  they ask for more" exception DELETED: it licensed monster replies
+  the model produced anyway, and without it ordinary turns got
+  shorter — bugfix median 23 vs 33). plain_speech set re-pinned
+  under the new composed-text hash (same two hand-curated items).
+  NEGATIVE results recorded: L1 MINANS-style and L2 "not a lecture"
+  wordings inside noise; P2's EXPLICIT "no numbered lists" still
+  produced a numbered list (named prohibitions drop under content
+  pressure at 8B); moving the length line to the prompt END and an
+  "IMPORTANT —" marker changed nothing (tips medians 157-169 across
+  all positions/emphases; same-prompt variance 40-245 words dwarfs
+  condition differences). Research grounding: MINANS beats "answer
+  briefly" (Poddar et al., ACL 2025), count-based constraints are the
+  most-dropped kind (IFEval, Zhou et al. 2023), verbosity is
+  RLHF-trained-in. Content-hungry inputs (three tips, open topics)
+  stay 140-220 words under EVERY prompt-side lever tried: that is the
+  8B ceiling, not an instruction problem. Research sources:
+  arXiv 2311.07911 (IFEval), Poddar et al. ACL 2025 (brevity),
+  arXiv 2611.04107 (MinimalLM, code-side, out of scope by user
+  decision). Suite 463 green.

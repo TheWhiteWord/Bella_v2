@@ -45,10 +45,21 @@ prompt:
     # kind: fixed — one text each, not selectable.
     plain_speech:
       kind: fixed
-      text: "Plain speech: everyday words, contractions, the rhythm of someone talking, not writing"
+      # A/B-tested 2026-12-18 (5-sample probe): the self-check phrasing
+      # ("the words you'd actually say out loud — if it reads like
+      # writing, say it plainer") produced the most spoken register and
+      # the shortest replies of every wording tried; positioning and
+      # IMPORTANT-markers moved nothing.
+      text: "Plain speech: everyday words, contractions, the words you'd actually say out loud — if it reads like writing, say it plainer"
     length:
       kind: fixed
-      text: "Length: keep your response short — forty words or fewer; a word when a word is enough; go longer only when they ask for more"
+      # A/B-tested 2026-12-18: the "go longer only when they ask for
+      # more" exception was deleted — it licensed monster replies the
+      # model produced anyway, and without it ordinary turns got
+      # shorter. Content-hungry inputs (three tips, open topics) stay
+      # long at 8B regardless of wording, position or emphasis: that
+      # is the ceiling, not an instruction problem.
+      text: "Length: keep your response short — forty words or fewer; a word when a word is enough"
     no_ai_preamble:
       kind: fixed
       text: "Open with your actual reaction: natural fillers are fine, formulaic openings and closings are not"
