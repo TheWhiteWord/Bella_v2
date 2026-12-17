@@ -38,25 +38,36 @@ change they pin (per `prompts.yaml` header contract).
     (behavioral harness temporarily reads via a compatibility shim, removed
     in PH4).
 
-- [ ] **PH2 — Profile model** (spec WS1, partially [R3]-gated on limits)
+- [ ] **PH2 — Profile model** (spec WS1; [R3] landed — limits are settled,
+  see spec's category table)
   - `Bella/src/config/profiles/<name>.yaml` schema + loader; one active
     profile; selections (variant choices, optional toggles, multi with
-    presets/edited/custom); validation (required-single, limits, unknown
-    presets); TTS model/voice fields with `list_voices` validation and
-    .env precedence.
+    presets/edited/custom); validation (required-single for
+    identity/relationship, per-category limits + char budgets, unknown
+    presets, mutually-exclusive same-category opposites = selection-time
+    error per [R3] §5); TTS model/voice fields with `list_voices` validation
+    and .env precedence (voice = profile field, never a persona unit).
+  - Conflict warnings ([R3] §5): cross-category tension warning with
+    suggested inline decision rule; conflict-load cap (~3 known oppositions
+    -> choose a primary mode); never silently drop.
   - Composer consumes the active profile; voice plumbing into
     `remote_tts`/`config` (profile overrides env).
-  - Exit: tests green; a second test profile (custom + edited units) composes
-    and validates; app runs on the active profile.
+  - Exit: tests green; a second test profile (custom + edited units)
+    composes and validates; app runs on the active profile.
 
-- [ ] **PH3 — Prompt content + group skeleton rework** (spec WS3, [R2] now,
-  [R4] gates sequencing; unit gap table from spec WS1)
+- [ ] **PH3 — Prompt content + group skeleton rework** (spec WS3, [R2]+[R3]
+  now, [R4] gates overall sequencing; unit gap table from spec WS1)
   - Apply the unit gap table: new core categories (fillers, one-question,
     react-then-inform, barge-in, dead-ends, data-for-the-ear, stance policy,
-    register structure, exemplars block), reworded abstract negatives,
-    persona relationship/self-claim category.
-  - Group skeleton + sequencing per [R4] findings; core/persona
-    de-interleaved.
+    register structure), reworded abstract negatives, curated exemplar core
+    block (3-4 short diverse exchanges per [R3] §2.1 P6).
+  - New persona categories per [R3]: `relationship` (required-single with
+    the self-claim boundary), `delivery`, `boundaries` (default 2 with
+    decision rules), `context` (stable interests only); preset texts for all
+    of them grounded in [R2]/[R3].
+  - Group skeleton + sequencing per [R4] findings (persona-side order
+    already fixed by [R3] §5.2: identity/relationship, boundaries,
+    temperament, delivery, exemplars); core/persona de-interleaved.
   - Exit: tests green (golden updated deliberately); default profile prompt
     reworked per research, not taste.
 
@@ -96,6 +107,9 @@ change they pin (per `prompts.yaml` header contract).
 - Deviations and discoveries go to `phases/NOTES.md` per dev-workflow
   conventions; phase-level (forward-looking) entries are mandatory reading
   when tasking the next phase.
-- Hermes `dev` profile may be delegated task files (repo workflow mode);
-  the orchestrator verifies acceptance criteria and runs the suite before a
-  task counts as done.
+- Delegation: implementation tasks go to Hermes `dev` profile or Mistral
+  Vibe child agents (flash models: GLM 5.3 Flash, DeepSeek V 4.1 Flash),
+  research to Hermes `researcher`. The worker's authority is always the TASK
+  FILE (reading set: plan -> phase file -> task file -> NOTES.md); the
+  orchestrator runs the suite, verifies acceptance criteria, and commits —
+  a final brief is testimony, not proof.

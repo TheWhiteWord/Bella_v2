@@ -1,12 +1,12 @@
 # Spec: prompt rework — user-definable persona profiles, prompt restructure, category-agnostic evaluation
 
-Status: DRAFT v1. Research landed: `research/voice-first-prompting.md` [R1],
-`research/human-like-written-conversation.md` [R2]. Research in flight
-(delegated to Hermes researcher, 2026-12-17): `research/persona-definition-taxonomy.md`
-[R3], `research/prompt-structure-and-sequencing.md` [R4],
-`research/eval-question-generation.md` [R5]. Sections marked **[R3/R4/R5 —
-pending]** are provisional until those land; the structure and the invariants
-below do not depend on them.
+Status: DRAFT v2. Research landed: `research/voice-first-prompting.md` [R1],
+`research/human-like-written-conversation.md` [R2],
+`research/persona-definition-taxonomy.md` [R3] (2026-12-17). Research in
+flight (delegated to Hermes researcher): `research/prompt-structure-and-sequencing.md`
+[R4], `research/eval-question-generation.md` [R5]. Sections marked
+**[R4/R5 — pending]** are provisional until those land; everything else is
+grounded in landed research.
 
 Branch: `dev/prompt-refinement`.
 
@@ -173,13 +173,33 @@ system prompt via the group skeleton (WS3). Validation at load time:
   fail with the available list, as `remote_tts` already does for the env voice.
 
 Precedence: profile values override `.env` defaults; nothing else in the
-inference stack changes.
+inference stack changes. Per [R3] §6: voice is a validated, independently
+changeable profile field — never a persona category, never a required bundle;
+a preset may RECOMMEND a voice but must not attach one. Voice settings that
+matter for delivery (rate/pitch) are engine parameters, not prompt prose
+([R1] §10: prompt-level pace does not reliably change TTS rate).
 
-**Conflict handling** — **[R3 — pending]**: whether conflicting selections
-(e.g. `direct` + a soft-spoken custom quality) get warnings, hard errors, or
-composition-time ordering rules. Default position pending research: warn, do
-not block; conflicts inside one category are resolved by the group's internal
-ordering, never silently dropped.
+**Conflict handling** — per [R3] §5 (landed): warn, don't block, and never
+silently drop a selected unit (a hidden edit would be invisible to the
+evaluation). Three kinds, three treatments:
+
+- **Same-category opposites** (shy vs. confident): a design error — opposites
+  are mutually exclusive presets or sliders in the same category, and
+  selecting both is a selection-time validation error, not a runtime warning.
+- **Cross-category tensions** (direct vs. warm, witty vs. guarded): often the
+  point — allowed, but the affected units should carry an inline decision
+  rule ("when they're right, concede the kernel, then part ways"); a bare
+  adjective without the rule draws a warning with a suggested condition.
+- **Exclusive constraints in custom text**: cheap heuristic + LLM check at
+  save; show both texts, ask which wins.
+
+Order is a tiebreaker, not the mechanism ([R3]: first-position bias is
+partial, ~30% of conflicting pairs satisfy neither). Precedence that matters
+is encoded in unit text. If more than ~3 known oppositions are selected, the
+user must choose a primary mode rather than letting the model arbitrate five
+conflicts at once. The composer previews the effective text so the user sees
+collisions (future-UI concern, but the composer API must expose the
+capability).
 
 **Unit gap analysis — verified against [R1]/[R2]** (categories to add beyond
 the current 19 units; placement per invariants):
@@ -202,9 +222,38 @@ the current 19 units; placement per invariants):
 | relationship + self-claim boundary (peer, not fake human) | [R2] #7 | persona, `required-single` next to identity | |
 | re-anchoring for long sessions | [R2] #6 | composition-layer concern (app), not a unit | seam only; flagged for roadmap |
 
-Persona category set (identity, qualities, relationship, ...) — **[R3 —
-pending]**; the table above proposes seeds, R3 confirms or extends the set and
-supplies the per-category limits.
+**Persona category set** — per [R3] §2 (landed; six persona categories plus
+the optional context one; product practice converges on these clusters while
+disagreeing on slicing — the exact set is [R3]'s synthesis, calibrated to
+convergent practice, the instruction-count evidence, and an 8B-class local
+model, with the low end of every range chosen deliberately):
+
+| category | kind | required | advised / hard limit | budget |
+|---|---|---|---|---|
+| `identity` — who she is; includes the "what she is not" clause | required-single | yes | 1 / 1 | ~400–600 chars |
+| `relationship` — friend/peer stance + self-claim boundary (no body, no volunteered AI disclaimers) | required-single | yes | 1 / 1 | ~200–400 chars |
+| `qualities` — temperament (warm, direct, witty...); disposition, not delivery | multi | no (default 3 shipped presets) | 3 / 5 units, ≤200 chars each, ≤800 total |
+| `delivery` — voice style as sound (pace, register, humor density); distinct from temperament | multi | no | 1 / 3 units, ≤150 chars each, ≤400 total |
+| `boundaries` — non-negotiables, error-handling, decision rules for when traits pull against each other | multi | no (default 2) | 2 / 5 units, ≤600 chars total |
+| `exemplars` — 2–4 exchange dialogue samples across registers; curated core block by default, user examples capped at 2–3 and placed after trait text | multi | no (core block shipped) | 3 / 5 units, ≤1,200 chars total |
+| `context` — stable interests/preferences only; mutable facts belong to memory, not persona | multi | no (default 0) | 0–2 advised / 5 hard |
+
+Evidence anchors: trait bundles max 5 (Big Five/HEXACO convention, PersonaLLM,
+PsyPlay), 3 advised (coherence; trait combinations matter more than extremes);
+instruction-following degrades non-linearly (IFScale, PromptScale,
+StackCollapse); the say-do gap — persona text moves self-description far more
+than behavior, so behavior-critical properties go in exemplars, decision
+rules, and code, not adjectives ([R3] §3, IdeaFields, PersonaLLM). Formatting/
+emoji/SSML/"don't sound like AI" are NEVER persona categories — they are core
+spoken-form rules; custom persona text passes through spoken-form
+normalization (strip/forbid markdown, lists, emoji, URLs, SSML tags) because
+every token is spoken.
+
+Omitted dimensions are not neutral ([R3] §4.2: an omitted persona dimension
+gets filled by the model's prior, usually socially-desirable) — every
+optional category ships with a declared default, and a user who deselects
+everything still gets the required identity + relationship + declared
+defaults, never an undefined hole.
 
 ### WS2 — `prompts.yaml` restructure
 
@@ -292,9 +341,10 @@ declared history when the probed behavior is history-dependent — the probe
 declaration carries `needs_history: true` and the judge prompt then includes
 the same history the model saw); no questions that invite unreasonably long
 answers; one judgment per question (no double-barreled); behaviorally anchored
-phrasing over trait-echo phrasing; deterministic output format (the generated
-question is a string, not a rubric blob). Mitigations for builder/evaluator
-same-model self-preference — **[R5 — pending]**.
+phrasing over trait-echo phrasing (the say-do gap, [R3] §3: judge what the
+reply DOES, not what it claims to be); deterministic output format (the
+generated question is a string, not a rubric blob). Mitigations for
+builder/evaluator same-model self-preference — **[R5 — pending]**.
 
 **Rollups and reports.** Rollups are per category (the current per-unit raw
 scores become per-category-with-N-effective-units; unit-level detail is gone
@@ -308,13 +358,20 @@ descriptive per its own design.
 
 ## Open questions (to settle before/while tasking phases)
 
-1. Final persona category set + per-category limits — blocked on [R3].
-2. Group skeleton and sequencing — blocked on [R4].
+1. ~~Final persona category set + per-category limits~~ — answered by [R3]
+   (see the WS1 table); the shipped preset texts for the new categories
+   (`relationship`, `delivery`, `boundaries`, `exemplars`, `context`) are
+   written in PH3, grounded in [R2]/[R3].
+2. Group skeleton and sequencing — blocked on [R4] ([R3] §5.2 already fixes
+   the persona-side order: identity/relationship first, then boundaries,
+   then temperament, then delivery, then exemplars).
 3. Builder rules detail + self-preference mitigations — blocked on [R5].
 4. Does any preset test need a generated INPUT (not just question) when a
    user's variation removes the behavior the test baits? Working answer: no —
    tests probe categories, which always exist when probed; revisit if R5
-   says otherwise.
+   says otherwise. [R3] §4.3's "try it" probe (short scripted exchange
+   against the active profile, per-category report) is noted as a possible
+   future complement to the behavioral suite, not part of this rework.
 5. Where the generated question store lives and whether it is committed
    (proposed: committed under `evaluation/llm/`, so runs are reproducible
    without regenerating).
