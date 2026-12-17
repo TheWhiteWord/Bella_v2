@@ -582,3 +582,15 @@ unwrapped per the PH4 obligation).
   leaks through instructions on this model either way.
   Follow-up options: live A/B with BELLA_CHAT_MODEL=Lexi_8B;
   standard (non-uncensored) Qwen3-8B; qwen-27B for capacity.
+
+- PH3 refinement log (outcome): user confirmed Lexi_8B is "way
+  better" in live runs with the settled prompt — no drama-queen self
+  description, no nap/coffee/show stock character, replies inside
+  the conversation. Model choice added to the settled state: the
+  nap/drama failures were Qwen3-8B-Uncensored's companion prior
+  (cross-model evidence in the entry above); Lexi_8B is the chat
+  model in Bella/Bella/.env. The reasoning-budget experiment stays
+  available but parked (Lexi has no thinking template; effort=none
+  is its correct state). The behavioral suite's first run should
+  target Lexi_8B — the question sets are model-agnostic (keyed on
+  composed texts), nothing to rebuild.
