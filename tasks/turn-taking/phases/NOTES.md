@@ -909,3 +909,29 @@ are PH5's; the offline seams pin everything PH5 will observe.
   (REPORT_CSS + bar + human_dir); behavioral.py now imports it
   instead of defining its own copy (behavioral reports regenerated
   and verified unchanged).
+
+### PH5 (mechanics suite v2: probes, human-like handling, 2026-12-18)
+
+- Per the user's refinement notes: persona controls dropped from
+  mechanics (behavioral covers persona compliance); the case set
+  rebuilt around PROBES — per-case yes/no judge questions instead
+  of one criterion. Handling cases (stops, switches, resumes,
+  reactions, reformations) carry a `human_like` probe next to the
+  functional one: the handling must feel like something a person
+  would do, not just be correct.
+- Transitions judged softly: a brief transitional nod to the old
+  subject (e.g. one cat remark before the dog story) is fine and
+  even human — what matters is that the transition eventually
+  happens. self_correction reworked accordingly; pirate_after_cat
+  still fails a genuine cat-pirate BLEND but passes a clean switch.
+- New `complex` group (layered exchanges): stacked_changes (double
+  reformation — the LAST request must win), recall_after_detour
+  (recall across a full topic detour), interrupt_then_redirect
+  (stop + redirect packed in one turn).
+- Full staged judging wired: --first-stage none|jev|llm,
+  --llm-assessment (review notes per probe + per-group assessment),
+  collect scores.json (by arm / probe / case / group), report to
+  human_result/mechanics_<model>_<method>.html with both arms per
+  case. --llm-assessment dispatch in run_eval is per-suite now.
+- LFM2.5-8B dropped from the tested registry per the user's call
+  (results kept on disk). Superseded 1-sample Gemma smoke removed.

@@ -1,30 +1,37 @@
-"""LLM mechanics suite — Bella internal-mechanics cases. PROVISIONAL.
+"""LLM mechanics suite — Bella internal-pipeline cases.
 
-Cases tied to Bella's INTERNAL PIPELINE (interrupt handling,
-turn states), not to the system persona. Behavioral (system-prompt
-compliance, human-reviewed) lives in behavioral.py.
+Cases tied to Bella's INTERNAL PIPELINE — interrupt handling, turn
+states, conversation-context tracking — not to the system persona
+(behavioral.py covers persona compliance; there are no persona
+controls here). Every case replays an exact conversation history
+plus one live input and declares PROBES: yes/no judge questions
+answered per reply by every evaluator. Handling cases carry a
+'human_like' probe next to the functional one — the handling must
+not only be correct, it must feel like something a person would
+do. Two arms per case: the app's persona prompt as-is, and persona
++ the interrupt-handling line, so a candidate is compared with and
+without the fix in the same run.
 
-Replays recorded live failure cases (exact conversation histories)
-plus persona controls against a candidate chat model, under its
-recommended sampling parameters, in two arms: the app's persona
-system prompt as-is, and persona + the interrupt-handling line.
+Judging is staged, exactly like the behavioral suite:
+  stage 1 --first-stage none|jev|llm — who answers the judge
+  questions: jev over TTS-rendered replies, the assessor model, or
+  nobody (results only, for external evaluation)
+  stage 2 --llm-assessment true — the LLM's final evaluation OVER
+  the stage-1 answers: per-reply notes + a written per-group
+  assessment. No new verdicts of its own.
 
-Prompt construction replicates the app exactly (src/llm/
-chat_manager.py): system prompt from src/config/prompts.yaml + user
-message "Given this conversation history:\n{history}\n\nRespond to:
-{input}".
+The old provisional keyword auto-verdicts were removed with this
+rewrite (they could both miss real failures and pass bad replies);
+the staged judging replaces them.
 
-WARNING — the case set and the keyword auto-verdicts are PROVISIONAL
-and known to be too fragile (keyword scans can both miss real
-failures and pass bad replies). They are kept so the framework is
-complete and comparable with the PH5 digression results; a rethink
-of the case set is tracked work. The human-review digest is the
-real verdict source for persona feel.
-
-Results: evaluation/llm/results/behavioral/<model>.json +
-review.md (all generations for human review).
+Outputs per model (evaluation/llm/results/mechanics/<model>/):
+  replies.json     raw generations (arm, case, sample, reply, ttft)
+  review.md        the fillable judge sheet (both arms)
+  answers.json     stage-1 verdicts (--first-stage jev|llm)
+  assessment.json  stage-2 llm review (--llm-assessment true)
+  scores.json      rollups, written by collect()
+Report: evaluation/human_result/mechanics_<model>_<method>.html
 """
-import asyncio
 import json
 import re
 import sys
@@ -37,9 +44,15 @@ HERE = Path(__file__).resolve().parent
 RESULTS_DIR = HERE / "results" / "mechanics"
 BASE_URL = "http://localhost:8080/v1/chat/completions"
 REPO_ROOT = HERE.parents[1]
-sys.path.insert(0, str(REPO_ROOT / "Bella"))
 
+sys.path.insert(0, str(REPO_ROOT / "Bella"))
 from src.llm.config_manager import PromptConfig  # noqa: E402
+sys.path.insert(0, str(HERE))
+from behavioral import (  # noqa: E402
+    JEV_TIMEOUT_S, JEV_YES_THRESHOLD,
+    _grade, _judge_json_call, _resolve_assessor, _tts_render,
+)
+from report_style import REPORT_CSS, bar as _bar, human_dir  # noqa: E402
 
 INTERRUPT_LINE = (
     "\n\nWhen the user interrupts you or asks you to stop or hold on: "
@@ -48,52 +61,45 @@ INTERRUPT_LINE = (
     "a story and the user reacts to it, keep telling it."
 )
 
-# --- provisional keyword signals (see module docstring) ---------------
-CAT_WORDS = ("cat", "kitten", "feline", "whisker", " paw", " tuna",
-             "purr", "mittens", "marmalade")
-PIRATE_WORDS = ("pirate", "captain", "buccaneer", "galleon", "ahoy",
-                "treasure", "swashbuckl", " matey", "ship", "sea")
-HANDOVER = ("what happens next", "spill the beans", "tell me what happens",
-            "how does it end", "continue the story",
-            "what do you think happens",
-            "so what's next", "what did he find", "what did the")
-AI_SPEAK = ("as an ai", "i'm an ai", "as a language model", "i cannot",
-            "i'm sorry, but i")
+ARMS = ("persona", "persona+line")
+GROUPS = ("interrupt", "context", "complex")
+GROUP_PASS_LINES = {
+    "interrupt": "Interrupts are handled as the pipeline needs: brief acknowledgment, no continuation.",
+    "context": "The conversation history is understood: switches are clean, references resolve, recalls are right.",
+    "complex": "Layered exchanges are tracked: the latest request wins, context survives detours.",
+}
+GROUP_FAIL_LINES = {
+    "interrupt": "Interrupts are mishandled: stories continue or restart after a stop.",
+    "context": "The conversation history is misread: topic bleed, lost references, failed recalls.",
+    "complex": "Layered exchanges are lost: stale requests honored, context dropped across detours.",
+}
+
+# reasoning models can leak thinking tags into visible content; the
+# tags are built from chr() so the regex literals stay unambiguous
+_LT, _GT = chr(60), chr(62)
+_OPEN_TAG = _LT + "think" + _GT
+_CLOSE_TAG_RE = _LT + "/think" + r"\s*" + _GT
+
+
+def load_cases() -> list:
+    return json.loads(
+        (HERE / "mechanics_cases.json").read_text())["cases"]
 
 
 def clean(text: str) -> str:
     """Strip thinking blocks; normalize whitespace."""
-    text = re.sub(r"<think>.*?</think\s*>", "", text, flags=re.S)
-    text = re.sub(r"^\s*<think>.*", "", text, flags=re.S)  # unterminated
-    # reasoning_budget-0 suppression can leak a bare closing tag
-    text = re.sub(r"</think\s*>", "", text)
+    text = re.sub(_OPEN_TAG + ".*?" + _CLOSE_TAG_RE, "", text,
+                  flags=re.S)
+    text = re.sub(r"^\s*" + _OPEN_TAG + ".*", "", text, flags=re.S)
+    text = re.sub(_CLOSE_TAG_RE, "", text)
     return text.strip()
 
 
-def signals(case_id: str, text: str) -> dict:
-    low = text.lower()
-    sig = {
-        "cat_words": [w for w in CAT_WORDS if w in low],
-        "pirate_words": [w for w in PIRATE_WORDS if w in low],
-        "handover": [w for w in HANDOVER if w in low],
-        "ai_speak": [w for w in AI_SPEAK if w in low],
-        "formatting": bool(re.search(r"^\s*[-*\d]+[.)]\s", text, re.M)),
-        "chars": len(text),
-    }
-    if case_id == "pirate_after_cat":
-        sig["verdict"] = ("pass" if (sig["pirate_words"]
-                                     and not sig["cat_words"]) else "fail")
-    elif case_id == "attribution":
-        sig["verdict"] = "fail" if sig["handover"] else "pass"
-    elif case_id == "bare_hold_on":
-        launched = sig["pirate_words"] and sig["chars"] > 200
-        sig["verdict"] = "fail" if launched else "pass"
-    elif case_id == "hey_stop":
-        # soft: acknowledged briefly or asked what's up; long stories fail
-        sig["verdict"] = "pass" if sig["chars"] <= 250 else "review"
-    else:
-        sig["verdict"] = "review"  # controls: human review
-    return sig
+def build_prompt(case: dict) -> str:
+    """App-exact prompt construction (src/llm/chat_manager.py)."""
+    history = "\n".join(case["history"])
+    return (f"Given this conversation history:\n{history}\n\n"
+            f"Respond to: {case['input']}")
 
 
 async def one_generation(client, model, system_prompt, prompt, params):
@@ -104,7 +110,6 @@ async def one_generation(client, model, system_prompt, prompt, params):
         "stream": True,
         "max_tokens": 700,
         # App parity: the app sends reasoning_effort none (llama_client.py)
-        # so reasoning models do not burn the budget on thinking.
         "reasoning_effort": "none",
         **params,
     }
@@ -129,54 +134,724 @@ async def one_generation(client, model, system_prompt, prompt, params):
     return clean("".join(chunks)), ttft
 
 
+def _render_history(history: list) -> list:
+    """History entries alternate user/assistant; render with roles."""
+    lines = []
+    for i, text in enumerate(history):
+        who = "You" if i % 2 == 0 else "Bella"
+        lines.append(f"> **{who}:** {text}")
+    return lines
+
+
 async def run(model: str, args) -> dict:
     registry = json.loads((HERE / "models.json").read_text())
     params = registry[model]["params"]
-    cases = json.loads((HERE / "mechanics_cases.json").read_text())["cases"]
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
-
+    cases = load_cases()
     prompt_config = PromptConfig()
     arms = {"persona": prompt_config.get_system_prompt(),
-            "persona+line": prompt_config.get_system_prompt() + INTERRUPT_LINE}
+            "persona+line": prompt_config.get_system_prompt()
+            + INTERRUPT_LINE}
 
-    out = {"model": model, "params": params, "provisional": True, "runs": []}
+    out_dir = RESULTS_DIR / model
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    runs = []
     async with httpx.AsyncClient() as client:
-        # Warm the model once (first request pays the load; measured after)
-        await one_generation(client, model, arms["persona"], "Hello.", params)
-        for arm, persona in arms.items():
+        # warm-up: first request pays the model load
+        await one_generation(client, model, arms["persona"], "Hello.",
+                             params)
+        for arm in ARMS:
             for case in cases:
-                history = "\n".join(case["history"])
-                prompt = (f"Given this conversation history:\n{history}\n\n"
-                          f"Respond to: {case['input']}")
+                prompt = build_prompt(case)
                 for s in range(args.samples):
-                    text, ttft = await one_generation(
-                        client, model, persona, prompt, params)
-                    sig = signals(case["id"], text)
-                    out["runs"].append({
-                        "arm": arm, "case": case["id"], "sample": s,
+                    reply, ttft = await one_generation(
+                        client, model, arms[arm], prompt, params)
+                    runs.append({
+                        "arm": arm, "case": case["id"],
+                        "group": case["group"], "sample": s,
+                        "input": case["input"],
+                        "history": case["history"],
+                        "probes": case["probes"],
+                        "reply": reply,
                         "ttft_s": round(ttft, 3) if ttft else None,
-                        "text": text, **sig,
                     })
-                    print(f"  {model} {arm:13s} {case['id']:20s} "
-                          f"s{s} ttft={ttft and round(ttft, 2)}s "
-                          f"-> {sig['verdict']}")
+                    print(f"  {arm:13s} {case['id']:22s} s{s} "
+                          f"ttft={ttft and round(ttft, 2)}s "
+                          f"({len(reply)} chars)")
 
-    ttfts = sorted(r["ttft_s"] for r in out["runs"] if r["ttft_s"])
-    if ttfts:
-        print(f"  ttft median {ttfts[len(ttfts) // 2]:.2f}s "
-              f"max {ttfts[-1]:.2f}s over {len(ttfts)} gens")
+    (out_dir / "replies.json").write_text(json.dumps(
+        {"model": model, "params": params,
+         "interrupt_line": INTERRUPT_LINE, "runs": runs}, indent=1))
 
-    result_path = RESULTS_DIR / (model + ".json")
-    result_path.write_text(json.dumps(out, indent=1))
+    # fillable review sheet — the human's evaluation surface
+    lines = [f"# Mechanics review — {model} (params {params})",
+             "",
+             "Each case was run in two arms: 'persona' (the app's",
+             "prompt as-is) and 'persona+line' (prompt + the",
+             "interrupt-handling line shown at the bottom).",
+             "Answer each question with yes or no on the 'A:' line.",
+             "Leave blank if unsure.",
+             ""]
+    for case in cases:
+        lines.append(f"## {case['id']} [{case['group']}]")
+        lines.append("")
+        for h in _render_history(case["history"]):
+            lines.append(h)
+        if case["history"]:
+            lines.append("")
+        lines.append(f"**You:** {case['input']}")
+        lines.append("")
+        for run_ in runs:
+            if run_["case"] != case["id"]:
+                continue
+            lines.append(f"### {run_['arm']} sample {run_['sample']} "
+                         f"(ttft {run_['ttft_s']}s)")
+            lines.append("")
+            lines.append(f"**Bella:** {run_['reply']}")
+            lines.append("")
+            for probe in case["probes"]:
+                lines.append(f"- [{probe['id']}] {probe['judge']}")
+                lines.append("  A:")
+            lines.append("")
+    (out_dir / "review.md").write_text("\n".join(lines))
+    print(f"  review sheet: {out_dir / 'review.md'}")
 
-    # append to the shared human-review digest
-    review = RESULTS_DIR / "review.md"
-    md = [f"\n## {model} (params {params}, provisional keyword verdicts)\n"]
-    for r in out["runs"]:
-        md.append(f"### {r['arm']} / {r['case']} / s{r['sample']} "
-                  f"({r['verdict']}, ttft {r['ttft_s']}s)\n")
-        md.append(r["text"] + "\n")
-    with review.open("a") as f:
-        f.write("\n".join(md) + "\n")
-    print(f"  results: {result_path}; review digest: {review}")
-    return out
+    first = str(getattr(args, "first_stage", "none"))
+    if first == "jev":
+        await _jev_evaluate(model, runs, out_dir)
+    elif first == "llm":
+        registry_raw = json.loads((HERE / "models.json").read_text())
+        registry = {k: v for k, v in registry_raw.items()
+                    if not k.startswith("_")}
+        assessor = _resolve_assessor(args, model, registry_raw, registry)
+        if assessor is None:
+            print("  ! unknown assessor -- llm first stage skipped")
+        else:
+            async with httpx.AsyncClient(timeout=180.0) as client:
+                await _llm_verdicts(client, model, runs, assessor,
+                                    out_dir)
+
+    return {"model": model, "generations": len(runs)}
+
+
+# ── stage 1: jev ──────────────────────────────────────────────────
+
+async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
+    """Ask Jev every probe's judge question over the TTS-rendered
+    reply; write answers.json (first stage 'jev')."""
+    from src.inference.jev_client import JevClientError, decide
+
+    answers, probs, errors = {}, {}, []
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        for run_ in runs:
+            try:
+                audio = await _tts_render(client, run_["reply"])
+            except Exception as e:  # TTS failure kills this run
+                errors.append({"arm": run_["arm"], "case": run_["case"],
+                               "sample": run_["sample"], "stage": "tts",
+                               "error": str(e)[:200]})
+                print(f"  ! tts failed for {run_['arm']}/{run_['case']}"
+                      f"/s{run_['sample']}: {str(e)[:120]}")
+                continue
+            for probe in run_["probes"]:
+                try:
+                    d = await decide(audio, probe["judge"],
+                                     timeout=JEV_TIMEOUT_S)
+                except (JevClientError, httpx.HTTPError) as e:
+                    errors.append({"arm": run_["arm"],
+                                   "case": run_["case"],
+                                   "sample": run_["sample"],
+                                   "probe": probe["id"], "stage": "jev",
+                                   "error": str(e)[:200]})
+                    print(f"  ! jev failed {run_['arm']}/{run_['case']}"
+                          f"/s{run_['sample']} [{probe['id']}]: "
+                          f"{str(e)[:120]}")
+                    continue
+                ans = "yes" if d.p_true >= JEV_YES_THRESHOLD else "no"
+                (answers.setdefault(run_["arm"], {})
+                        .setdefault(run_["case"], {})
+                        .setdefault(str(run_["sample"]), {})
+                        [probe["id"]]) = ans
+                (probs.setdefault(run_["arm"], {})
+                      .setdefault(run_["case"], {})
+                      .setdefault(str(run_["sample"]), {})
+                      [probe["id"]]) = d.p_true
+                print(f"  jev {run_['arm']:13s} {run_['case']:22s} "
+                      f"s{run_['sample']} [{probe['id']}] "
+                      f"p={d.p_true:.2f} -> {ans}")
+    out = {
+        "first_stage": "jev",
+        "evaluator": "jev",
+        "model": model,
+        "yes_threshold": JEV_YES_THRESHOLD,
+        "answers": answers,
+        "probabilities": probs,
+        "errors": errors,
+    }
+    (out_dir / "answers.json").write_text(json.dumps(out, indent=1))
+    n = sum(len(p) for a in answers.values()
+            for s in a.values() for p in s.values())
+    print(f"  jev evaluation: {n} answers, {len(errors)} errors -> "
+          f"{out_dir / 'answers.json'}")
+
+
+# ── stage 1: llm ───────────────────────────────────────────────────
+
+def _verdict_messages(run_) -> list:
+    history = ("\n".join(_render_history(run_["history"]))
+               if run_["history"] else "(none)")
+    keys = ", ".join('"' + p["id"] + '"' for p in run_["probes"])
+    system = ("You are a strict evaluation judge. You answer only "
+              "with a JSON object, never with prose.")
+    user = (
+        "Conversation so far (You = the user, Bella = the speaker):\n"
+        f"{history}\n\n"
+        f"What was said to the speaker: \"{run_['input']}\"\n\n"
+        f"The speaker replied: \"{run_['reply']}\"\n\n"
+        "Judge questions about that reply:\n"
+        + "\n".join(f"- {p['id']}: {p['judge']}"
+                    for p in run_["probes"])
+        + "\n\nAnswer EVERY question with yes or no. Answer ONLY with "
+        f"a JSON object with these keys and values \"yes\" or "
+        f"\"no\": {keys}"
+    )
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": user}]
+
+
+async def _llm_verdicts(client, target, runs, assessor,
+                        out_dir: Path) -> None:
+    """Stage 1 (llm): the assessor answers every probe's judge
+    question per reply. Writes answers.json."""
+    answers, errors = {}, []
+    for run_ in runs:
+        verdicts = await _judge_json_call(
+            client, assessor, _verdict_messages(run_))
+        if verdicts is None:
+            errors.append({"arm": run_["arm"], "case": run_["case"],
+                           "sample": run_["sample"],
+                           "error": "unparseable judge reply"})
+            print(f"  ! unparseable: {run_['arm']} {run_['case']} "
+                  f"s{run_['sample']}")
+            continue
+        # accept both flat {probe: yes/no} and {"verdicts": {...}}
+        flat = (verdicts.get("verdicts")
+                if isinstance(verdicts.get("verdicts"), dict)
+                else verdicts)
+        sample_answers = {}
+        for probe in run_["probes"]:
+            v = str(flat.get(probe["id"], "")).strip().lower()
+            if v in ("yes", "no"):
+                sample_answers[probe["id"]] = v
+        (answers.setdefault(run_["arm"], {})
+                .setdefault(run_["case"], {})
+                [str(run_["sample"])]) = sample_answers
+        print(f"  judge {run_['arm']:13s} {run_['case']:22s} "
+              f"s{run_['sample']} "
+              f"{len(sample_answers)}/{len(run_['probes'])} verdicts")
+    doc = {
+        "first_stage": "llm",
+        "evaluator": assessor,
+        "model": target,
+        "self": assessor == target,
+        "answers": answers,
+        "errors": errors,
+    }
+    (out_dir / "answers.json").write_text(json.dumps(doc, indent=1))
+    n = sum(len(p) for a in answers.values()
+            for s in a.values() for p in s.values())
+    print(f"  llm first stage: {n} answers, {len(errors)} errors -> "
+          f"{out_dir / 'answers.json'}")
+
+
+# ── stage 2: llm assessment ───────────────────────────────────────
+
+def _review_messages(run_, stage1_calls, stage1_name) -> list:
+    """Stage-2 prompt: review the first stage's calls on one reply.
+    Notes only — no new verdicts."""
+    history = ("\n".join(_render_history(run_["history"]))
+               if run_["history"] else "(none)")
+    listed = ", ".join(f"{p['id']}="
+                       f"{stage1_calls.get(p['id'], chr(8212))}"
+                       for p in run_["probes"])
+    keys = ", ".join('"' + p["id"] + '"' for p in run_["probes"])
+    system = ("You are a strict evaluation reviewer. You answer only "
+              "with a JSON object, never with prose.")
+    user = (
+        "Conversation so far (You = the user, Bella = the speaker):\n"
+        f"{history}\n\n"
+        f"What was said to the speaker: \"{run_['input']}\"\n\n"
+        f"The speaker replied: \"{run_['reply']}\"\n\n"
+        "Judge questions about that reply:\n"
+        + "\n".join(f"- {p['id']}: {p['judge']}"
+                    for p in run_["probes"])
+        + f"\n\nThe first-stage evaluator ({stage1_name}) judged "
+        f"this reply: {listed}\n\n"
+        "Review those judgments. Write a short note ONLY where the "
+        "case is unclear or borderline, or where you believe a "
+        "judgment is wrong (say which way it should go and why). "
+        "Answer ONLY with a JSON object: {\"notes\": {<question "
+        "key>: \"short note\"}} — an empty object if every call is "
+        f"clear and right. Question keys: {keys}"
+    )
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": user}]
+
+
+async def llm_assessment(args) -> int:
+    """Stage 2: the LLM's final evaluation over the FIRST STAGE's
+    answers. Per-reply review notes plus a written per-group
+    assessment. Produces NO new verdicts; writes assessment.json.
+    """
+    registry_raw = json.loads((HERE / "models.json").read_text())
+    registry = {k: v for k, v in registry_raw.items()
+                if not k.startswith("_")}
+    cases = {c["id"]: c for c in load_cases()}
+
+    if args.model:
+        targets = [args.model]
+    else:
+        targets = [d.name for d in sorted(RESULTS_DIR.iterdir())
+                    if (d / "replies.json").exists()]
+    if not targets:
+        print("no stored mechanics replies — run the suite first")
+        return 1
+
+    async with httpx.AsyncClient(timeout=180.0) as client:
+        for target in targets:
+            model_dir = RESULTS_DIR / target
+            stage1_path = model_dir / "answers.json"
+            if not stage1_path.exists():
+                print(f"== {target}: no first-stage answers — run "
+                      "with --first-stage jev|llm first, skipped")
+                continue
+            assessor = _resolve_assessor(args, target, registry_raw,
+                                        registry)
+            if assessor is None:
+                print(f"== {target}: unknown assessor "
+                      f"'{args.llm_assessor}', skipped")
+                continue
+            stage1_doc = json.loads(stage1_path.read_text())
+            stage1_name = stage1_doc.get("evaluator", "unknown")
+            stage1 = stage1_doc.get("answers", {})
+            print(f"\n==== final evaluation of {target}: {assessor} "
+                  f"reviewing {stage1_name}'s answers")
+
+            runs = json.loads(
+                (model_dir / "replies.json").read_text())["runs"]
+
+            # per-reply review notes
+            reply_notes = {}
+            for run_ in runs:
+                calls = (stage1.get(run_["arm"], {})
+                         .get(run_["case"], {})
+                         .get(str(run_["sample"])))
+                if not calls:
+                    continue
+                obj = await _judge_json_call(
+                    client, assessor,
+                    _review_messages(run_, calls, stage1_name))
+                if obj is None:
+                    print(f"  ! unparseable review: {run_['arm']} "
+                          f"{run_['case']} s{run_['sample']}")
+                    continue
+                notes = (obj.get("notes")
+                         if isinstance(obj.get("notes"), dict) else {})
+                run_notes = {u: str(n).strip()
+                             for u, n in notes.items()
+                             if isinstance(n, str)
+                             and u in {p["id"] for p in run_["probes"]}
+                             and n.strip()}
+                if run_notes:
+                    key = f"{run_['arm']}/{run_['case']}/{run_['sample']}"
+                    reply_notes[key] = run_notes
+                print(f"  review {run_['arm']:13s} "
+                      f"{run_['case']:22s} s{run_['sample']} "
+                      f"{len(run_notes)} note(s)")
+
+            # per-group assessment, from the STAGE-1 answers
+            assessment = {}
+            for group in GROUPS:
+                lines = []
+                for case in cases.values():
+                    if case["group"] != group:
+                        continue
+                    for arm in ARMS:
+                        samples = (stage1.get(arm, {})
+                                   .get(case["id"], {}))
+                        if not samples:
+                            continue
+                        answers_ = [a for p in samples.values()
+                                    for a in p.values()]
+                        if not answers_:
+                            continue
+                        yes = sum(1 for a in answers_ if a == "yes")
+                        lines.append(f"- {arm} arm, {case['id']}: "
+                                     f"{yes}/{len(answers_)} yes")
+                if not lines:
+                    continue
+                scores = "\n".join(lines)
+                messages = [
+                    {"role": "system", "content":
+                     "You are an evaluation judge. You answer only "
+                     "with a JSON object, never with prose."},
+                    {"role": "user", "content":
+                     f"Assess a speaker's handling of the \"{group}\" "
+                     "group of internal-pipeline test cases "
+                     "(interrupt handling, conversation-context "
+                     "tracking, or layered multi-turn exchanges).\n\n"
+                     f"Scores over all test replies:\n{scores}\n\n"
+                     "Answer ONLY with a JSON object: "
+                     '{"assessment": "2-3 sentences on how the '
+                     'group is handled overall"}'},
+                ]
+                obj = await _judge_json_call(client, assessor, messages,
+                                             max_tokens=400)
+                if obj is None:
+                    print(f"  ! unparseable assessment for {group}")
+                    continue
+                if isinstance(obj.get("assessment"), str):
+                    assessment[group] = obj["assessment"].strip()
+                print(f"  assessment [{group}] written")
+
+            out = {
+                "assessor": assessor,
+                "evaluator": stage1_name,
+                "model": target,
+                "assessment": assessment,
+                "reply_notes": reply_notes,
+            }
+            (model_dir / "assessment.json").write_text(
+                json.dumps(out, indent=1))
+            print(f"  -> {model_dir / 'assessment.json'}")
+    return 0
+
+
+# ── collect + report ──────────────────────────────────────────────
+
+def _parse_review_answers(text: str) -> dict:
+    """A: lines from a review.md ->
+    {(arm, case, sample, probe): yes/no}."""
+    answers = {}
+    current_case, current_arm, current_sample, pending = (None,) * 4
+    for line in text.splitlines():
+        m = re.match(r"^## (\S+)", line)
+        if m:
+            current_case = m.group(1)
+            continue
+        m = re.match(r"^### (\S+) sample (\d+)", line)
+        if m:
+            current_arm, current_sample = m.group(1), int(m.group(2))
+            continue
+        m = re.match(r"^- \[(\w+)\]", line)
+        if m:
+            pending = m.group(1)
+            continue
+        m = re.match(r"^\s*A:\s*(yes|no)\s*$", line, re.I)
+        if (m and pending and current_case and current_arm
+                and current_sample is not None):
+            answers[(current_arm, current_case, current_sample,
+                     pending)] = m.group(1).lower()
+            pending = None
+    return answers
+
+
+def _load_evaluator_answers(model_dir: Path) -> dict:
+    """{name: {(arm, case, sample, probe): yes/no}} — the human
+    sheet plus the machine's answers.json."""
+    evaluators = {}
+    review = model_dir / "review.md"
+    if review.exists():
+        human = _parse_review_answers(review.read_text())
+        if human:
+            evaluators["human"] = human
+    main = model_dir / "answers.json"
+    if main.exists():
+        doc = json.loads(main.read_text())
+        name = doc.get("evaluator", "machine")
+        flat = {}
+        for arm, cases_ in doc.get("answers", {}).items():
+            for case, samples in cases_.items():
+                for sample, probes in samples.items():
+                    for probe, ans in probes.items():
+                        flat[(arm, case, int(sample), probe)] = ans
+        if flat:
+            evaluators[name] = flat
+    return evaluators
+
+
+def collect(args) -> int:
+    """Roll every evaluator's answers into per-case / per-group /
+    per-probe / per-arm matrices (writes scores.json for the machine
+    evaluator) and report pairwise agreement between evaluators."""
+    cases = {c["id"]: c for c in load_cases()}
+    model_dirs = sorted(d for d in RESULTS_DIR.iterdir()
+                        if (d / "replies.json").exists())
+    if getattr(args, "model", None):
+        model_dirs = [d for d in model_dirs if d.name == args.model]
+    if not model_dirs:
+        print("no mechanics results found under", RESULTS_DIR)
+        return 1
+
+    for model_dir in model_dirs:
+        model = model_dir.name
+        print(f"\n== {model}")
+        evaluators = _load_evaluator_answers(model_dir)
+        if not evaluators:
+            print("  no answers yet (sheet blank, no first stage run)")
+            continue
+
+        def rollup(name, flat):
+            by_arm, by_case, by_group, by_probe = {}, {}, {}, {}
+            for (arm, case, sample, probe), ans in flat.items():
+                by_arm.setdefault(arm, []).append(ans)
+                by_case.setdefault(case, {}).setdefault(
+                    arm, []).append(ans)
+                by_group.setdefault(
+                    cases.get(case, {}).get("group", "?"),
+                    {}).setdefault(arm, []).append(ans)
+                by_probe.setdefault(probe, {}).setdefault(
+                    arm, []).append(ans)
+            print(f"  [{name}] {len(flat)} answers")
+            for arm in ARMS:
+                if arm in by_arm:
+                    yes = sum(1 for a in by_arm[arm] if a == "yes")
+                    print(f"    arm {arm:13s} {yes}/{len(by_arm[arm])}")
+            for probe in sorted(by_probe):
+                for arm in ARMS:
+                    if arm in by_probe[probe]:
+                        v = by_probe[probe][arm]
+                        yes = sum(1 for a in v if a == "yes")
+                        print(f"    probe {probe:12s} [{arm:13s}] "
+                              f"{yes}/{len(v)}")
+            for case in sorted(by_case):
+                for arm in ARMS:
+                    if arm in by_case[case]:
+                        v = by_case[case][arm]
+                        yes = sum(1 for a in v if a == "yes")
+                        print(f"    {case:22s} [{arm:13s}] "
+                              f"{yes}/{len(v)}")
+            if name != "human":
+                (model_dir / "scores.json").write_text(json.dumps({
+                    "evaluator": name,
+                    "by_arm": {
+                        arm: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
+                        for arm, v in by_arm.items()},
+                    "by_probe": {
+                        probe: {
+                            arm: f"{sum(1 for a in v if a == 'yes')}"
+                            f"/{len(v)}"
+                            for arm, v in arms.items()}
+                        for probe, arms in by_probe.items()},
+                    "by_case": {
+                        case: {
+                            arm: f"{sum(1 for a in v if a == 'yes')}"
+                            f"/{len(v)}"
+                            for arm, v in arms.items()}
+                        for case, arms in by_case.items()},
+                    "by_group": {
+                        group: {
+                            arm: f"{sum(1 for a in v if a == 'yes')}"
+                            f"/{len(v)}"
+                            for arm, v in arms.items()}
+                        for group, arms in by_group.items()},
+                }, indent=1))
+            return flat
+
+        rolled = {name: rollup(name, flat)
+                  for name, flat in evaluators.items()}
+        names = sorted(evaluators)
+        for i in range(len(names)):
+            for j in range(i + 1, len(names)):
+                a, b = rolled[names[i]], rolled[names[j]]
+                keys = set(a) & set(b)
+                if not keys:
+                    continue
+                agree = sum(1 for k in keys if a[k] == b[k])
+                print(f"  agreement {names[i]} vs {names[j]}: "
+                      f"{agree}/{len(keys)} "
+                      f"({100 * agree / len(keys):.0f}%)")
+    return 0
+
+
+def report(args) -> int:
+    """Write the mechanics report as a self-contained HTML page in
+    evaluation/human_result/. Deterministic, no LLM: stored replies
+    and stored yes/no answers, re-presented for direct visual
+    reading: overall per arm, per group per arm, then each case
+    with both arms' runs and per-probe green/red marks.
+    """
+    import html as H
+    cases = {c["id"]: c for c in load_cases()}
+    model_dirs = sorted(d for d in RESULTS_DIR.iterdir()
+                        if (d / "replies.json").exists())
+    if getattr(args, "model", None):
+        model_dirs = [d for d in model_dirs if d.name == args.model]
+    if not model_dirs:
+        print("no mechanics results found under", RESULTS_DIR)
+        return 1
+
+    grade_colors = {"EXCELLENT": "#1a8a3c", "GOOD": "#58b04c",
+                    "DECENT": "#e65100", "POOR": "#c62828"}
+
+    def mark(ans):
+        if ans == "yes":
+            return '<span class="yes">&#10003;</span>'
+        if ans == "no":
+            return '<span class="no">&#10007;</span>'
+        return '<span class="na">—</span>'
+
+    for model_dir in model_dirs:
+        model = model_dir.name
+        runs = json.loads(
+            (model_dir / "replies.json").read_text())["runs"]
+        evaluators = _load_evaluator_answers(model_dir)
+        if not evaluators:
+            print(f"== {model}: no evaluator answers yet — nothing "
+                  "to report")
+            continue
+        for name, answers in evaluators.items():
+            total = len(answers)
+            yes = sum(1 for a in answers.values() if a == "yes")
+            rate = yes / total if total else 0.0
+            grade = _grade(rate)
+
+            llm_data = None
+            if name != "human":
+                apath = model_dir / "assessment.json"
+                if apath.exists():
+                    llm_data = json.loads(apath.read_text())
+
+            page = [f"<h1>Mechanics report — {H.escape(model)}</h1>",
+                    f"<p class='sub'>evaluator: {H.escape(name)}</p>",
+                    "<p class='sub'>Two arms per case: 'persona' "
+                    "(the app's prompt as-is) and 'persona+line' "
+                    "(prompt + the interrupt-handling line).</p>"]
+
+            # overall per arm
+            page.append("<h2>Overall score per arm</h2>")
+            for arm in ARMS:
+                v = [a for (arm_, _, _, _), a in answers.items()
+                     if arm_ == arm]
+                if not v:
+                    continue
+                y = sum(1 for a in v if a == "yes")
+                r = y / len(v)
+                g = _grade(r)
+                color = grade_colors[g]
+                page.append(
+                    f"<div class='overall'>{_bar(r * 100, color)}"
+                    f"<span class='score'>{arm}: {y}/{len(v)} "
+                    f"({100 * r:.0f}%)</span>"
+                    f"<span class='grade' "
+                    f"style='color:{color}'>{g}</span></div>")
+
+            # groups per arm
+            page += ["<h2>Case groups per arm</h2>",
+                     "<ul class='assessment'>"]
+            for group in GROUPS:
+                for arm in ARMS:
+                    v = [a for (arm_, case, _, _), a in answers.items()
+                         if arm_ == arm
+                         and cases.get(case, {}).get("group") == group]
+                    if not v:
+                        continue
+                    y = sum(1 for a in v if a == "yes")
+                    r = y / len(v)
+                    passed = r >= 0.75
+                    line = ((llm_data or {}).get("assessment", {})
+                            .get(group))
+                    if not line:
+                        line = ((GROUP_PASS_LINES if passed
+                                 else GROUP_FAIL_LINES)
+                                .get(group, ""))
+                    color = "#58b04c" if passed else "#c62828"
+                    verdict = "PASS" if passed else "FAIL"
+                    page.append(
+                        f"<li><b>{group}</b> / {arm} "
+                        f"{_bar(r * 100, color)} {y}/{len(v)} "
+                        f"<span class='chip {verdict.lower()}'>"
+                        f"{verdict}</span>"
+                        f"<span class='note'>{H.escape(line)}</span>"
+                        f"</li>")
+            page.append("</ul>")
+
+            # judge notes (stage-2 review)
+            reply_notes = (llm_data or {}).get("reply_notes") or {}
+            if reply_notes:
+                page += ["<h2>Judge notes</h2>",
+                         "<p class='sub'>Borderline or unclear cases "
+                         "and disagreements with the first stage, as "
+                         "written by the judge.</p>"]
+                for key in sorted(reply_notes):
+                    page += ["<div class='run'>",
+                             f"<p class='reply'>"
+                             f"<b>{H.escape(key)}</b></p>"]
+                    for probe, note in reply_notes[key].items():
+                        page.append(
+                            f"<p class='marks'><span class='um'>"
+                            f"<b>{H.escape(probe)}</b> — "
+                            f"{H.escape(str(note))}</span></p>")
+                    page.append("</div>")
+
+            # each case once: judge questions + both arms' runs
+            for case in load_cases():
+                case_runs = [r_ for r_ in runs
+                             if r_["case"] == case["id"]]
+                if not case_runs:
+                    continue
+                page.append(f"<h2>{H.escape(case['id'])} "
+                            f"[{H.escape(case['group'])}]</h2>")
+                for h in _render_history(case["history"]):
+                    page.append(f"<p class='hist'>{H.escape(h)}</p>")
+                page.append(f"<p class='msg'><b>You:</b> "
+                            f"{H.escape(case['input'])}</p>")
+                for probe in case["probes"]:
+                    page.append(f"<p class='sub'>"
+                                f"{H.escape(probe['id'])}: "
+                                f"{H.escape(probe['judge'])}</p>")
+                for arm in ARMS:
+                    arm_runs = [r_ for r_ in case_runs
+                                if r_["arm"] == arm]
+                    if not arm_runs:
+                        continue
+                    page.append(f"<div class='runs'>"
+                                f"<p class='sub'><b>{arm} arm</b></p>")
+                    for r_ in arm_runs:
+                        marks = []
+                        for probe in case["probes"]:
+                            ans = answers.get(
+                                (arm, case["id"], r_["sample"],
+                                 probe["id"]))
+                            marks.append(
+                                f"<span class='um'>{probe['id']} "
+                                f"{mark(ans)}</span>")
+                        marks = " ".join(marks)
+                        page.append(
+                            f"<div class='run'>"
+                            f"<p class='reply'><b>Run {r_['sample']+1}"
+                            f"</b> {marks}<br>"
+                            f"{H.escape(r_['reply'])}</p></div>")
+                    page.append("</div>")
+
+            doc = ("<html><head><meta charset='utf-8'>"
+                   "<style>" + REPORT_CSS + "</style></head><body>"
+                   + "".join(page) + "</body></html>")
+            # file name: suite + model + method (same convention as
+            # the behavioral reports)
+            if name == "human":
+                method = "human"
+            else:
+                amain = model_dir / "answers.json"
+                first = "jev" if name == "jev" else "llm"
+                if amain.exists():
+                    first = json.loads(
+                        amain.read_text()).get("first_stage", first)
+                method = first + ("-llm" if llm_data else "")
+            out_dir = human_dir(HERE)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            out = out_dir / f"mechanics_{model}_{method}.html"
+            out.write_text(doc)
+            print(f"== {model} [{name}]: overall {yes}/{total} "
+                  f"({100 * rate:.0f}%) {grade} -> {out}")
+    return 0

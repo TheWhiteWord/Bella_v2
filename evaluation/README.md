@@ -80,12 +80,28 @@ are written to `evaluation/human_result/`, one HTML per
 `<suite>_<model>_<method>` (method = `jev`|`llm`, plus `-llm` when
 an llm assessment was made over it; the human sheet is `human`).
 
-### mechanics — Bella internal-pipeline cases (PROVISIONAL)
+### mechanics — Bella internal-pipeline cases
 
-Cases tied to the internal turn-taking pipeline (interrupt handling,
-turn states), ported from the PH5 digression. **The keyword
-auto-verdicts are provisional and known to be fragile**; a rethink of
-this suite is tracked work. Results: `llm/results/mechanics/`.
+Cases tied to the internal turn-taking pipeline (interrupt
+handling, turn states, conversation-context tracking). Each case
+replays an exact history plus one live input and declares PROBES:
+yes/no judge questions answered per reply by every evaluator.
+Handling cases carry a `human_like` probe next to the functional
+one — the handling must not only be correct, it must feel like
+something a person would do; transitions are judged softly (a brief
+transitional nod to the old subject is fine and even human). Groups:
+`interrupt` (stop/barge-in handling), `context` (history
+understanding), `complex` (layered multi-turn exchanges). No persona
+controls — behavioral covers persona compliance. Two arms per case:
+the app's prompt as-is, and prompt + the interrupt-handling line.
+
+Judging is staged like the behavioral suite (`--first-stage`,
+`--llm-assessment`); the old provisional keyword auto-verdicts were
+removed (they could both miss real failures and pass bad replies).
+Results per model:
+`llm/results/mechanics/<model>/{replies.json, review.md,
+answers.json, assessment.json, scores.json}`; reports land in
+`evaluation/human_result/mechanics_<model>_<method>.html`.
 
 ## Contracts
 

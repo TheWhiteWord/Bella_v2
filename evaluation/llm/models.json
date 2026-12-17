@@ -24,13 +24,5 @@
       "min_p": 0.0,
       "repeat_penalty": 1.0
     }
-  },
-  "bella_eval_lfm2_8b": {
-    "note": "LFM2.5-8B-A1B-Uncensored Q4_K_M (MoE; swap entry has --reasoning-budget 0)",
-    "params": {
-      "temperature": 0.2,
-      "top_k": 80,
-      "repeat_penalty": 1.05
-    }
   }
 }

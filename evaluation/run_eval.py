@@ -93,14 +93,16 @@ async def main():
                          "behavioral: score report; no model run)")
     ap.add_argument("--first-stage", default="none",
                     type=str.lower, choices=("none", "jev", "llm"),
-                    help="behavioral: who answers the judge questions "
+                    help="behavioral/mechanics: who answers the judge "
+                         "questions "
                          "during the run. jev = Jev over TTS-rendered "
-                         "replies; llm = the assessor "
-                         "model (answers_<assessor>.json); none = results "
+                         "replies; llm = the assessor model "
+                         "(both answers.json); none = results "
                          "only, for external evaluation")
     ap.add_argument("--llm-assessment", default="false",
                     type=str.lower, choices=("true", "false"),
-                    help="behavioral: true = stage 2, the LLM's final "
+                    help="behavioral/mechanics: true = stage 2, the "
+                         "LLM's final "
                          "evaluation OVER the first stage's answers "
                          "(review notes + written assessment; no new "
                          "verdicts)")
@@ -111,13 +113,21 @@ async def main():
     args = ap.parse_args()
 
     if args.llm_assessment == "true":
+        # dispatch to whichever loaded suite exposes stage 2
         import importlib.util
-        module_path = EVAL_ROOT / args.type / "behavioral.py"
-        spec = importlib.util.spec_from_file_location(
-            f"evaluation.{args.type}.behavioral", module_path)
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        return await module.llm_assessment(args)
+        suites = (args.suite,) if args.suite != "all" else SUITES
+        status = 0
+        for suite in suites:
+            module_path = EVAL_ROOT / args.type / f"{suite}.py"
+            if not module_path.exists():
+                continue
+            spec = importlib.util.spec_from_file_location(
+                f"evaluation.{args.type}.{suite}", module_path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if hasattr(module, "llm_assessment"):
+                status = (await module.llm_assessment(args)) or status
+        return status
 
     if args.collect or args.report:
         # dispatch to whichever loaded suite exposes the hook:
