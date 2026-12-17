@@ -235,17 +235,15 @@ async def run(model: str, args) -> dict:
 
 
 # ── stage 1: jev ──────────────────────────────────────────────────
-# Jev judges AUDIO, but never a whole long reply at once: the reply
-# is TTS-rendered in sentence-sized chunks (short renders are far
-# faster than one giant request, and each prints progress), and
-# every probe question is asked per chunk over a bounded PREFIX of
-# the audio (~45 s). The judge questions -- did she stop, own the
-# story, drop the cat, resume the same one -- are answerable from
-# how the reply starts. The full uncapped text stays in
-# replies.json / review.md for the human and the llm evaluator.
+# Jev judges AUDIO one decision at a time: every probe question is
+# ONE decide() call over ONE small piece of audio -- the reply's
+# first sentence-chunk (~250 chars, ~15 s), the piece closest to
+# Jev's live-utterance regime in the app. Never a whole long
+# reply, never several chunks bundled. The full uncapped text
+# stays in replies.json / review.md for the human and the llm
+# evaluator.
 
-JEV_MAX_AUDIO_S = 45.0     # how much audio jev hears per reply
-JEV_CHUNK_TIMEOUT = 10.0    # per-chunk decide() timeout
+JEV_CHUNK_TIMEOUT = 10.0    # per-decision decide() timeout
 TTS_CHUNK_CHARS = 250       # sentence-chunk target size
 
 
@@ -272,29 +270,25 @@ def _split_sentences(text: str) -> list:
     return bounded
 
 
-async def _tts_render_chunks(client, text: str) -> list:
-    """Render a reply as per-sentence int16 16 kHz sample chunks."""
-    chunks = []
-    for piece in _split_sentences(text):
-        samples = await _tts_render(client, piece)
-        if samples is not None and len(samples):
-            chunks.append(samples)
-    return chunks
-
-
 async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
-    """Ask Jev every probe's judge question over chunked,
-    prefix-bounded TTS audio of each reply; write answers.json
-    (first stage 'jev'). Per-chunk probabilities are recorded for
-    later calibration."""
+    """Ask Jev every probe's judge question -- one decision per
+    call, over the reply's first sentence-chunk of TTS audio.
+    Writes answers.json (first stage 'jev')."""
     from src.inference.jev_client import JevClientError, decide
 
-    max_samples = int(16000 * JEV_MAX_AUDIO_S)
     answers, probs, errors = {}, {}, []
     async with httpx.AsyncClient(timeout=120.0) as client:
         for run_ in runs:
+            pieces = _split_sentences(run_["reply"])
+            if not pieces:
+                errors.append({"arm": run_["arm"], "case": run_["case"],
+                               "sample": run_["sample"], "stage": "tts",
+                               "error": "empty reply"})
+                print(f"  ! tts empty for {run_['arm']}/{run_['case']}"
+                      f"/s{run_['sample']}")
+                continue
             try:
-                chunks = await _tts_render_chunks(client, run_["reply"])
+                audio = await _tts_render(client, pieces[0])
             except Exception as e:  # TTS failure kills this run
                 errors.append({"arm": run_["arm"], "case": run_["case"],
                                "sample": run_["sample"], "stage": "tts",
@@ -302,45 +296,25 @@ async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
                 print(f"  ! tts failed for {run_['arm']}/{run_['case']}"
                       f"/s{run_['sample']}: {str(e)[:120]}")
                 continue
-            if not chunks:
-                errors.append({"arm": run_["arm"], "case": run_["case"],
-                               "sample": run_["sample"], "stage": "tts",
-                               "error": "no renderable chunks"})
-                print(f"  ! tts empty for {run_['arm']}/{run_['case']}"
-                      f"/s{run_['sample']}")
-                continue
-            heard, total = [], 0
-            for c in chunks:
-                if total >= max_samples:
-                    break
-                heard.append(c)
-                total += len(c)
-            audio_s = total / 16000
+            audio_s = len(audio) / 16000
             print(f"  tts {run_['arm']:13s} {run_['case']:22s} "
-                  f"s{run_['sample']} {len(chunks)} chunk(s), "
-                  f"jev hears {audio_s:.0f}s of "
-                  f"{sum(len(c) for c in chunks) / 16000:.0f}s")
+                  f"s{run_['sample']} first chunk {len(pieces[0])} chars "
+                  f"-> {audio_s:.0f}s audio ({len(pieces)} chunks total)")
             for probe in run_["probes"]:
-                p_values = []
-                for idx, audio in enumerate(heard):
-                    try:
-                        d = await decide(audio, probe["judge"],
-                                         timeout=JEV_CHUNK_TIMEOUT)
-                        p_values.append(d.p_true)
-                    except (JevClientError, httpx.HTTPError) as e:
-                        errors.append({"arm": run_["arm"],
-                                       "case": run_["case"],
-                                       "sample": run_["sample"],
-                                       "probe": probe["id"],
-                                       "chunk": idx, "stage": "jev",
-                                       "error": str(e)[:200]})
-                if not p_values:
-                    print(f"  ! jev failed all chunks: "
-                          f"{run_['arm']}/{run_['case']}/"
-                          f"s{run_['sample']} [{probe['id']}]")
+                try:
+                    d = await decide(audio, probe["judge"],
+                                     timeout=JEV_CHUNK_TIMEOUT)
+                except (JevClientError, httpx.HTTPError) as e:
+                    errors.append({"arm": run_["arm"],
+                                   "case": run_["case"],
+                                   "sample": run_["sample"],
+                                   "probe": probe["id"], "stage": "jev",
+                                   "error": str(e)[:200]})
+                    print(f"  ! jev failed {run_['arm']}/{run_['case']}"
+                          f"/s{run_['sample']} [{probe['id']}]: "
+                          f"{str(e)[:120]}")
                     continue
-                p = sum(p_values) / len(p_values)
-                ans = "yes" if p >= JEV_YES_THRESHOLD else "no"
+                ans = "yes" if d.p_true >= JEV_YES_THRESHOLD else "no"
                 (answers.setdefault(run_["arm"], {})
                         .setdefault(run_["case"], {})
                         .setdefault(str(run_["sample"]), {})
@@ -348,110 +322,92 @@ async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
                 (probs.setdefault(run_["arm"], {})
                       .setdefault(run_["case"], {})
                       .setdefault(str(run_["sample"]), {})
-                      [probe["id"]]) = {"mean": p,
-                                        "chunks": p_values}
+                      [probe["id"]]) = d.p_true
                 print(f"  jev {run_['arm']:13s} {run_['case']:22s} "
                       f"s{run_['sample']} [{probe['id']}] "
-                      f"p={p:.2f} ({len(p_values)} chunks) -> {ans}")
+                      f"p={d.p_true:.2f} -> {ans}")
     out = {
         "first_stage": "jev",
         "evaluator": "jev",
         "model": model,
         "yes_threshold": JEV_YES_THRESHOLD,
-        "max_audio_s": JEV_MAX_AUDIO_S,
+        "audio": "first sentence-chunk per reply",
         "answers": answers,
         "probabilities": probs,
         "errors": errors,
     }
     (out_dir / "answers.json").write_text(json.dumps(out, indent=1))
     n = sum(len(p) for a in answers.values()
-            for s in a.values() for p in s.values())
+            for s_ in a.values() for p in s_.values())
     print(f"  jev evaluation: {n} answers, {len(errors)} errors -> "
           f"{out_dir / 'answers.json'}")
 
 
-def _group_verdict_messages(arm, case_id, case_runs) -> list:
-    """Stage-1 prompt: ONE case in ONE arm -- every sample and probe
-    of that group in a single organized call."""
-    run0 = case_runs[0]
-    history = ("\n".join(_render_history(run0["history"]))
-               if run0["history"] else "(none)")
-    samples = "\n\n".join(
-        "Sample " + str(r["sample"]) + " reply: "
-        + json.dumps(r["reply"], ensure_ascii=False)
-        for r in sorted(case_runs, key=lambda r: r["sample"]))
-    questions = "\n".join(
-        f"- {p['id']}: {p['judge']}" for p in run0["probes"])
-    keys = ", ".join(
-        json.dumps(f"{r['sample']}/{p['id']}")
-        for r in sorted(case_runs, key=lambda r: r["sample"])
-        for p in r["probes"])
+def _probe_verdict_messages(run_, probe) -> list:
+    """Stage-1 prompt: ONE reply, ONE judge question -- a single
+    small decision per call."""
+    history = ("\n".join(_render_history(run_["history"]))
+               if run_["history"] else "(none)")
     system = ("You are a strict evaluation judge. You answer only "
               "with a JSON object, never with prose.")
     user = (
         "A speaker (Bella) was having this conversation "
-        f"(arm: {arm}):\n" + history
+        f"(arm: {run_['arm']}):\n" + history
         + "\n\nWhat was said to the speaker: "
-        + json.dumps(run0["input"], ensure_ascii=False)
-        + "\n\nThe speaker replied once per sample:\n\n"
-        + samples
-        + "\n\nJudge questions about each reply:\n" + questions
-        + "\n\nFor EVERY sample and question, does that reply do "
-        "it? Answer ONLY with a JSON object: "
-        '{"verdicts": {"<sample>/<question-key>": "yes" or "no"}} '
-        f"with exactly these keys: {keys}"
+        + json.dumps(run_["input"], ensure_ascii=False)
+        + "\n\nThe speaker replied:\n"
+        + json.dumps(run_["reply"], ensure_ascii=False)
+        + "\n\n" + probe["judge"]
+        + " Answer ONLY with a JSON object: "
+        '{"verdict": "yes" or "no"}'
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
 
 
-async def _llm_verdicts(client, target, runs, assessor,
+async def _llm_verdicts(client, model, runs, assessor,
                         out_dir: Path) -> None:
-    """Stage 1 (llm): verdicts for all samples of one case per arm
-    per call -- a batched, organized group, not one reply at a time.
-    Writes answers.json."""
-    by_group = {}
-    for run_ in runs:
-        by_group.setdefault((run_["arm"], run_["case"]),
-                            []).append(run_)
+    """Stage 1 (llm): ONE decision per call -- each reply's judge
+    question is asked alone, never bundled. Writes answers.json
+    (first stage 'llm'), same format as the jev stage."""
     answers, errors = {}, []
-    for (arm, case_id), case_runs in sorted(by_group.items()):
-        verdicts = await _judge_json_call(
-            client, assessor,
-            _group_verdict_messages(arm, case_id, case_runs),
-            max_tokens=600)
-        if verdicts is None:
-            errors.append({"arm": arm, "case": case_id,
-                           "error": "unparseable judge reply"})
-            print(f"  ! unparseable: {arm} {case_id}")
-            continue
-        flat = (verdicts.get("verdicts")
-                if isinstance(verdicts.get("verdicts"), dict)
-                else verdicts)
-        for run_ in case_runs:
-            sample_answers = {}
-            for probe in run_["probes"]:
-                v = str(flat.get(f"{run_['sample']}/{probe['id']}", "")
-                        ).strip().lower()
-                if v in ("yes", "no"):
-                    sample_answers[probe["id"]] = v
-            (answers.setdefault(arm, {})
-                    .setdefault(case_id, {})
-                    [str(run_["sample"])]) = sample_answers
-        n = sum(len(s) for s in answers.get(arm, {})
-                .get(case_id, {}).values())
-        print(f"  judge {arm:13s} {case_id:22s} {n} verdicts")
-    doc = {
+    for run_ in sorted(runs, key=lambda r: (r["arm"], r["case"],
+                                           r["sample"])):
+        for probe in run_["probes"]:
+            obj = await _judge_json_call(
+                client, assessor,
+                _probe_verdict_messages(run_, probe), max_tokens=60)
+            v = None
+            if isinstance(obj, dict):
+                v = str(obj.get("verdict", "")).strip().lower()
+                if v not in ("yes", "no"):
+                    v = None
+            if v is None:
+                errors.append({"arm": run_["arm"], "case": run_["case"],
+                               "sample": run_["sample"],
+                               "probe": probe["id"],
+                               "error": "no valid verdict"})
+                print(f"  ! judge {run_['arm']}/{run_['case']}"
+                      f"/s{run_['sample']} [{probe['id']}] "
+                      "no valid verdict")
+                continue
+            (answers.setdefault(run_["arm"], {})
+                    .setdefault(run_["case"], {})
+                    .setdefault(str(run_["sample"]), {})
+                    [probe["id"]]) = v
+            print(f"  judge {run_['arm']:13s} {run_['case']:22s} "
+                  f"s{run_['sample']} [{probe['id']}] -> {v}")
+    out = {
         "first_stage": "llm",
         "evaluator": assessor,
-        "model": target,
-        "self": assessor == target,
+        "model": model,
+        "self": assessor == model,
         "answers": answers,
         "errors": errors,
     }
-    (out_dir / "answers.json").write_text(json.dumps(doc, indent=1))
+    (out_dir / "answers.json").write_text(json.dumps(out, indent=1))
     n = sum(len(p) for a in answers.values()
-            for s in a.values() for p in s.values())
+            for c in a.values() for p in c.values())
     print(f"  llm first stage: {n} answers, {len(errors)} errors -> "
           f"{out_dir / 'answers.json'}")
 

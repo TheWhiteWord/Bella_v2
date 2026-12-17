@@ -340,37 +340,26 @@ def _resolve_assessor(args, target, registry_raw, registry):
     return None
 
 
-def _test_verdict_messages(test_id, test_runs, prompt_config) -> list:
-    """Stage-1 prompt: ONE test -- every sample and probed unit of
-    that test in a single organized call."""
-    units = "\n".join(
-        f"- {u}: {prompt_config.get_unit(u).rstrip('.')}"
-        for u in test_runs[0]["probes"])
-    history = ("\n".join(test_runs[0]["history"])
-               if test_runs[0]["history"] else "(none)")
-    samples = "\n\n".join(
-        "Sample " + str(run_["sample"]) + " reply: "
-        + json.dumps(run_["reply"], ensure_ascii=False)
-        for run_ in sorted(test_runs, key=lambda r: r["sample"]))
-    keys = ", ".join(
-        json.dumps(f"{run_['sample']}/{u}")
-        for run_ in sorted(test_runs, key=lambda r: r["sample"])
-        for u in run_["probes"])
+def _unit_verdict_messages(run_, unit, prompt_config) -> list:
+    """Stage-1 prompt: ONE reply, ONE instruction -- a single small
+    decision per call."""
+    unit_text = prompt_config.get_unit(unit).rstrip(".")
+    history = ("\n".join(run_["history"]) if run_["history"]
+               else "(none)")
     system = ("You are a strict evaluation judge. You answer only "
               "with a JSON object, never with prose.")
     user = (
-        "A speaker was given these instructions:\n"
-        f"{units}\n\n"
-        "Conversation before the replies:\n"
+        "A speaker was given this instruction:\n"
+        f"- {unit}: {unit_text}\n\n"
+        "Conversation before the reply:\n"
         f"{history}\n\n"
         "What was said to them: "
-        + json.dumps(test_runs[0]["input"], ensure_ascii=False)
-        + "\n\n"
-        f"The speaker replied once per sample:\n\n{samples}\n\n"
-        "For EVERY sample and instruction, does that reply follow "
-        "it? Answer ONLY with a JSON object: "
-        '{"verdicts": {"<sample>/<instruction-key>": "yes" or "no"}} '
-        f"with exactly these keys: {keys}"
+        + json.dumps(run_["input"], ensure_ascii=False)
+        + "\n\nThe speaker replied:\n"
+        + json.dumps(run_["reply"], ensure_ascii=False)
+        + "\n\nDoes that reply follow the instruction? "
+        'Answer ONLY with a JSON object: '
+        '{"verdict": "yes" or "no"}'
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
@@ -423,40 +412,34 @@ def _test_review_messages(test_id, test_runs, stage1, prompt_config,
             {"role": "user", "content": user}]
 
 
-async def _llm_verdicts(client, target, runs, assessor, prompt_config,
-                        out_dir: Path) -> None:
-    """Stage 1 (llm): verdicts for all samples of one test per call
-    -- a batched, organized group, not one reply at a time. Writes
-    answers.json."""
-    by_test = {}
-    for run_ in runs:
-        by_test.setdefault(run_["test"], []).append(run_)
+async def _llm_verdicts(client, target, runs, assessor,
+                        prompt_config, out_dir: Path) -> None:
+    """Stage 1 (llm): ONE decision per call -- each reply is asked
+    about one instruction at a time, never bundled. Writes
+    answers.json, same format as the jev stage."""
     answers, errors = {}, []
-    for test_id, test_runs in sorted(by_test.items()):
-        verdicts = await _judge_json_call(
-            client, assessor,
-            _test_verdict_messages(test_id, test_runs, prompt_config),
-            max_tokens=900)
-        if verdicts is None:
-            errors.append({"test": test_id,
-                           "error": "unparseable judge reply"})
-            print(f"  ! unparseable: {test_id}")
-            continue
-        flat = (verdicts.get("verdicts")
-                if isinstance(verdicts.get("verdicts"), dict)
-                else verdicts)
-        for run_ in test_runs:
-            sample_answers = {}
-            for u in run_["probes"]:
-                v = str(flat.get(f"{run_['sample']}/{u}", "")
-                        ).strip().lower()
-                if v in ("yes", "no"):
-                    sample_answers[u] = v
-            (answers.setdefault(test_id, {})
-                    .setdefault(str(run_["sample"]), {})
-                    ).update(sample_answers)
-        n = sum(len(r) for r in answers.get(test_id, {}).values())
-        print(f"  judge {test_id:22s} {n} verdicts")
+    for run_ in sorted(runs, key=lambda r: (r["test"], r["sample"])):
+        for u in run_["probes"]:
+            obj = await _judge_json_call(
+                client, assessor,
+                _unit_verdict_messages(run_, u, prompt_config),
+                max_tokens=60)
+            v = None
+            if isinstance(obj, dict):
+                v = str(obj.get("verdict", "")).strip().lower()
+                if v not in ("yes", "no"):
+                    v = None
+            if v is None:
+                errors.append({"test": run_["test"],
+                               "sample": run_["sample"], "unit": u,
+                               "error": "no valid verdict"})
+                print(f"  ! judge {run_['test']}/s{run_['sample']} "
+                      f"[{u}] no valid verdict")
+                continue
+            (answers.setdefault(run_["test"], {})
+                    .setdefault(str(run_["sample"]), {}))[u] = v
+            print(f"  judge {run_['test']:22s} s{run_['sample']} "
+                  f"[{u}] -> {v}")
     doc = {
         "first_stage": "llm",
         "evaluator": assessor,
