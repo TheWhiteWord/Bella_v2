@@ -278,6 +278,28 @@ def test_rollup_hard_gate_and_na():
     assert by["length"]["gated"] is False  # 'no' on a soft item: no gate
 
 
+def test_rollup_applies_no_good_polarity():
+    # a no_good item is a prohibition probe: a 'no' answer counts as
+    # good, a 'yes' counts as bad (every occurrence across tests
+    # counts toward the category)
+    answers = {
+        ("t1", 0, "plain_speech", "plain_speech-3"): "yes",  # bad
+        ("t1", 0, "plain_speech", "plain_speech-1"): "no",   # bad
+        ("t2", 0, "plain_speech", "plain_speech-3"): "no",   # good
+    }
+    polarities = {("plain_speech", "plain_speech-3"): "no_good"}
+    by = behavioral._rollup_by_category(answers, {}, polarities)
+    assert by["plain_speech"]["yes"] == 1
+    assert by["plain_speech"]["scored"] == 3
+    # a hard no_good item answered yes (bad outcome) gates the category
+    hard = {("plain_speech", "plain_speech-3"): True}
+    by = behavioral._rollup_by_category(answers, hard, polarities)
+    assert by["plain_speech"]["gated"] is True
+    # no polarity map (legacy snapshots): raw answers count as before
+    by = behavioral._rollup_by_category(answers, {})
+    assert by["plain_speech"]["yes"] == 1
+
+
 def test_collect_and_report_roll_up_items_with_hard_gate(tmp_path,
                                                          monkeypatch):
     results = tmp_path / "results" / "behavioral"

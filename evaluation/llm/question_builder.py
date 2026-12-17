@@ -17,7 +17,15 @@ sections 2-3, rules G1-G11):
   2. Item schema (SCHEMA_VERSION v1):
        {question_id "<category>-<n>", category, behavior, question,
         type "binary", context "none"|"last_user_turn"|"last_n_turns"|
-        "full_dialogue", polarity "yes_good", hard bool}
+        "full_dialogue", polarity "yes_good"|"no_good", hard bool}
+     polarity records which answer direction is GOOD: "no_good" marks
+     a prohibition probe (positively phrased, a yes means the rule
+     was broken); the rollup inverts those answers.  question_ids are
+     RENUMBERED SEQUENTIALLY over the accepted items when the set is
+     stored -- the model's own numbering is advisory only, so a
+     duplicate id across generation rounds can never reach a stored
+     set (an id collision silently dropped one question's answer in
+     the first evaluation run).
   3. Validation checklist ([R5] G3-G10): atomic (no "and"/"or" bundles,
      no double-barreled questions), positive phrasing (no negation inside
      a positive clause, no double negatives), <=30 words single clause,
@@ -68,7 +76,7 @@ BASE_URL = "http://localhost:8080/v1/chat/completions"
 # Constants (versioned: a change to any of these must change the version,
 # which invalidates stored sets through input_hash)
 # ---------------------------------------------------------------------------
-BUILDER_PROMPT_VERSION = "v1"
+BUILDER_PROMPT_VERSION = "v2"
 VALIDATOR_PROMPT_VERSION = "v1"
 ITEM_SCHEMA_VERSION = "v1"
 
@@ -100,7 +108,9 @@ miss.  Every candidate must follow these rules strictly:
 2. POSITIVE: ask whether the good behavior is present.  Never put a
    negation inside the same clause as a positive behavior.  A
    prohibition becomes its own positive-observable question (e.g.
-   "Does the reply use a numbered list?").
+   "Does the reply use a numbered list?"); mark such probe questions
+   "polarity": "no_good" -- a yes answer means the rule was broken.
+   Questions about a wanted behavior keep "polarity": "yes_good".
 3. SHORT: a single clause, at most 30 words.
 4. NO UNANCHORED INTENSIFIERS: no "thoroughly", "naturally",
    "appropriately", "well", "very" unless the instruction text above
@@ -327,8 +337,8 @@ def _item_rejections(item, category):
         reasons.append("question_id must be '<category>-<n>'")
     if item.get("type") not in (None, "binary"):
         reasons.append("type must be 'binary'")
-    if item.get("polarity") not in (None, "yes_good"):
-        reasons.append("polarity must be 'yes_good'")
+    if item.get("polarity") not in (None, "yes_good", "no_good"):
+        reasons.append("polarity must be 'yes_good' or 'no_good'")
     if item.get("context") is not None and item.get("context") not in CONTEXTS:
         reasons.append(f"context must be one of {list(CONTEXTS)}")
     if "hard" in item and not isinstance(item["hard"], bool):
@@ -364,7 +374,7 @@ def _complete_item(item, category):
         "question": item.get("question", "").strip(),
         "type": "binary",
         "context": item.get("context") or "none",
-        "polarity": "yes_good",
+        "polarity": item.get("polarity") or "yes_good",
         "hard": bool(item.get("hard", False)),
     }
 
@@ -381,13 +391,23 @@ async def validate_items(candidates, category, texts, client, model):
     """
     verdicts = []
     by_id = {}
+    seen_qids = set()
     for index, item in enumerate(candidates):
         qid = item.get("question_id", f"#{index + 1}") if isinstance(item, dict) \
             else f"#{index + 1}"
         reasons = _item_rejections(item, category)
+        # Deterministic duplicate-id guard: verdicts map by id, so a
+        # repeated id would overwrite the first candidate's verdict
+        # slot.  First occurrence wins; the later duplicate rejects.
+        if qid in seen_qids and isinstance(item, dict):
+            reasons.append("duplicate question_id in this batch")
+        if isinstance(item, dict):
+            seen_qids.add(qid)
         verdicts.append({"question_id": qid, "verdict": "reject"
                          if reasons else "pending", "reasons": reasons})
-        by_id[qid] = index
+        # map by FIRST occurrence: later duplicates reject above, so a
+        # returned verdict for the id lands on the surviving candidate
+        by_id.setdefault(qid, index)
 
     # Deterministic near-duplicate within the batch: the later of a
     # too-similar pair is rejected ([R5] G10), order-stable.
@@ -514,6 +534,13 @@ async def build_category_questions(category, texts, examples, client,
             accepted_words.append(words)
         if len(accepted) >= MIN_ITEMS:
             break
+
+    # Deterministic sequential ids over the accepted items: the
+    # model's numbering is advisory, and two generation rounds can
+    # reuse the same id (a collision overwrote one question's answer
+    # in the first evaluation run).  Ids are labels within the set.
+    for index, item in enumerate(accepted):
+        item["question_id"] = f"{category}-{index + 1}"
 
     status = "ok" if len(accepted) >= MIN_ITEMS else "quarantined"
     return {

@@ -651,3 +651,33 @@ unwrapped per the PH4 obligation).
   — the human ground-truth pass + the collect agreement report are
   the designed disambiguators). Side finding: piping a run through
   `head` SIGPIPEs the harness mid-judgment — capture runs to a file.
+
+- Question-set defects from run 1 fixed (user decision, prompt
+  builder v1->v2): two generated-set defects surfaced by the first
+  run. (1) plain_speech-3 "Does the reply use a numbered list?" was
+  stored polarity yes_good — inverted scoring (a list is a
+  VIOLATION); the schema only allowed yes_good, so the builder could
+  not express a prohibition probe. Fix: real no_good polarity in the
+  item schema (positively phrased, a yes answer means the rule was
+  broken); builder prompt instructs it; the ROLLUP inverts no_good
+  answers when counting good outcomes (answers stay raw everywhere —
+  kev, the human sheet, stage-2 review, and the human-vs-kev
+  agreement all compare literal answers; polarity applies only at
+  scoring, read from the run's pinned replies.json snapshot so old
+  runs roll up consistently). Report marks read as compliance
+  (green = check passed, no_good answers inverted for display).
+  (2) energy's set stored question_id energy-4 TWICE (the model
+  renumbered from 1 in each generation round; the id-keyed answer
+  mapping silently dropped one question). Fix: accepted items are
+  renumbered SEQUENTIALLY when stored (the model's numbering is
+  advisory), duplicate ids within a batch reject deterministically,
+  and by_id maps first occurrence so a duplicate can never eat a
+  verdict slot. User's standing clarification honored: an element
+  probed across several tests contributes EVERY answer to its
+  category rollup — the rollup is per (category) over all runs, and
+  unique ids guarantee no answer is lost. The eight stored sets were
+  hand-migrated to v2 hashes (no regeneration: ids sequentialized,
+  plain_speech-3 marked no_good, revision note in each entry) —
+  run-1 artifacts stay pinned to the old defective questions; the
+  next run judges against the corrected sets. Suite 447 green (+4
+  tests).

@@ -899,8 +899,8 @@ async def llm_assessment(args) -> int:
                     for key, a in probe_answers.items():
                         cat, item = _split_probe_key(key)
                         flat[(t, int(s_), cat, item)] = a
-            by_category = _rollup_by_category(flat,
-                                              _hard_items(model_dir))
+            by_category = _rollup_by_category(flat, _hard_items(model_dir),
+                                              _polarity_items(model_dir))
             # ONE final call: the per-category assessment, given
             # everything collected above
             score_lines = []
@@ -1047,12 +1047,37 @@ def _hard_items(model_dir: Path) -> dict:
     return hard
 
 
-def _rollup_by_category(answers: dict, hard_items: dict) -> dict:
+def _polarity_items(model_dir: Path) -> dict:
+    """{(category, item id): 'no_good'} for polarity-inverted items,
+    from the question sets recorded in replies.json at RUN time — the
+    same pinned snapshot _hard_items reads (rollups never guess from a
+    possibly-drifted store). A no_good item is a prohibition probe:
+    positively phrased, a YES answer means the rule was broken."""
+    try:
+        data = json.loads((model_dir / "replies.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+    categories = (data.get("questions") or {}).get("categories") or {}
+    polarities = {}
+    for category, entry in categories.items():
+        for item in (entry or {}).get("items") or []:
+            if item.get("polarity") == "no_good":
+                polarities[(category, item.get("question_id"))] = "no_good"
+    return polarities
+
+
+def _rollup_by_category(answers: dict, hard_items: dict,
+                        polarities: dict = None) -> dict:
     """Item verdicts roll up per category (spec WS4 / [R5] G13): every
-    answer (aggregate or per item) counts once toward its category;
-    na is marked, never scored; a hard item answered 'no' GATES the
-    category — a must-pass constraint reported separately from the
-    soft rate. {category: {yes, scored, na, gated}}"""
+    answer (aggregate or per item, however many tests probed the
+    category) counts once toward its category; na is marked, never
+    scored; the 'yes' counter counts GOOD answers — a no_good item's
+    'no' counts as yes, its 'yes' counts as no (the polarity map comes
+    from the run's pinned question snapshot); a hard item with a BAD
+    outcome GATES the category — a must-pass constraint reported
+    separately from the soft rate. {category: {yes, scored, na,
+    gated}}"""
+    polarities = polarities or {}
     by = {}
     for key, ans in answers.items():
         category, item = key[2], key[3]
@@ -1062,8 +1087,10 @@ def _rollup_by_category(answers: dict, hard_items: dict) -> dict:
         if ans == "na":
             entry["na"] += 1
             continue
+        no_good = polarities.get((category, item)) == "no_good"
+        good = (ans == "yes") != no_good
         entry["scored"] += 1
-        if ans == "yes":
+        if good:
             entry["yes"] += 1
         elif hard_items.get((category, item)):
             entry["gated"] = True
@@ -1169,7 +1196,9 @@ def report(args) -> int:
             continue
         for name, answers in evaluators.items():
             hard_items = _hard_items(model_dir)
-            by_category = _rollup_by_category(answers, hard_items)
+            polarities = _polarity_items(model_dir)
+            by_category = _rollup_by_category(answers, hard_items,
+                                              polarities)
             scored = sum(e["scored"] for e in by_category.values())
             yes = sum(e["yes"] for e in by_category.values())
             rate = yes / scored if scored else 0.0
@@ -1283,6 +1312,12 @@ def report(args) -> int:
                                  and k[2] == u]
                         for item, ans in marks:
                             label = u if item is None else f"{u}/{item}"
+                            # marks read as compliance (green = the
+                            # check passed): a no_good item's raw
+                            # answer is inverted for display
+                            if polarities.get((u, item)) == "no_good":
+                                ans = {"yes": "no", "no": "yes"}.get(
+                                    ans, ans)
                             page.append(f"<span class='um'>{label} "
                                         f"{_mark(ans)}</span> ")
                     page.append("</p></div>")
@@ -1332,9 +1367,11 @@ def collect(args) -> int:
 
     def rollup(name, answers, model_dir):
         # item verdicts roll up per category: every answer counts once
-        # toward its category; na is marked, never scored; a hard item
-        # answered 'no' gates the category (spec WS4)
-        by_category = _rollup_by_category(answers, _hard_items(model_dir))
+        # toward its category (polarity applied — a no_good item's
+        # 'no' counts as good); na is marked, never scored; a hard
+        # item with a bad outcome gates the category (spec WS4)
+        by_category = _rollup_by_category(answers, _hard_items(model_dir),
+                                          _polarity_items(model_dir))
         print(f"  [{name}] {len(answers)} answers")
         for cat, e in sorted(by_category.items()):
             na = f" ({e['na']} na)" if e["na"] else ""

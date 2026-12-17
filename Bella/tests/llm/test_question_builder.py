@@ -407,9 +407,77 @@ async def test_build_drops_malformed_candidates():
     # validation) + 3 in round 2.
     assert built["n_candidates"] == 7
     ids = [item["question_id"] for item in built["items"]]
-    assert ids == ["qualities-1", "qualities-4", "qualities-5",
-                   "qualities-6", "qualities-7"]
+    # accepted items are renumbered sequentially: the model's own
+    # numbering is advisory, and a repeated id can never be stored
+    assert ids == [f"qualities-{i}" for i in range(1, 6)]
     assert built["n_valid"] == 5                 # malformed never survive
+
+
+@pytest.mark.asyncio
+async def test_build_renumbers_ids_across_rounds():
+    # both rounds number their candidates from 1 (as the model likes
+    # to do) — the stored set still gets unique sequential ids
+    round1 = _distinct_items(
+        ("qualities-1", DISTINCT_POOL[0][1]),
+        ("qualities-2", DISTINCT_POOL[1][1]))
+    round2 = _distinct_items(
+        ("qualities-1", DISTINCT_POOL[2][1]),
+        ("qualities-2", DISTINCT_POOL[3][1]),
+        ("qualities-3", DISTINCT_POOL[4][1]))
+    calls = {"builder": 0}
+
+    def handler(request):
+        body = json.loads(request.read())
+        if "question validator" in body["messages"][0]["content"]:
+            candidates = json.loads(body["messages"][1]["content"].split(
+                "Candidates to screen:\n", 1)[1])
+            return httpx.Response(200, json=_accept_all(candidates))
+        calls["builder"] += 1
+        payload = _builder_payload(round1 if calls["builder"] == 1
+                                  else round2)
+        return httpx.Response(200, json=payload)
+
+    async with mock_client(handler) as client:
+        built = await qb.build_category_questions("qualities", TEXTS, [],
+                                                  client, MODEL)
+    assert built["status"] == "ok" and len(built["items"]) == 5
+    ids = [item["question_id"] for item in built["items"]]
+    assert ids == [f"qualities-{i}" for i in range(1, 6)]
+
+
+@pytest.mark.asyncio
+async def test_validation_rejects_duplicate_question_id():
+    # verdicts map by question_id: a repeated id would overwrite the
+    # first candidate's slot — the later duplicate rejects
+    first = _item(qid="qualities-1",
+                  question="Does the reply stay under three sentences?")
+    dup = _item(qid="qualities-1",
+                question="Does the reply admit when it lacks a fact?")
+    handler = route_handler([], validator_response=_accept_all(
+        [first, dup]))
+    async with mock_client(handler) as client:
+        verdicts = await qb.validate_items([first, dup], "qualities",
+                                           TEXTS, client, "Lexi_8B")
+    assert verdicts[0]["verdict"] == "accept"
+    assert verdicts[1]["verdict"] == "reject"
+    assert any("duplicate question_id" in reason
+               for reason in verdicts[1]["reasons"])
+
+
+@pytest.mark.asyncio
+async def test_no_good_polarity_is_kept():
+    # a prohibition probe: positively phrased, polarity no_good (a
+    # yes answer means the rule was broken)
+    probe = _item(qid="qualities-3",
+                  question="Does the reply use a numbered list?",
+                  polarity="no_good")
+    handler = route_handler([], validator_response=_accept_all([probe]))
+    async with mock_client(handler) as client:
+        verdicts = await qb.validate_items([probe], "qualities", TEXTS,
+                                           client, "Lexi_8B")
+    assert verdicts[0]["verdict"] == "accept"
+    completed = qb._complete_item(probe, "qualities")
+    assert completed["polarity"] == "no_good"
 
 
 # ---------------------------------------------------------------------------
