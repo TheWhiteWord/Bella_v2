@@ -196,6 +196,7 @@ async def run(model: str, args) -> dict:
     template = cases["secondary_template"]
     tests = cases["tests"]
     prompt_config = PromptConfig()
+    profile = prompt_config.profile
     persona = prompt_config.get_system_prompt()
     # Category source of truth: the ACTIVE PROFILE's composed categories
     # — a profile variation changes what is judged, with zero drift
@@ -204,6 +205,16 @@ async def run(model: str, args) -> dict:
     # Fail loudly at case-load time, before any generation.
     validate_cases(cases, texts_by_category)
     kinds = kinds_by_test(cases)
+    first = str(getattr(args, "first_stage", "none"))
+    if first == "jev":
+        # The Jev stage TTS-renders every reply through the app's TTS
+        # with the ACTIVE PROFILE's model/voice — validate the profile's
+        # voice against the endpoint's list before any generation, so a
+        # bad profile voice fails the run with the available list
+        # instead of surfacing mid-judgment. Jev must judge the voice
+        # the user actually hears.
+        await profile.validate_tts()
+    print(f"  active profile: {profile.name}")
 
     out_dir = RESULTS_DIR / model
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -229,14 +240,15 @@ async def run(model: str, args) -> dict:
                       f"({len(reply)} chars)")
 
     (out_dir / "replies.json").write_text(
-        json.dumps({"model": model, "params": params, "runs": runs}, indent=1))
+        json.dumps({"model": model, "params": params,
+                    "profile": profile.name, "runs": runs}, indent=1))
 
     # fillable review sheet — the human's evaluation surface
     lines = [f"# Behavioral review — {model} (params {params})",
              "",
              "Answer each question with yes or no on the 'A:' line.",
-             "Leave blank if unsure. Category texts come from the",
-             "active profile's composed prompt (the same instructions",
+             f"Leave blank if unsure. Category texts come from active "
+             f"profile '{profile.name}' (the same instructions",
              "the model actually received).",
              ""]
     for run_ in runs:
@@ -262,10 +274,9 @@ async def run(model: str, args) -> dict:
     (out_dir / "review.md").write_text("\n".join(lines))
     print(f"  review sheet: {out_dir / 'review.md'}")
 
-    first = str(getattr(args, "first_stage", "none"))
     if first == "jev":
         await _jev_evaluate(model, runs, kinds, texts_by_category,
-                            template, out_dir)
+                            template, profile, out_dir)
     elif first == "llm":
         registry_raw = json.loads((HERE / "models.json").read_text())
         registry = {k: v for k, v in registry_raw.items()
@@ -283,9 +294,10 @@ async def run(model: str, args) -> dict:
 
 # ── decision model (Jev) evaluation ────────────────────────────────────
 # Jev judges AUDIO: each reply is rendered to speech by the app's own
-# TTS (same model + voice Bella uses), resampled to mono 16 kHz, and
-# every probed category's judge question is asked about that audio. The
-# same question every evaluator gets; p_true >= 0.5 becomes yes.
+# TTS with the ACTIVE PROFILE's model/voice (the voice the user
+# actually hears), resampled to mono 16 kHz, and every probed
+# category's judge question is asked about that audio. The same
+# question every evaluator gets; p_true >= 0.5 becomes yes.
 
 JEV_YES_THRESHOLD = 0.5
 JEV_TIMEOUT_S = 5.0
@@ -302,8 +314,10 @@ def _resample_16k(samples, rate: int):
     return np.interp(idx, np.arange(len(samples)), flat).astype(np.int16)
 
 
-async def _tts_render(client, text: str):
-    """Render text with the app's TTS; return int16 mono 16 kHz samples."""
+async def _tts_render(client, text: str, profile):
+    """Render text with the app's TTS — the ACTIVE PROFILE's tts.model /
+    tts.voice when set (None keeps the .env default), so Jev judges the
+    voice the user actually hears. Returns int16 mono 16 kHz samples."""
     import io
     import wave as wave_mod
 
@@ -312,10 +326,11 @@ async def _tts_render(client, text: str):
     from src.inference import config as app_config
     from src.inference.remote_tts import wav_to_pcm
 
+    overrides = profile.tts() if profile is not None else {}
     payload = {
-        "model": app_config.tts_model(),
+        "model": overrides.get("model") or app_config.tts_model(),
         "input": text,
-        "voice": app_config.tts_voice(),
+        "voice": overrides.get("voice") or app_config.tts_voice(),
         "response_format": "wav",
     }
     response = await client.post(
@@ -333,16 +348,17 @@ async def _tts_render(client, text: str):
 
 async def _jev_evaluate(model: str, runs: list, kinds: dict,
                         texts_by_category: dict, template: str,
-                        out_dir: Path) -> None:
+                        profile, out_dir: Path) -> None:
     """Ask Jev every probed category's judge question over
-    TTS-rendered replies; write answers.json (first stage 'jev')."""
+    TTS-rendered replies (the active profile's voice); write
+    answers.json (first stage 'jev')."""
     from src.inference.jev_client import JevClientError, decide
 
     answers, probs, errors = {}, {}, []
     async with httpx.AsyncClient(timeout=120.0) as client:
         for run_ in runs:
             try:
-                audio = await _tts_render(client, run_["reply"])
+                audio = await _tts_render(client, run_["reply"], profile)
             except Exception as e:  # TTS failure kills the whole run's probes
                 errors.append({"test": run_["test"], "sample": run_["sample"],
                                "stage": "tts", "error": str(e)[:200]})

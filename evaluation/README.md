@@ -18,8 +18,8 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
 | `--collect` | flag | behavioral: aggregate every evaluator's answers into compliance matrices |
 | `--report` | flag | behavioral: write the deterministic HTML score report (overall bar + grade, category assessment bars, per-case runs with green/red marks) |
-| `--first-stage` | `none` / `jev` / `llm` | behavioral: who answers the judge questions during the run. `none` (default) = results only, for external evaluation; `jev` = ask Jev every judge question over TTS-rendered replies; `llm` = the assessor model answers them (both write `answers.json`) |
-| `--llm-assessment` | `true` / `false` | behavioral: `true` = stage 2, the final evaluation OVER the first stage's answers: per-reply review notes (unclear/borderline cases, disagreements with the stage-1 calls and why), a written per-category assessment and per-unit notes. Produces NO new verdicts; writes `assessment_<stage1>.json` |
+| `--first-stage` | `none` / `jev` / `llm` | behavioral: who answers the judge questions during the run. `none` (default) = results only, for external evaluation; `jev` = ask Jev every judge question over TTS-rendered replies (rendered with the ACTIVE PROFILE's TTS model/voice — the voice the user hears — and validated against the endpoint's voice list at run start); `llm` = the assessor model answers them (both write `answers.json`) |
+| `--llm-assessment` | `true` / `false` | behavioral: `true` = stage 2, the final evaluation OVER the first stage's answers: per-reply review notes (unclear/borderline cases, disagreements with the stage-1 calls and why), a written per-category assessment and per-category notes. Produces NO new verdicts; writes `assessment.json` |
 | `--llm-assessor` | `default` / `self` / model id | which model assesses: `default` = `_default_assessor` in models.json (data, no code), `self` = the model under test, or an explicit model id |
 
 ## Test sets
@@ -38,15 +38,34 @@ renders every stored result into the comparison page
 ### behavioral — system-prompt compliance (human-evaluated)
 
 Generates replies to the scripted test set (`behavioral_cases.yaml`)
-and judges NOTHING itself. The persona prompt is decomposed into
-categories x units (unit texts live in `src/config/prompts.yaml`,
-shared with the app via `PromptConfig.get_unit()` — one source of
-truth). Each test declares which units it probes; the output review
-sheet asks, per probed unit, one generic question: "A speaker was
-told: <unit>. Does their reply follow it?" You answer yes/no on the
-`A:` lines. `--collect` aggregates every evaluator into per-unit /
-per-category compliance matrices and, where two or more evaluators
-overlap, reports their per-unit agreement.
+and judges NOTHING itself. Probes reference CATEGORY ids from the
+prompt catalog (`src/config/prompts.yaml`), resolved at runtime
+against the ACTIVE PROFILE's composed categories
+(`PromptConfig.composed_categories()`) — a profile variation changes
+what is judged, with zero drift between what the model hears and what
+it is judged against. Each test declares:
+
+- `primary` probes — the input exists to make THIS category
+  load-bearing; their judge questions are VARIABLE, generated per
+  category from the effective texts by the question builder (PH5).
+  Until the builder lands, the harness fails LOUDLY on primary probes
+  rather than judge them imprecisely with the template.
+- `secondary` probes — side-checks while the input does something
+  else; one fixed template interpolated at runtime with the
+  category's effective texts: "A speaker was told: <texts>. Does
+  their reply follow it?" (texts joined "; ").
+- `needs_history` — probes whose judge question depends on prior
+  turns (the judge prompt then includes the same history the model
+  saw).
+
+A category may be probed only if the active profile composes it with
+at least one text (hard error at case-load, before any generation).
+The active profile's name is recorded in `replies.json`. You answer
+yes/no on the `A:` lines of the review sheet; `--collect` aggregates
+every evaluator into per-category compliance matrices and, where two
+or more evaluators overlap, reports their per-category agreement.
+The probe category IS the rollup category — per-unit scoring is gone
+by design.
 
 Evaluators, per model directory (the multi-evaluator process):
 - `human` — the ground truth: `A:` lines you fill in `review.md`
@@ -55,30 +74,32 @@ Evaluators, per model directory (the multi-evaluator process):
 - any legacy `answers_<name>.json` side file still counts as
   evaluator `<name>`
 - `jev` — first stage (`--first-stage jev`): renders every reply
-  with the app's TTS (same model + voice), resamples to mono
-  16 kHz, and asks Jev each probed unit's judge question about
-  the audio (p_true >= 0.5 = yes; probabilities stored for
-  calibration against the human)
+  with the app's TTS using the ACTIVE PROFILE's model/voice (the
+  voice the user hears; the profile voice is validated against the
+  endpoint's list at run start), resamples to mono 16 kHz, and asks
+  Jev each probed category's judge question about the audio
+  (p_true >= 0.5 = yes; probabilities stored for calibration
+  against the human)
 - `<assessor-model>` — first stage (`--first-stage llm`): the
-  assessor model answers the judge questions itself (one JSON
-  call per reply covering all its probed units)
+  assessor model answers the judge questions itself (one JSON call
+  per reply x probed category)
 - the LLM assessment — stage 2 (`--llm-assessment true`): a chat
-  model reviews the FIRST STAGE's answers (Jev's when present,
-  else its own): per-reply notes where a case is unclear or
-  borderline or the call looks wrong (with which way it should
-  go and why), plus one call per category for a written
-  assessment and per-unit notes. Produces no new verdicts;
-  writes `assessment_<stage1>.json` (named after the evaluator
-  it reviews). The report switches its default assessment to
+  model reviews the FIRST STAGE's answers (Jev's when present, else
+  its own): per-reply notes where a case is unclear or borderline or
+  the call looks wrong (with which way it should go and why), plus
+  one batched call per probed category for a category note and a
+  written per-category assessment. Produces no new verdicts; writes
+  `assessment.json`. The report switches its default assessment to
   "llm-assessed" and shows the notes as a "Judge notes" section
-  under the unit scores
+  under the category assessment
 
 Results (plain names; who produced what lives in the file
 contents): `llm/results/behavioral/<model>/{replies.json, review.md,
-answers.json, assessment.json, scores.json}`. Human-readable reports
-are written to `evaluation/human_result/`, one HTML per
-`<suite>_<model>_<method>` (method = `jev`|`llm`, plus `-llm` when
-an llm assessment was made over it; the human sheet is `human`).
+answers.json, assessment.json, scores.json}` (replies.json records
+the active profile name). Human-readable reports are written to
+`evaluation/human_result/`, one HTML per `<suite>_<model>_<method>`
+(method = `jev`|`llm`, plus `-llm` when an llm assessment was made
+over it; the human sheet is `human`).
 
 ### mechanics — Bella internal-pipeline cases
 

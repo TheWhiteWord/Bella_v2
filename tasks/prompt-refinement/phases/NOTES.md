@@ -272,3 +272,39 @@ For PH4TSK2 (eval-side profile wiring) and PH5 (question builder):
   deletion of the shim itself touches app code and the golden-era
   tests, so it belongs to the PH6 docs/wiring sweep together with the
   prompts.yaml header rewrite).
+
+### PH4TSK2 — evaluation-side profile wiring (implemented 2026-12-18)
+
+- Executed per directives; suite green at **378 passed, 3 deselected**
+  (372 baseline + 6 new). The PH2TSK2/PH4 phase-level obligation is
+  closed: `run()` awaits `profile.validate_tts()` before any generation
+  when `--first-stage jev` is selected (the only TTS-rendering stage),
+  `_tts_render` uses the active profile's tts.model/voice (None keeps
+  .env), and the profile name is recorded in replies.json + the review
+  sheet header + the run-start print.
+- README behavioral section rewritten to the category/profile model;
+  two stale inaccuracies fixed while there (stage 2 writes
+  `assessment.json`, not `assessment_<stage1>.json`; stage-1 llm makes
+  one call per reply x probed category, not one call covering all).
+- Interpretation calls (task brief has the reasoning): validate_tts
+  fires only for the jev stage; "run header" recorded in three places.
+
+### PH4 (phase-level, forward-looking)
+
+Additional findings from TSK2:
+
+- **For PH5:** `Bella/tests/llm/test_behavioral_profile_wiring.py`'s
+  three run()-level tests currently run inside `pytest.raises(RuntimeError)`
+  (the PH5 primary gate). When PH5 replaces the raise with the
+  question-store lookups, drop the raises-wrappers and assert the
+  completed run instead (replies.json + review.md + validate_tts call
+  order assertions stay valid).
+- **For PH5:** `run()` already prints the active profile name and
+  writes it into replies.json; the question store's `source_hash`
+  should key on the profile's composed category texts, not the
+  profile NAME — two profiles can compose identical texts and must
+  share a question set.
+- **PH4 is ready for the phase-level final brief** (all exit criteria
+  met: categories, active-profile probing, primary/secondary split
+  with the loud PH5 gate, per-category rollups, eval-side profile
+  wiring, grep-clean, suite green at 378).
