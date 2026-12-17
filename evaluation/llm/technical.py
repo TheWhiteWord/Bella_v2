@@ -7,6 +7,11 @@ Measures, per model, against the llama-swap plane (localhost:8080):
                 or when the model is not resident). Includes the warm
                 TTFT, which is subtracted for a load-only estimate.
   ttft_s        warm time-to-first-visible-token over --samples
+  e2e_short_s   warm request -> LAST token of a short (~32 tok)
+                reply over --samples: the full wait for a typical
+                Bella-length response, delivered
+  e2e_256_s     warm request -> last token of the fixed ~256-token
+                generation: the wait for a long reply
                 streaming probes (median / max), reasoning suppressed
                 exactly like the app (reasoning_effort none).
   gen_speed     warm decode speed in content tokens/s over a fixed
@@ -136,7 +141,8 @@ async def run(model: str, args) -> dict:
     params = registry_params(model)
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     out = {"model": model, "params": params, "boot_cold_s": None,
-           "ttft_s": [], "gen_speed_tps": None, "vram_mib": None,
+           "ttft_s": [], "e2e_short_s": [], "gen_speed_tps": None,
+           "e2e_256_s": None, "vram_mib": None,
            "gpu_total_mib": gpu_total_mib()}
 
     resident = any(m["model"] == model for m in running_models())
@@ -153,22 +159,29 @@ async def run(model: str, args) -> dict:
         print(f"  cold start: request -> first token {ttft:.2f}s")
 
     async with httpx.AsyncClient() as client:
-        ttfts = []
+        ttfts, totals = [], []
         for _ in range(max(1, args.samples)):
+            t0 = time.perf_counter()
             ttft, text = await stream_generation(
                 client, model, PROBE_PROMPT, 32, params)
             ttfts.append(ttft)
-            print(f"  warm ttft {ttft * 1000:.0f} ms")
+            totals.append(time.perf_counter() - t0)
+            print(f"  warm ttft {ttft * 1000:.0f} ms, "
+                  f"short reply delivered in {totals[-1]:.2f}s")
         out["ttft_s"] = [round(t, 3) for t in ttfts]
+        out["e2e_short_s"] = [round(t, 2) for t in totals]
 
         t0 = time.perf_counter()
         ttft, text = await stream_generation(
             client, model, PROBE_PROMPT, GEN_TOKENS, params)
-        elapsed = time.perf_counter() - t0 - ttft
+        e2e = time.perf_counter() - t0
+        elapsed = e2e - ttft
         # approximate: assumes the generation ran the full token budget
         # (the probe prompt is open-ended enough to hit max_tokens)
         out["gen_speed_tps"] = round(GEN_TOKENS / elapsed, 1)
-        print(f"  decode ~{out['gen_speed_tps']} tok/s over {GEN_TOKENS} tokens")
+        out["e2e_256_s"] = round(e2e, 2)
+        print(f"  decode ~{out['gen_speed_tps']} tok/s over {GEN_TOKENS} "
+              f"tokens, long reply delivered in {e2e:.2f}s")
 
         pid = child_pid(model)
         if pid:
@@ -184,6 +197,10 @@ async def run(model: str, args) -> dict:
               f"~{boot - median:.2f}s of it model load")
     out["ttft_median_s"] = round(median, 3)
     out["ttft_max_s"] = round(ttfts_sorted[-1], 3)
+    totals_sorted = sorted(totals)
+    out["e2e_short_median_s"] = round(
+        totals_sorted[len(totals_sorted) // 2], 2)
+    out["e2e_short_max_s"] = round(totals_sorted[-1], 2)
 
     (RESULTS_DIR / f"{model}.json").write_text(json.dumps(out, indent=1))
     return out
@@ -218,7 +235,8 @@ def report(args) -> int:
             "<h2>Model comparison</h2>",
             "<table class='units'>",
             "<tr><th>model</th><th>params</th><th>boot (cold)</th>"
-            "<th>ttft median</th><th>ttft max</th><th>decode</th>"
+            "<th>ttft median</th><th>ttft max</th><th>short reply</th>"
+            "<th>long reply (256 tok)</th><th>decode</th>"
             "<th>vram</th></tr>"]
     for d in docs:
         params = ", ".join(f"{k} {v}" for k, v in
@@ -235,6 +253,9 @@ def report(args) -> int:
             f"<td>{fmt(d.get('boot_cold_s'), ' s')}</td>"
             f"<td>{fmt(d.get('ttft_median_s'), ' s')}</td>"
             f"<td>{fmt(d.get('ttft_max_s'), ' s')}</td>"
+            f"<td>{fmt(d.get('e2e_short_median_s'), ' s')} "
+            f"(max {fmt(d.get('e2e_short_max_s'), ' s')})</td>"
+            f"<td>{fmt(d.get('e2e_256_s'), ' s')}</td>"
             f"<td>{fmt(d.get('gen_speed_tps'), ' tok/s')}</td>"
             f"<td>{vram_cell}</td></tr>")
     page.append("</table>")
@@ -246,6 +267,11 @@ def report(args) -> int:
              "TTFT; the load itself is that minus the warm TTFT)</li>",
              "<li><b>ttft</b> warm time-to-first-visible-token over "
              "the streaming probes (median / max)</li>",
+             "<li><b>short reply</b> warm request -> last token of a "
+             "short (~32 token) reply, the full wait for a typical "
+             "Bella-length response (median / max)</li>",
+             "<li><b>long reply</b> warm request -> last token of the "
+             "fixed ~256-token generation</li>",
              "<li><b>decode</b> warm content tokens/s over a fixed "
              "~256-token generation</li>",
              "<li><b>vram</b> the model's llama-server child after a "

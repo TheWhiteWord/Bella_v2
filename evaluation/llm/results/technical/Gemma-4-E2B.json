@@ -4,15 +4,27 @@
   "temperature": 0.7,
   "top_p": 0.9
  },
- "boot_cold_s": 2.3,
+ "boot_cold_s": 3.03,
  "ttft_s": [
-  0.015,
+  0.016,
   0.014,
-  0.014
+  0.015,
+  0.013,
+  0.013
  ],
- "gen_speed_tps": 149.8,
+ "e2e_short_s": [
+  0.23,
+  0.23,
+  0.23,
+  0.22,
+  0.23
+ ],
+ "gen_speed_tps": 147.2,
+ "e2e_256_s": 1.76,
  "vram_mib": 2726,
  "gpu_total_mib": 16376,
  "ttft_median_s": 0.014,
- "ttft_max_s": 0.015
+ "ttft_max_s": 0.016,
+ "e2e_short_median_s": 0.23,
+ "e2e_short_max_s": 0.23
 }

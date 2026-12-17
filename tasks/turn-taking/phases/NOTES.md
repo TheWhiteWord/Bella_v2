@@ -1063,3 +1063,18 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - qwen stage-2 rerun over the stored answers: assessment written
   for all 3 groups, 25 reply notes; report regenerated with the
   jev-llm suffix. Final: 120/150 (80%) GOOD.
+
+### PH5 (technical e2e response time, 2026-12-18)
+
+- The technical report showed TTFT and decode speed but never the
+  end-to-end wait the user asked about (prompt in -> full response
+  delivered). Added two metrics, captured in the existing probes:
+  e2e_short_s (request -> last token of a ~32-token reply, the
+  full wait for a typical Bella-length response, median/max) and
+  e2e_256_s (request -> last token of the 256-token generation).
+  Report table gained 'short reply' and 'long reply' columns.
+- Technical suite rerun for the 3 current models (--cold, 5
+  samples): short reply ~0.23s Gemma / ~0.29s lexi / ~0.30s qwen;
+  long reply 1.76s / 2.31s / 2.24s; ttft 13-17 ms all three; boot
+  3.0s / 2.5s / 2.5s. lfm2_8b stored results keep the old shape
+  (new columns show a dash). Recorded, not analyzed.

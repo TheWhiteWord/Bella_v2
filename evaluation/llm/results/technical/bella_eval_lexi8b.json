@@ -5,15 +5,27 @@
   "top_p": 0.9,
   "repeat_penalty": 1.0
  },
- "boot_cold_s": 1.44,
+ "boot_cold_s": 2.51,
  "ttft_s": [
   0.015,
-  0.016,
-  0.014
+  0.015,
+  0.015,
+  0.015,
+  0.015
  ],
- "gen_speed_tps": 112.8,
+ "e2e_short_s": [
+  0.3,
+  0.29,
+  0.29,
+  0.29,
+  0.29
+ ],
+ "gen_speed_tps": 111.4,
+ "e2e_256_s": 2.31,
  "vram_mib": 5798,
  "gpu_total_mib": 16376,
  "ttft_median_s": 0.015,
- "ttft_max_s": 0.016
+ "ttft_max_s": 0.015,
+ "e2e_short_median_s": 0.29,
+ "e2e_short_max_s": 0.3
 }
