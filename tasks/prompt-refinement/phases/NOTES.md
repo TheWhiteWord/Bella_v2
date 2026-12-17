@@ -888,3 +888,24 @@ unwrapped per the PH4 obligation).
   arXiv 2311.07911 (IFEval), Poddar et al. ACL 2025 (brevity),
   arXiv 2611.04107 (MinimalLM, code-side, out of scope by user
   decision). Suite 463 green.
+
+- ONE_POINT SHIPPED (user idea, own instruction): the trained
+  compulsion behind lists, paragraph lectures and over-exposition is
+  the same — "they asked, so I owe them the complete treatment". The
+  new core category inverts it: deliver ONE point per turn; the
+  conversation (the user asking again) is the delivery mechanism for
+  the rest — never announce that more exists. Text: "One point per
+  turn: whatever they ask for — three tips, the full story, an
+  explanation — give the first point and stop, they'll ask for the
+  next; the conversation is where the rest lives". A/B evidence
+  (standalone-line probe, 5 samples, shipped P1+L3 base): generic
+  phrasings (O1/O2/O3, tips medians 130-148) did NOT bite — only the
+  conflict-naming hybrid O4 ("three tips, the full story") did (tips
+  median 108 = the targeted N4 variant, ocean median 62 vs base 68,
+  best overall mean 66.7; the two cleanest replies of the session:
+  a 41-word one-tip tips reply and a 47-word single-fact ocean
+  reply). Placement: Engagement group, right after length; ~15
+  instructions now ([R4] note updated). UNPROBED in the harness (like
+  variation): its effect shows through length/plain_speech/energy
+  rates; wiring a direct probe is a possible follow-up. Golden pins
+  updated (test_prompt_config). Suite 463 green.

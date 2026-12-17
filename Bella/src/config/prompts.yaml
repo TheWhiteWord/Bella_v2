@@ -19,7 +19,8 @@
 #     stance floor fixes the WHETHER; the remaining presets dial tone.
 #   - NO exemplars anywhere (user decision; overrides [R2]/[R3] —
 #     examples become templates the model repeats).
-#   - ~14 distinct instructions ([R4] density evidence); groups ordered
+#   - ~15 distinct instructions ([R4] density evidence; one_point
+#     added 2026-12-18, A/B-probed — see NOTES); groups ordered
 #     Identity -> Stance -> Voice -> Engagement -> Boundaries. Bullets
 #     within a group are most-likely-violated first, except in Voice,
 #     where authentic leads so "the person defined above" sits adjacent
@@ -60,6 +61,18 @@ prompt:
       # long at 8B regardless of wording, position or emphasis: that
       # is the ceiling, not an instruction problem.
       text: "Length: keep your response short — forty words or fewer; a word when a word is enough"
+    one_point:
+      kind: fixed
+      # Added 2026-12-18 (user idea, A/B-probed as a standalone line):
+      # the trained compulsion behind lists, paragraph lectures and
+      # over-exposition is the same — "they asked, so I owe them the
+      # complete treatment". This inverts it: one point per turn, the
+      # conversation delivers the rest. The conflict-naming ("three
+      # tips, the full story") is what made the model override an
+      # explicit user count at 8B; generic phrasings without it did
+      # not bite. Unprobed in the harness (like variation) — its
+      # effect shows through length/plain_speech/energy.
+      text: "One point per turn: whatever they ask for — three tips, the full story, an explanation — give the first point and stop, they'll ask for the next; the conversation is where the rest lives"
     no_ai_preamble:
       kind: fixed
       text: "Open with your actual reaction: natural fillers are fine, formulaic openings and closings are not"
@@ -122,7 +135,7 @@ prompt:
         bullets: [authentic, plain_speech, variation, human_signals]
     - group:
         title: Engagement
-        bullets: [length, no_ai_preamble, energy]
+        bullets: [length, one_point, no_ai_preamble, energy]
     - group:
         title: Boundaries
         bullets: [self_narration]
