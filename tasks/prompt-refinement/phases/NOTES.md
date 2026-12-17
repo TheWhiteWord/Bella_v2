@@ -455,3 +455,10 @@ unwrapped per the PH4 obligation).
   words.
 - The cleaner is deliberately conservative with meaningful symbols
   (+, %, <): TTS reads them, models use them in content.
+
+- PH3 refinement log: user hand-reordered Voice to [authentic,
+  plain_speech, variation, human_signals] — "be the person defined
+  above" now reads adjacent to the persona block it points back at.
+  Header bullet-order note updated (authentic leads Voice as the one
+  exception to most-likely-violated-first); golden updated in the same
+  commit (243cfe4).
