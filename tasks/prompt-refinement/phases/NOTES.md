@@ -618,3 +618,17 @@ unwrapped per the PH4 obligation).
   legacy/get_unit tests removed, inert legacy_ids keys dropped from
   synthetic test catalogs. The catalog is now exactly core + persona
   + assembly. Suite: 432 passed (down 4 = the removed tests).
+
+- Evaluation first stage re-based (user decision): the behavioral
+  harness now judges TEXT with Kev-4B (kev_4b on llama-swap,
+  llama.cpp's native TypeSafe /v1/systemone route) — one request
+  per run, all probe questions as noul rows over a shared state
+  (input + history + reply). The jev-audio passage (TTS render,
+  resample, per-question audio decisions, profile voice validation)
+  is deleted from the harness; the APP's audio decisions (EOU,
+  barge-in) stay on qwen_audio_jev — Kev is text-only, so "pass
+  jev-audio through it too" is not correct for the audio path; any
+  future TEXT decision route can reuse kev_client. First live smoke:
+  0.2s for a 3-question judgment; Kev flagged a fabricated-weather
+  reply at p=0.95 on an early probe — promising judge quality at
+  4B scale. Suite 443 green.
