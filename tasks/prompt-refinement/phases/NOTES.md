@@ -116,6 +116,41 @@ From TSK1, for the PH2 task author (profile model) and PH4 task author
   checked over EFFECTIVE units (defaults materialized), so an
   over-limit/over-budget default composition fails at load too.
 
+### PH2TSK1 — orchestrator verification (2026-12-18)
+
+- Suite re-run by orchestrator: 350 passed, 3 deselected; golden literal
+  byte-identical (verified against HEAD programmatically).
+- Accepted interpretation call (1) — scalar selections tolerated on
+  categories absent from the catalog, errors on persona categories: it
+  reconciles the spec's own WS1 profile example (which references PH3
+  categories) with fail-loud validation.
+- **PH3 obligation (from this acceptance):** when variant/optional core
+  categories are added, scalar-selection tolerance must be REVERSED to a
+  strict rule — a scalar selection naming an unknown category id becomes an
+  error (today a typo like `lengthh: balanced` is silently tolerated; once
+  `length` exists, that must fail). The PH3 task file must include flipping
+  `test_scalar_selections_for_absent_kinds_are_tolerated` to the strict
+  behavior and updating the spec's profile example accordingly.
+
+### PH2TSK2 — TTS voice plumbing (implemented 2026-12-18)
+
+- Executed per directives; suite green at **360 passed, 3 deselected**
+  (350 baseline + 10 new). `validate_tts()` no-ops on null voice (no
+  endpoint call), queries `config.list_voices` with the profile model
+  or the `.env` default, and raises with RemoteTTS's exact message
+  shape on an absent voice. `init_tts_engine` passes `model=`/`voice=`
+  only when set; `main_interaction_loop` constructs `ProfileConfig()`
+  once, eagerly, so a broken profile fails startup.
+- Interpretation calls (task-file brief has the reasoning): no-op is
+  keyed on the VOICE being null (model-only makes no call); an empty
+  voice list is tolerated, mirroring `RemoteTTS.check()`'s nicety
+  semantics; `ProfileConfigError` carries the RemoteTTS-shaped message.
+- **Redundancy, intentional:** `RemoteTTS.check()` (called in
+  `validate_endpoints`) already validates the profile-passed model/voice
+  because the engine carries the overrides — `profile.validate_tts()`
+  is a second, profile-centric check with a profile-attributed error.
+  Defense in depth, not duplication to remove.
+
 ### PH2 (phase-level, forward-looking)
 
 For PH2TSK2 (TTS plumbing), PH3 (content rework), and PH4 (eval
@@ -154,18 +189,23 @@ re-coupling):
   profile consumers (UI, eval) should construct eagerly to surface
   errors where they belong.
 
-### PH2TSK1 — orchestrator verification (2026-12-18)
+Additional findings from TSK2:
 
-- Suite re-run by orchestrator: 350 passed, 3 deselected; golden literal
-  byte-identical (verified against HEAD programmatically).
-- Accepted interpretation call (1) — scalar selections tolerated on
-  categories absent from the catalog, errors on persona categories: it
-  reconciles the spec's own WS1 profile example (which references PH3
-  categories) with fail-loud validation.
-- **PH3 obligation (from this acceptance):** when variant/optional core
-  categories are added, scalar-selection tolerance must be REVERSED to a
-  strict rule — a scalar selection naming an unknown category id becomes an
-  error (today a typo like `lengthh: balanced` is silently tolerated; once
-  `length` exists, that must fail). The PH3 task file must include flipping
-  `test_scalar_selections_for_absent_kinds_are_tolerated` to the strict
-  behavior and updating the spec's profile example accordingly.
+- **The evaluation-side `validate_tts()` call is NOT wired yet** (PH2
+  constraints forbid touching `evaluation/`). Phase decision 6 says it
+  runs "at app startup and at evaluation start" — the PH4 (or PH6)
+  task author must add `await ProfileConfig().validate_tts()` at the
+  evaluation entry point, and evaluation TTS rendering must honor the
+  active profile's model/voice (Jev hears the persona the user hears —
+  judging TTS-rendered replies through the `.env` default voice while
+  the app speaks the profile voice would skew judgments).
+- **`main_interaction_loop` now owns the eager `ProfileConfig()`
+  construction.** Any future app-level test that mocks the profile
+  should target the `main_module.ProfileConfig` attribute; the loop
+  constructs the real one at startup. Tests for `init_tts_engine` /
+  `validate_endpoints` pass the profile explicitly (see
+  `Bella/tests/inference/test_profile_tts.py` for the mock patterns).
+- **PH2 exit criteria are now all met** (default profile composes
+  byte-identically; a varied test profile composes and validates; app
+  runs on the active profile with validated TTS overrides; suite green
+  at 360). PH2 is ready for the phase-level final brief and PH3 tasking.

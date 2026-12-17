@@ -2,8 +2,11 @@
 
 A profile (`Bella/src/config/profiles/<name>.yaml`) is a named persona
 definition: which preset / edited-preset / custom units each PERSONA
-category contributes, plus TTS model/voice overrides (wired into the
-engine in PH2TSK2). Exactly one profile in the directory is
+category contributes, plus TTS model/voice overrides (passed to
+RemoteTTS by main.py; the voice is validated against the endpoint's
+list by the async `validate_tts()`, run eagerly at app startup and at
+evaluation start — not at profile load, because the list requires the
+endpoint). Exactly one profile in the directory is
 `active: true`; the composer (`config_manager.PromptConfig`) consumes
 the active profile's selections for the two persona expansion branches
 (required-single, multi) of `effective_texts()`. Core `fixed`
@@ -42,6 +45,8 @@ import os
 import re
 
 import yaml
+
+from src.inference import config as endpoint_config
 
 
 class ProfileConfigError(Exception):
@@ -177,6 +182,39 @@ class ProfileConfig:
     def tts(self) -> dict:
         """TTS overrides; empty/null values keep the .env defaults."""
         return dict(self.profile.get("tts") or {})
+
+    async def validate_tts(self) -> None:
+        """Validate the profile's TTS voice against the endpoint's list.
+
+        Async by necessity: the voice list comes from the endpoint
+        (GET /v1/audio/voices via inference config's list_voices). Runs
+        eagerly at app startup (validate_endpoints) and at evaluation
+        start, so a bad profile voice fails early with the available
+        list instead of surfacing mid-conversation.
+
+        No-op when the profile leaves the voice null (a model override
+        alone changes the synthesis model; only a voice can be checked
+        against the voices route). The queried model is the profile's
+        tts.model when set, else the .env default (config.tts_model()).
+        Mirrors RemoteTTS.check(): an endpoint without the voices route
+        (empty list) is tolerated — voice listing is a nicety.
+
+        Raises:
+            ProfileConfigError: The profile voice is set but absent
+                from the endpoint's list (message lists the available
+                voices, same shape as RemoteTTS's voice error).
+        """
+        tts = self.tts()
+        voice = tts.get("voice")
+        if not voice:
+            return
+        target_model = tts.get("model") or endpoint_config.tts_model()
+        voices = await endpoint_config.list_voices(target_model, "tts")
+        if voices and voice not in voices:
+            raise ProfileConfigError(
+                f"Voice '{voice}' is not available for model "
+                f"'{target_model}'. Available voices: {voices}"
+            )
 
     def warnings(self) -> list:
         """Advisories (over-budget, under-advise, cross-category tension).

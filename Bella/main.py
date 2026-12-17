@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "src"
 from src.utility.audio_session_manager import AudioSessionManager
 from src.utility.buffered_recorder import BufferedRecorder
 from src.llm.chat_manager import generate_chat_response, stream_chat_response
+from src.llm.profile_manager import ProfileConfig
 from src.inference import config as endpoint_config
 from src.inference import jev_client
 from src.inference.remote_tts import RemoteTTS, StreamingSentenceChunker
@@ -72,13 +73,19 @@ def launch_trace_panel() -> Optional[subprocess.Popen]:
     print(f"  {sys.executable} {panel_path}")
     return None
 
-async def validate_endpoints(model: Optional[str], tts_engine: RemoteTTS) -> None:
+async def validate_endpoints(model: Optional[str], tts_engine: RemoteTTS,
+                             profile: Optional[ProfileConfig] = None) -> None:
     """Validate that the inference endpoints are reachable and the configured
     models are available on them.
+
+    The active profile's TTS voice (when set) is validated eagerly here
+    too, after the endpoint checks, so a bad voice fails startup with the
+    available list instead of surfacing mid-conversation.
 
     Args:
         model: Chat model id selected by the user (None = from config).
         tts_engine: The initialized remote TTS engine.
+        profile: The active persona profile (None = load it).
 
     Raises:
         ConnectionError: If an endpoint is unreachable.
@@ -118,18 +125,41 @@ async def validate_endpoints(model: Optional[str], tts_engine: RemoteTTS) -> Non
     print(f"TTS endpoint OK (using '{tts_engine.model}', "
           f"voice '{tts_engine.voice}'{', voices: ' + str(voices) if voices else ''})")
 
-async def init_tts_engine(sink_name: Optional[str] = None) -> RemoteTTS:
+    # Profile TTS validation is eager (after the endpoint checks): the
+    # voice list requires the endpoint, so it cannot run at profile load.
+    # No-op when the profile leaves the TTS fields null.
+    if profile is None:
+        profile = ProfileConfig()
+    await profile.validate_tts()
+    overrides = {key: value for key, value in profile.tts().items() if value}
+    if overrides:
+        print(f"Profile TTS overrides OK: {overrides}")
+
+async def init_tts_engine(sink_name: Optional[str] = None,
+                          profile: Optional[ProfileConfig] = None) -> RemoteTTS:
     """Construct the remote TTS engine (no requests, no model loads — the
     plane is lazy, so the TTS model is warmed by warm_models()).
 
+    The active profile's tts.model / tts.voice override the .env defaults
+    when set; None keeps the .env default (voice is never bundled with a
+    persona — it is an independently changeable profile field).
+
     Args:
         sink_name (str, optional): Name of PulseAudio sink to use
+        profile (ProfileConfig, optional): The active persona profile
+            (None = load it)
 
     Returns:
         RemoteTTS: Constructed TTS engine
     """
     print("\nInitializing remote TTS engine...")
-    return RemoteTTS(sink_name=sink_name)
+    if profile is None:
+        profile = ProfileConfig()
+    tts = profile.tts()
+    overrides = {key: tts[key] for key in ("model", "voice") if tts.get(key)}
+    if overrides:
+        print(f"Profile TTS overrides active: {overrides}")
+    return RemoteTTS(sink_name=sink_name, **overrides)
 
 def attach_turn_taking(recorder: BufferedRecorder) -> None:
     """Wire turn-taking (BELLA_EOU) onto the recorder per the flags.
@@ -499,16 +529,22 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
     turn_task = None
 
     try:
+        # The active persona profile, constructed once, eagerly: it owns the
+        # prompt selections (via the composer's PromptConfig) and the TTS
+        # overrides, and a broken profile must fail startup HERE, not on
+        # the first utterance.
+        profile = ProfileConfig()
+
         # Construct the TTS client (fast; no requests yet)
-        tts_engine = await init_tts_engine(sink_name)
+        tts_engine = await init_tts_engine(sink_name, profile)
 
         # Start visualizer monitor
         if visualizer_proc:
             vis_monitor_task = asyncio.create_task(monitor_visualizer(visualizer_proc))
 
         # Validate all endpoints and configured models (inventory only —
-        # no model loads happen here)
-        await validate_endpoints(model, tts_engine)
+        # no model loads happen here; includes the profile's TTS voice)
+        await validate_endpoints(model, tts_engine, profile)
 
         print(f"\nUsing chat model: {model or endpoint_config.chat_model()}")
 
