@@ -123,6 +123,35 @@ def _partial_tag_suffix_len(buffer: str, tag: str) -> int:
     return 0
 
 
+def _chat_sampling() -> tuple:
+    """(extra_body sampling dict, thinking_on flag) for a chat request.
+
+    Two knobs, resolved together:
+      - reasoning_effort: "none" (default) turns thinking OFF for
+        low-latency voice replies.
+      - reasoning_budget_tokens: when thinking is ON
+        (BELLA_CHAT_EFFORT unset/""/"on"/"auto") and
+        BELLA_CHAT_REASONING_BUDGET is set, caps the model's reasoning
+        at that many tokens — llama.cpp then forces the thinking
+        end-tag, keeping time-to-first-word bounded.
+
+    Sampling follows Qwen3's two documented rows: thinking mode wants
+    temperature 0.6 / top_p 0.95, non-thinking 0.7 / 0.8 (top_k 20,
+    min_p 0, repeat penalty 1 in both). top_k/min_p/repeat_penalty are
+    llama.cpp extensions and travel via extra_body.
+    """
+    sampling = {"top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0}
+    effort = endpoint_config.chat_effort()
+    thinking_on = effort is None
+    if effort:
+        sampling["reasoning_effort"] = effort
+    if thinking_on:
+        budget = endpoint_config.chat_reasoning_budget()
+        if budget is not None:
+            sampling["reasoning_budget_tokens"] = budget
+    return sampling, thinking_on
+
+
 async def generate_stream(
     prompt: str,
     model: str = None,
@@ -171,17 +200,12 @@ async def generate_stream(
     messages += history_messages or []
     messages.append({"role": "user", "content": prompt})
 
-    # Optional thinking control: "none" turns the model's reasoning
-    # off for low-latency voice replies (see endpoint config).
-    # Sampling follows Qwen3's non-thinking recommendations:
-    # temperature 0.7, top_p 0.8, top_k 20, min_p 0, repeat penalty
-    # 1 (off). top_k/min_p/repeat_penalty are llama.cpp extensions
-    # and travel via extra_body.
-    sampling = {"top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0}
-    effort = endpoint_config.chat_effort()
-    if effort:
-        sampling["reasoning_effort"] = effort
+    # Optional thinking control + budget: "none" turns the model's
+    # reasoning off for low-latency voice replies; with thinking on,
+    # BELLA_CHAT_REASONING_BUDGET caps the think (see _chat_sampling).
+    sampling, thinking_on = _chat_sampling()
     extra = {"extra_body": sampling}
+    temperature, top_p = (0.6, 0.95) if thinking_on else (0.7, 0.8)
 
     think_filter = ThinkStripFilter()
     stream = None
@@ -189,8 +213,8 @@ async def generate_stream(
         stream = await client.chat.completions.create(
             model=model,
             messages=messages,
-            temperature=0.7,
-            top_p=0.8,
+            temperature=temperature,
+            top_p=top_p,
             max_tokens=None,
             stream=True,
             **extra,
@@ -253,20 +277,17 @@ async def generate(
         messages.append({"role": "user", "content": prompt})
 
         try:
-            # Optional thinking control: "none" turns the model's reasoning
-            # off for low-latency voice replies (see endpoint config).
-            # Sampling as in generate_stream(): Qwen3 non-thinking row.
-            sampling = {"top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0}
-            effort = endpoint_config.chat_effort()
-            if effort:
-                sampling["reasoning_effort"] = effort
+            # Optional thinking control + budget: same construction as
+            # generate_stream() (see _chat_sampling).
+            sampling, thinking_on = _chat_sampling()
             extra = {"extra_body": sampling}
+            temperature, top_p = (0.6, 0.95) if thinking_on else (0.7, 0.8)
             response = await asyncio.wait_for(
                 client.chat.completions.create(
                     model=model,
                     messages=messages,
-                    temperature=0.7,
-                    top_p=0.8,
+                    temperature=temperature,
+                    top_p=top_p,
                     max_tokens=None, # Let model decide
                     **extra,
                 ),

@@ -76,6 +76,50 @@ def test_filter_flush_discards_partial_tag():
 
 
 # ----------------------------------------------------------------------
+# _chat_sampling: effort / budget / sampling-row resolution
+# ----------------------------------------------------------------------
+
+def test_sampling_thinking_off_default(monkeypatch):
+    from src.llm import llama_client
+
+    monkeypatch.delenv("BELLA_CHAT_EFFORT", raising=False)
+    monkeypatch.delenv("BELLA_CHAT_REASONING_BUDGET", raising=False)
+    sampling, thinking_on = llama_client._chat_sampling()
+    assert thinking_on is False
+    assert sampling["reasoning_effort"] == "none"
+    assert "reasoning_budget_tokens" not in sampling
+
+
+def test_sampling_budget_only_applies_when_thinking_on(monkeypatch):
+    from src.llm import llama_client
+
+    # thinking on + budget: the budget travels
+    monkeypatch.setenv("BELLA_CHAT_EFFORT", "")
+    monkeypatch.setenv("BELLA_CHAT_REASONING_BUDGET", "64")
+    sampling, thinking_on = llama_client._chat_sampling()
+    assert thinking_on is True
+    assert "reasoning_effort" not in sampling
+    assert sampling["reasoning_budget_tokens"] == 64
+
+    # thinking off: the effort off-switch wins, budget is not sent
+    monkeypatch.setenv("BELLA_CHAT_EFFORT", "none")
+    sampling, thinking_on = llama_client._chat_sampling()
+    assert thinking_on is False
+    assert sampling["reasoning_effort"] == "none"
+    assert "reasoning_budget_tokens" not in sampling
+
+
+def test_sampling_base_fields_constant(monkeypatch):
+    from src.llm import llama_client
+
+    monkeypatch.setenv("BELLA_CHAT_EFFORT", "none")
+    sampling, _ = llama_client._chat_sampling()
+    assert sampling["top_k"] == 20
+    assert sampling["min_p"] == 0.0
+    assert sampling["repeat_penalty"] == 1.0
+
+
+# ----------------------------------------------------------------------
 # generate_stream against the mock endpoint
 # ----------------------------------------------------------------------
 

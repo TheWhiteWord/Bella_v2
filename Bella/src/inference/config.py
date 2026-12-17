@@ -17,6 +17,9 @@ Environment variables:
                             fronts upstream models at {root}/upstream/<id>/v1
     BELLA_CHAT_MODEL        Model id used for chat completions
     BELLA_CHAT_EFFORT       Reasoning effort for chat requests (see chat_effort)
+    BELLA_CHAT_REASONING_BUDGET  Max thinking tokens when reasoning is on
+                            (see chat_reasoning_budget; llama.cpp's
+                            reasoning_budget_tokens)
     BELLA_STREAM_CHAT       Stream chat tokens to TTS sentence-by-sentence (default
                             ON; "0"/"false"/"off" disables it — reverting streaming
                             is a config change, not a code change)
@@ -92,6 +95,36 @@ def chat_effort() -> Optional[str]:
     if not value or value.strip().lower() in ("on", "auto"):
         return None
     return value.strip().lower()
+
+
+def chat_reasoning_budget() -> Optional[int]:
+    """Reasoning budget (max thinking tokens) sent with chat requests.
+
+    Only meaningful when thinking is ON (BELLA_CHAT_EFFORT unset/""/"on"/
+    "auto"): the endpoint caps the model's reasoning at this many tokens
+    and then forces the thinking end-tag, so a voice reply keeps a
+    bounded time-to-first-word instead of an open-ended think. The value
+    travels as llama.cpp's `reasoning_budget_tokens` request field
+    (llama.cpp semantics: -1 = no budget; on expiry the end tag is
+    forced, optionally with a wrap-up message the server injects).
+
+    Measured on Qwen3_8B (Q4_K_M): a 64-token budget adds roughly 0.3 s
+    over thinking-off on a conversational prompt; an uncapped think
+    runs to the token limit.
+
+    Returns:
+        Budget token count to send, or None to omit the field (no
+        budget: the model thinks as long as its template default does).
+        Invalid values are treated as unset rather than crashing the
+        voice loop.
+    """
+    value = os.getenv("BELLA_CHAT_REASONING_BUDGET")
+    if not value or not value.strip():
+        return None
+    try:
+        return int(value.strip())
+    except ValueError:
+        return None
 
 
 def stream_chat() -> bool:

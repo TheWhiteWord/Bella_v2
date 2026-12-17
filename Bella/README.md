@@ -108,7 +108,8 @@ Options:
 | `BELLA_TTS_VOICE` | TTS voice name | — |
 | `BELLA_TTS_SAMPLE_RATE` | Sample rate of streamed TTS PCM | `24000` |
 | `BELLA_STT_MODEL` | Transcription model id | — |
-| `BELLA_CHAT_EFFORT` | Chat reasoning effort; `none` disables thinking | `none` |
+| `BELLA_CHAT_EFFORT` | Chat reasoning effort; `none` disables thinking; unset/`""`/`on`/`auto` leave the model's default (thinking on) | `none` |
+| `BELLA_CHAT_REASONING_BUDGET` | Max thinking tokens when thinking is on (llama.cpp `reasoning_budget_tokens`; the server forces the thinking end-tag at expiry). Ignored when effort is `none` | unset |
 | `BELLA_STREAM_CHAT` | Stream chat to TTS sentence-by-sentence; `0`/`false`/`off` reverts to full-response waits | `on` |
 | `BELLA_TURN_SILENCE` | Seconds of silence that end a turn | `1.5` |
 

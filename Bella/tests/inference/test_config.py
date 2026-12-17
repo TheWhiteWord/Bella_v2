@@ -76,6 +76,26 @@ def test_chat_effort(monkeypatch):
         assert config.chat_effort() is None
 
 
+def test_chat_reasoning_budget(monkeypatch):
+    # Unset/empty: no budget (field omitted, model thinks per its default)
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("BELLA_CHAT_REASONING_BUDGET", raising=False)
+        else:
+            monkeypatch.setenv("BELLA_CHAT_REASONING_BUDGET", value)
+        assert config.chat_reasoning_budget() is None
+
+    # Integer budgets pass through (0 = force the end tag immediately)
+    monkeypatch.setenv("BELLA_CHAT_REASONING_BUDGET", "64")
+    assert config.chat_reasoning_budget() == 64
+    monkeypatch.setenv("BELLA_CHAT_REASONING_BUDGET", " 384 ")
+    assert config.chat_reasoning_budget() == 384
+
+    # Invalid values are unset, never a crash in the voice loop
+    monkeypatch.setenv("BELLA_CHAT_REASONING_BUDGET", "small")
+    assert config.chat_reasoning_budget() is None
+
+
 def test_stream_chat_default_on(monkeypatch):
     monkeypatch.delenv("BELLA_STREAM_CHAT", raising=False)
     assert config.stream_chat() is True
