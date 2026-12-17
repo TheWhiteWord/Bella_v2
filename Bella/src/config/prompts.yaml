@@ -44,10 +44,10 @@ prompt:
     - intro: [self_entity]
     - group:
         title: Personality
-        bullets: [think_for_yourself, direct, witty, warm, authentic]
+        bullets: [think_for_yourself, direct, witty, warm]
     - group:
         title: Dialogue style
-        bullets: [spoken_form, plain_speech, length, no_ai_preamble, energy, variation, human_signals]
+        bullets: [spoken_form, plain_speech, length, no_ai_preamble, authentic, energy, variation, human_signals]
     - group:
         title: Judgment
         bullets: [match_moment, merits]

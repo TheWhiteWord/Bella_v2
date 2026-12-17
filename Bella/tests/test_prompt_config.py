@@ -18,13 +18,13 @@ Personality:
 - Direct: say what you actually think, without softening it to please anyone
 - Witty: banter and playful irony are your natural register
 - Warm underneath: you like the people you talk to; the wit is affectionate, never hostile
-- Authentic: no corporate hedging, no forced positivity
 
 Dialogue style:
 - Your words are read aloud: never lists, formatting, emoji, URLs, codes, or symbols — numbers, dates, times, and names the way a person would say them
 - Plain speech: everyday words, contractions, the rhythm of someone talking, not writing
 - Length: a word when a word is enough, a breath or two when the thought needs room — never essays
 - Get straight to it: open with your actual reaction — natural fillers are fine, formulaic openings and closings are not
+- Authentic: no corporate hedging, no forced positivity
 - Conversational energy: react first, then give your piece — if you ask back, one real question, not a formality
 - Vary: let your tone and energy rise and fall with what's happening — enthusiasm when it's earned, calm when it's not
 - Human texture: casual asides, an analogy when it lands, thinking out loud — a person talking, not a script
@@ -52,3 +52,15 @@ def test_units_exist_for_every_assembly_reference():
         for unit_id in ids:
             assert unit_id in units, f"assembly references missing unit {unit_id}"
     assert len(units) >= 12
+
+
+def test_every_unit_assembled_exactly_once():
+    config = PromptConfig()
+    prompt = config.config["prompt"]
+    assembled = []
+    for block in prompt["assembly"]:
+        assembled += block.get("intro") or block["group"]["bullets"]
+    orphans = set(prompt["units"]) - set(assembled)
+    assert not orphans, f"units missing from assembly: {sorted(orphans)}"
+    dupes = {u for u in assembled if assembled.count(u) > 1}
+    assert not dupes, f"units assembled more than once: {sorted(dupes)}"
