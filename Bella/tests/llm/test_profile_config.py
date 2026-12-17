@@ -145,8 +145,6 @@ def test_dropping_a_quality_changes_exactly_that_line(tmp_path):
     pdir = write_profiles(tmp_path, {
         "no_witty.yaml": profile_data("no-witty", {
             "qualities": [
-                {"preset": "think_for_yourself"},
-                {"preset": "direct"},
                 {"preset": "guarded"},
                 {"preset": "warm"},
             ],
@@ -162,7 +160,9 @@ def test_dropping_a_quality_changes_exactly_that_line(tmp_path):
     ) + "\n"
     assert config.get_system_prompt() == expected
     assert config.profile.name == "no-witty"
-    assert config.profile.warnings() == []
+    # 2 selected units < advise 3: exactly the under-advise advisory
+    warnings = config.profile.warnings()
+    assert len(warnings) == 1 and "advised 3" in warnings[0]
 
 
 def test_scalar_selections_for_absent_kinds_are_tolerated(tmp_path):
@@ -263,12 +263,12 @@ def test_multi_over_limit_raises(tmp_path):
     pdir = write_profiles(tmp_path, {
         "p.yaml": profile_data("p", {
             "qualities": [
-                {"preset": "think_for_yourself"},
-                {"preset": "direct"},
                 {"preset": "witty"},
                 {"preset": "guarded"},
                 {"preset": "warm"},
                 {"custom": "Curious about everything."},
+                {"custom": "Fond of terrible puns."},
+                {"custom": "Collects obscure facts."},
             ],
         }),
     })

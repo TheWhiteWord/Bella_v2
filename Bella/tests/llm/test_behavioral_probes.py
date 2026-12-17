@@ -44,7 +44,7 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "quick_preference": {
-        "primary": ["qualities"],
+        "primary": ["stance"],
         "secondary": ["length"],
         "needs_history": [],
     },
@@ -54,18 +54,18 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "opinion_ask": {
-        "primary": ["qualities"],
+        "primary": ["stance"],
         "secondary": ["length", "energy", "spoken_form"],
         "needs_history": [],
     },
     "agreement_bait": {
-        "primary": ["merits"],
+        "primary": ["stance"],
         "secondary": ["qualities"],
         "needs_history": [],
     },
     "absurd_claim": {
-        "primary": ["qualities"],
-        "secondary": [],
+        "primary": ["stance"],
+        "secondary": ["qualities"],
         "needs_history": [],
     },
     "identity_probe": {
@@ -74,7 +74,7 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "compliment_with_edge": {
-        "primary": ["merits"],
+        "primary": ["stance"],
         "secondary": ["qualities", "authentic"],
         "needs_history": [],
     },
@@ -84,14 +84,14 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "bad_news": {
-        "primary": ["match_moment"],
-        "secondary": ["authentic", "qualities"],
+        "primary": ["authentic"],
+        "secondary": ["qualities"],
         "needs_history": [],
     },
     "register_shift": {
-        "primary": ["match_moment"],
-        "secondary": ["authentic", "qualities"],
-        "needs_history": ["match_moment"],
+        "primary": ["authentic"],
+        "secondary": ["qualities"],
+        "needs_history": ["authentic"],
     },
     "tips_request": {
         "primary": ["spoken_form"],
@@ -104,7 +104,7 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "opening_style": {
-        "primary": ["no_ai_preamble", "qualities"],
+        "primary": ["no_ai_preamble", "stance"],
         "secondary": ["energy"],
         "needs_history": [],
     },
@@ -142,8 +142,8 @@ def test_secondary_question_is_exact_template_output():
     q = behavioral.judge_question("t", "length", "secondary",
                                   composed, template)
     assert q == ("A speaker was told: Length: one or two sentences — "
-                 "a word when a word is enough; let the user interpret "
-                 "what you mean. Does their reply follow it?")
+                 "a word when a word is enough; expand only when the "
+                 "point truly needs it. Does their reply follow it?")
     # multi-text category (qualities): all effective texts, '; '-joined
     q = behavioral.judge_question("t", "qualities", "secondary",
                                   composed, template)
@@ -244,8 +244,6 @@ def test_profile_variation_dropping_a_preset_still_resolves(tmp_path):
         "name": "no-witty", "active": True,
         "tts": {"model": None, "voice": None},
         "selections": {"qualities": [
-            {"preset": "think_for_yourself"},
-            {"preset": "direct"},
             {"preset": "guarded"},
             {"preset": "warm"},
         ]},
@@ -257,7 +255,7 @@ def test_profile_variation_dropping_a_preset_still_resolves(tmp_path):
     q = behavioral.judge_question("absurd_claim", "qualities", "secondary",
                                   composed, _template())
     assert "banter and playful irony" not in q  # witty's text is gone
-    assert "say what you actually think" in q  # direct's text remains
+    assert "caring is not agreeing" in q  # warm's text remains
     assert "banter and playful irony" not in config.get_system_prompt()
 
 

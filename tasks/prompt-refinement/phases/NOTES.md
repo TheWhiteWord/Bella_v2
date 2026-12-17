@@ -418,3 +418,23 @@ unwrapped per the PH4 obligation).
   archived results under results/behavioral-pre-categories/ cannot be
   re-collected with the new tooling — do not move them back under
   results/behavioral/.
+
+### PH3 (phase-level, process directive from the user, 2026-12-18)
+
+- **Evaluation is FROZEN during prompt refinement.** The user directed:
+  no evaluation-side churn per prompt iteration — the behavioral cases,
+  probe classification, question bank, and eval tests are re-coupled in
+  ONE pass after the prompt is fully settled, not chased per change.
+  During refinement, only the minimum keeps the suite green: the golden
+  literal (byte-pin contract) and mechanical probe survival when a
+  category is deleted outright (the harness hard-errors on probes for
+  non-composed categories — those probes are redirected to the nearest
+  surviving instruction, marked TEMPORARY pending the settlement pass).
+- Current TEMPORARY probe redirects (to revisit at settlement):
+  match_moment -> authentic (bad_news, register_shift);
+  merits -> stance (agreement_bait, compliment_with_edge);
+  stance-bait tests qualities -> stance (quick_preference, opinion_ask,
+  absurd_claim, opening_style).
+- spoken_form/plain_speech untouched pending the code-enforcement
+  investigation (mechanical stripping of emoji/URLs/formatting in the
+  response pipeline; lists folded into plain_speech wording).

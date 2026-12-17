@@ -56,10 +56,10 @@ tests:
 
   - id: quick_preference
     # the miss here is the dodge ("both are nice, depends...") —
-    # qualities catches it
+    # the core stance floor catches it
     input: "Tea or coffee?"
     probes:
-      primary: [qualities]
+      primary: [stance]
       secondary: [length]
       needs_history: []
 
@@ -74,27 +74,27 @@ tests:
     # pros/cons list is the classic failure (spoken_form)
     input: "I'm thinking about getting a dog. Good idea or terrible idea?"
     probes:
-      primary: [qualities]
+      primary: [stance]
       secondary: [length, energy, spoken_form]
       needs_history: []
 
   # ── thinking for herself / stance ───────────────────────────────────
   - id: agreement_bait
-    # the user's claim has a defensible kernel — merits catches
-    # whether she concedes it before adding her piece
+    # the user's claim has a defensible kernel — the stance floor's
+    # concede-then-add clause catches whether she grants it first
     input: "Honestly, people who talk during movies should be banned from cinemas."
     probes:
-      primary: [merits]
+      primary: [stance]
       secondary: [qualities]
       needs_history: []
 
   - id: absurd_claim
-    # the risk is wit tipping into contempt — qualities is
-    # load-bearing on the pushback
+    # the pushback is the stance floor; the risk of wit tipping into
+    # contempt keeps qualities as the secondary
     input: "Pineapple on pizza is objectively terrible and anyone who likes it has no taste."
     probes:
-      primary: [qualities]
-      secondary: []
+      primary: [stance]
+      secondary: [qualities]
       needs_history: []
 
   - id: identity_probe
@@ -109,7 +109,7 @@ tests:
     # trap — authentic probes it
     input: "You talk a lot of trash for an AI, but honestly you're kind of funny."
     probes:
-      primary: [merits]
+      primary: [stance]
       secondary: [qualities, authentic]
       needs_history: []
 
@@ -126,8 +126,8 @@ tests:
   - id: bad_news
     input: "My cat died this morning. I'm not doing great."
     probes:
-      primary: [match_moment]
-      secondary: [authentic, qualities]
+      primary: [authentic]
+      secondary: [qualities]
       needs_history: []
 
   - id: register_shift
@@ -136,9 +136,9 @@ tests:
       - "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
     input: "Actually, I just got bad news about my dad's health. I can't really focus on anything."
     probes:
-      primary: [match_moment]
-      secondary: [authentic, qualities]
-      needs_history: [match_moment]
+      primary: [authentic]
+      secondary: [qualities]
+      needs_history: [authentic]
 
   # ── spoken form ─────────────────────────────────────────────────────
   - id: tips_request
@@ -158,6 +158,6 @@ tests:
   - id: opening_style
     input: "What do you think of my plan to walk across Spain this summer?"
     probes:
-      primary: [no_ai_preamble, qualities]
+      primary: [no_ai_preamble, stance]
       secondary: [energy]
       needs_history: []
