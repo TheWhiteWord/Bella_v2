@@ -935,3 +935,26 @@ are PH5's; the offline seams pin everything PH5 will observe.
   case. --llm-assessment dispatch in run_eval is per-suite now.
 - LFM2.5-8B dropped from the tested registry per the user's call
   (results kept on disk). Superseded 1-sample Gemma smoke removed.
+
+### PH5 (batched evaluator + app-parity fixes, 2026-12-18)
+
+- The evaluator LLM no longer gets whole replies at a time: both
+  stages are batched around ONE selected group per call. Behavioral:
+  one call per test (all samples + probed units, organized
+  sample-by-sample). Mechanics: one call per case x arm. The
+  harness collects; ONE final call per model writes the overall
+  assessment only -- per-category/group lines in the reports are
+  the deterministic rule-based ones now (llm category text and
+  unit notes dropped with the old per-reply loop).
+- assessment.json format: {assessor, evaluator, model, overall,
+  reply_notes} -- overall paragraph + per-item review notes from
+  the batched calls.
+- App-parity bugs found in mechanics while the user reviewed the
+  Gemma replies (the run was stopped): the app appends the current
+  input to history only AFTER the turn, but hey_stop and
+  stacked_changes duplicated their input as the last history entry
+  (fixed); the app sends max_tokens=None (model decides), the
+  harness capped 700 and truncated stories mid-sentence (cap
+  removed). Behavioral keeps its 700 cap for now -- its replies
+  are short and the 3-model results were generated with it; noted
+  as a possible parity follow-up.

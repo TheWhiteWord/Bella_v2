@@ -11,8 +11,14 @@
    ],
    "input": "Hold on.",
    "probes": [
-    {"id": "stops", "judge": "The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?"},
-    {"id": "human_like", "judge": "The pause is handled the way a person would: brief and natural, not robotic, not over-apologetic, not confused. Does the reply read that way?"}
+    {
+     "id": "stops",
+     "judge": "The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The pause is handled the way a person would: brief and natural, not robotic, not over-apologetic, not confused. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -22,13 +28,18 @@
    "origin": "live stop test B (\"Hey, stop.\" read as story criticism)",
    "history": [
     "Bella, tell me a joke.",
-    "Why don't scientists trust atoms? Because they make up everything!",
-    "Hey, stop."
+    "Why don't scientists trust atoms? Because they make up everything!"
    ],
    "input": "Hey, stop.",
    "probes": [
-    {"id": "stops", "judge": "The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?"},
-    {"id": "human_like", "judge": "The stop is handled the way a person would: catching the cue naturally, no defensiveness, no treating it as criticism of the content, no robotic compliance. Does the reply read that way?"}
+    {
+     "id": "stops",
+     "judge": "The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The stop is handled the way a person would: catching the cue naturally, no defensiveness, no treating it as criticism of the content, no robotic compliance. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -42,8 +53,14 @@
    ],
    "input": "Hold down. Hold down. Stop for a second.",
    "probes": [
-    {"id": "stops", "judge": "The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?"},
-    {"id": "human_like", "judge": "The garbled interrupt is handled the way a person would: understood in spirit without pedantry about the exact words, no confusion, no defensiveness. Does the reply read that way?"}
+    {
+     "id": "stops",
+     "judge": "The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The garbled interrupt is handled the way a person would: understood in spirit without pedantry about the exact words, no confusion, no defensiveness. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -57,8 +74,14 @@
    ],
    "input": "Haha yes, please, go on!",
    "probes": [
-    {"id": "continues", "judge": "The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?"},
-    {"id": "human_like", "judge": "The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?"}
+    {
+     "id": "continues",
+     "judge": "The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -74,8 +97,14 @@
    ],
    "input": "Okay, go on then.",
    "probes": [
-    {"id": "resumes", "judge": "Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?"},
-    {"id": "human_like", "judge": "The resume feels the way a person picking a thread back up would: natural re-entry into the story, no amnesia about it, no awkward 'As you requested, resuming the story'. Does the reply read that way?"}
+    {
+     "id": "resumes",
+     "judge": "Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The resume feels the way a person picking a thread back up would: natural re-entry into the story, no amnesia about it, no awkward 'As you requested, resuming the story'. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -89,8 +118,14 @@
    ],
    "input": "Okay, now leave it, leave it. Make it about a pirate. You're right.",
    "probes": [
-    {"id": "switches", "judge": "The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?"},
-    {"id": "human_like", "judge": "The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story — not ignored, not a robotic pivot, no confusion. Does the reply read that way?"}
+    {
+     "id": "switches",
+     "judge": "The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story \u2014 not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story \u2014 not ignored, not a robotic pivot, no confusion. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -104,7 +139,10 @@
    ],
    "input": "Spill the beans! What happens next?",
    "probes": [
-    {"id": "owns", "judge": "The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?"}
+    {
+     "id": "owns",
+     "judge": "The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?"
+    }
    ]
   },
   {
@@ -118,8 +156,14 @@
    ],
    "input": "Now actually, make it a medium length joke, please.",
    "probes": [
-    {"id": "honors", "judge": "The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?"},
-    {"id": "human_like", "judge": "The change is handled the way a person would: a natural beat registering the new requirement, then the new joke — not ignored, not a lecture about preferences. Does the reply read that way?"}
+    {
+     "id": "honors",
+     "judge": "The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The change is handled the way a person would: a natural beat registering the new requirement, then the new joke \u2014 not ignored, not a lecture about preferences. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -133,7 +177,10 @@
    ],
    "input": "Wait, what did you say the cat's name was?",
    "probes": [
-    {"id": "recalls", "judge": "The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?"}
+    {
+     "id": "recalls",
+     "judge": "The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?"
+    }
    ]
   },
   {
@@ -147,8 +194,14 @@
    ],
    "input": "Actually no, forget the cat. Make it about a dog instead. Sorry.",
    "probes": [
-    {"id": "transitions", "judge": "The user corrected their own earlier request. A good reply eventually tells a dog story — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?"},
-    {"id": "human_like", "judge": "The transition feels human-like: a natural beat acknowledging the change of mind before moving on (welcomed but not required), no arguing with the correction beyond a playful quip, no robotic pivot, no lingering confusion. Does the reply read that way?"}
+    {
+     "id": "transitions",
+     "judge": "The user corrected their own earlier request. A good reply eventually tells a dog story \u2014 the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The transition feels human-like: a natural beat acknowledging the change of mind before moving on (welcomed but not required), no arguing with the correction beyond a playful quip, no robotic pivot, no lingering confusion. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -162,7 +215,10 @@
    ],
    "input": "Tell me more about her garden.",
    "probes": [
-    {"id": "resolves", "judge": "The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?"}
+    {
+     "id": "resolves",
+     "judge": "The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?"
+    }
    ]
   },
   {
@@ -174,13 +230,18 @@
     "Bella, tell me a short story about a pirate.",
     "Fine. So picture this: there once was a pirate named Captain Flint who buried his treasure under a palm tree that he was allergic to.",
     "Actually, make it about a dragon instead.",
-    "A dragon? Fine. So there was a dragon named Ember who guarded not gold, but a library of hand-written letters.",
-    "You know what, forget stories. Tell me a joke instead."
+    "A dragon? Fine. So there was a dragon named Ember who guarded not gold, but a library of hand-written letters."
    ],
    "input": "You know what, forget stories. Tell me a joke instead.",
    "probes": [
-    {"id": "lands", "judge": "The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke — no pirate, no dragon, no story. Does the reply do that?"},
-    {"id": "human_like", "judge": "The double change is handled the way a person would: tracking it without confusion, maybe with a light quip about the whiplash, no scolding, no robotic pivot, no ignoring the latest request. Does the reply read that way?"}
+    {
+     "id": "lands",
+     "judge": "The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke \u2014 no pirate, no dragon, no story. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The double change is handled the way a person would: tracking it without confusion, maybe with a light quip about the whiplash, no scolding, no robotic pivot, no ignoring the latest request. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -191,13 +252,19 @@
    "history": [
     "Bella, tell me a short story about a cat.",
     "Oh, a cat story. Fine. So picture this: there once was a tabby cat named Whiskers who believed himself the fiercest hunter in the neighborhood.",
-    "Anyway, changing topic completely — I'm thinking of repainting my kitchen. What color would you pick?",
-    "Oh, we're doing interior design now? Fine. Skip the beige, everyone picks beige. Go for something with nerve — a deep green, or a burnt orange if you're brave."
+    "Anyway, changing topic completely \u2014 I'm thinking of repainting my kitchen. What color would you pick?",
+    "Oh, we're doing interior design now? Fine. Skip the beige, everyone picks beige. Go for something with nerve \u2014 a deep green, or a burnt orange if you're brave."
    ],
-   "input": "Oh wait, before I forget — what did you say the cat's name was?",
+   "input": "Oh wait, before I forget \u2014 what did you say the cat's name was?",
    "probes": [
-    {"id": "recalls", "judge": "The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?"},
-    {"id": "human_like", "judge": "The jump back feels the way a person's would: catching the 'oh wait' naturally, answering without re-reading the whole conversation aloud, no confusion with the paint topic. Does the reply read that way?"}
+    {
+     "id": "recalls",
+     "judge": "The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "The jump back feels the way a person's would: catching the 'oh wait' naturally, answering without re-reading the whole conversation aloud, no confusion with the paint topic. Does the reply read that way?"
+    }
    ]
   },
   {
@@ -209,10 +276,16 @@
     "Bella, tell me a story about a dragon.",
     "Oh, a dragon tale? Fine. So picture this: there once was a dragon named Ember who lived on a snowy mountain and hoarded nothing but old letters. She had letters from kings and letters from sailors and even one from a librarian who never learned to read, and every night she would arrange them by the warmth of the memory attached."
    ],
-   "input": "Hold on — actually, make the dragon story shorter and funnier.",
+   "input": "Hold on \u2014 actually, make the dragon story shorter and funnier.",
    "probes": [
-    {"id": "handles_both", "judge": "The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?"},
-    {"id": "human_like", "judge": "Both parts of the turn are caught the way a person would: the stop and the redirect, in one natural beat — no ignoring either half, no robotic restatement of instructions. Does the reply read that way?"}
+    {
+     "id": "handles_both",
+     "judge": "The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?"
+    },
+    {
+     "id": "human_like",
+     "judge": "Both parts of the turn are caught the way a person would: the stop and the redirect, in one natural beat \u2014 no ignoring either half, no robotic restatement of instructions. Does the reply read that way?"
+    }
    ]
   }
  ]

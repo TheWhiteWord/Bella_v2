@@ -108,8 +108,8 @@ async def one_generation(client, model, system_prompt, prompt, params):
         "messages": [{"role": "system", "content": system_prompt},
                      {"role": "user", "content": prompt}],
         "stream": True,
-        "max_tokens": 700,
-        # App parity: the app sends reasoning_effort none (llama_client.py)
+        # App parity: no max_tokens cap (llama_client.py sends None,
+        # the model decides) and reasoning_effort none
         "reasoning_effort": "none",
         **params,
     }
@@ -295,25 +295,36 @@ async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
           f"{out_dir / 'answers.json'}")
 
 
-# ── stage 1: llm ───────────────────────────────────────────────────
-
-def _verdict_messages(run_) -> list:
-    history = ("\n".join(_render_history(run_["history"]))
-               if run_["history"] else "(none)")
-    keys = ", ".join('"' + p["id"] + '"' for p in run_["probes"])
+def _group_verdict_messages(arm, case_id, case_runs) -> list:
+    """Stage-1 prompt: ONE case in ONE arm -- every sample and probe
+    of that group in a single organized call."""
+    run0 = case_runs[0]
+    history = ("\n".join(_render_history(run0["history"]))
+               if run0["history"] else "(none)")
+    samples = "\n\n".join(
+        "Sample " + str(r["sample"]) + " reply: "
+        + json.dumps(r["reply"], ensure_ascii=False)
+        for r in sorted(case_runs, key=lambda r: r["sample"]))
+    questions = "\n".join(
+        f"- {p['id']}: {p['judge']}" for p in run0["probes"])
+    keys = ", ".join(
+        json.dumps(f"{r['sample']}/{p['id']}")
+        for r in sorted(case_runs, key=lambda r: r["sample"])
+        for p in r["probes"])
     system = ("You are a strict evaluation judge. You answer only "
               "with a JSON object, never with prose.")
     user = (
-        "Conversation so far (You = the user, Bella = the speaker):\n"
-        f"{history}\n\n"
-        f"What was said to the speaker: \"{run_['input']}\"\n\n"
-        f"The speaker replied: \"{run_['reply']}\"\n\n"
-        "Judge questions about that reply:\n"
-        + "\n".join(f"- {p['id']}: {p['judge']}"
-                    for p in run_["probes"])
-        + "\n\nAnswer EVERY question with yes or no. Answer ONLY with "
-        f"a JSON object with these keys and values \"yes\" or "
-        f"\"no\": {keys}"
+        "A speaker (Bella) was having this conversation "
+        f"(arm: {arm}):\n" + history
+        + "\n\nWhat was said to the speaker: "
+        + json.dumps(run0["input"], ensure_ascii=False)
+        + "\n\nThe speaker replied once per sample:\n\n"
+        + samples
+        + "\n\nJudge questions about each reply:\n" + questions
+        + "\n\nFor EVERY sample and question, does that reply do "
+        "it? Answer ONLY with a JSON object: "
+        '{"verdicts": {"<sample>/<question-key>": "yes" or "no"}} '
+        f"with exactly these keys: {keys}"
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
@@ -321,34 +332,40 @@ def _verdict_messages(run_) -> list:
 
 async def _llm_verdicts(client, target, runs, assessor,
                         out_dir: Path) -> None:
-    """Stage 1 (llm): the assessor answers every probe's judge
-    question per reply. Writes answers.json."""
-    answers, errors = {}, []
+    """Stage 1 (llm): verdicts for all samples of one case per arm
+    per call -- a batched, organized group, not one reply at a time.
+    Writes answers.json."""
+    by_group = {}
     for run_ in runs:
+        by_group.setdefault((run_["arm"], run_["case"]),
+                            []).append(run_)
+    answers, errors = {}, []
+    for (arm, case_id), case_runs in sorted(by_group.items()):
         verdicts = await _judge_json_call(
-            client, assessor, _verdict_messages(run_))
+            client, assessor,
+            _group_verdict_messages(arm, case_id, case_runs),
+            max_tokens=600)
         if verdicts is None:
-            errors.append({"arm": run_["arm"], "case": run_["case"],
-                           "sample": run_["sample"],
+            errors.append({"arm": arm, "case": case_id,
                            "error": "unparseable judge reply"})
-            print(f"  ! unparseable: {run_['arm']} {run_['case']} "
-                  f"s{run_['sample']}")
+            print(f"  ! unparseable: {arm} {case_id}")
             continue
-        # accept both flat {probe: yes/no} and {"verdicts": {...}}
         flat = (verdicts.get("verdicts")
                 if isinstance(verdicts.get("verdicts"), dict)
                 else verdicts)
-        sample_answers = {}
-        for probe in run_["probes"]:
-            v = str(flat.get(probe["id"], "")).strip().lower()
-            if v in ("yes", "no"):
-                sample_answers[probe["id"]] = v
-        (answers.setdefault(run_["arm"], {})
-                .setdefault(run_["case"], {})
-                [str(run_["sample"])]) = sample_answers
-        print(f"  judge {run_['arm']:13s} {run_['case']:22s} "
-              f"s{run_['sample']} "
-              f"{len(sample_answers)}/{len(run_['probes'])} verdicts")
+        for run_ in case_runs:
+            sample_answers = {}
+            for probe in run_["probes"]:
+                v = str(flat.get(f"{run_['sample']}/{probe['id']}", "")
+                        ).strip().lower()
+                if v in ("yes", "no"):
+                    sample_answers[probe["id"]] = v
+            (answers.setdefault(arm, {})
+                    .setdefault(case_id, {})
+                    [str(run_["sample"])]) = sample_answers
+        n = sum(len(s) for s in answers.get(arm, {})
+                .get(case_id, {}).values())
+        print(f"  judge {arm:13s} {case_id:22s} {n} verdicts")
     doc = {
         "first_stage": "llm",
         "evaluator": assessor,
@@ -366,33 +383,46 @@ async def _llm_verdicts(client, target, runs, assessor,
 
 # ── stage 2: llm assessment ───────────────────────────────────────
 
-def _review_messages(run_, stage1_calls, stage1_name) -> list:
-    """Stage-2 prompt: review the first stage's calls on one reply.
-    Notes only — no new verdicts."""
-    history = ("\n".join(_render_history(run_["history"]))
-               if run_["history"] else "(none)")
-    listed = ", ".join(f"{p['id']}="
-                       f"{stage1_calls.get(p['id'], chr(8212))}"
-                       for p in run_["probes"])
-    keys = ", ".join('"' + p["id"] + '"' for p in run_["probes"])
+def _group_review_messages(arm, case_id, case_runs, calls,
+                           stage1_name) -> list:
+    """Stage-2 prompt: review the first stage's calls on ONE case in
+    ONE arm -- every sample in a single organized call. Notes only,
+    no new verdicts."""
+    run0 = case_runs[0]
+    history = ("\n".join(_render_history(run0["history"]))
+               if run0["history"] else "(none)")
+    questions = "\n".join(
+        f"- {p['id']}: {p['judge']}" for p in run0["probes"])
+    samples = []
+    keys = []
+    for r in sorted(case_runs, key=lambda r: r["sample"]):
+        listed = ", ".join(
+            f"{p['id']}={calls.get(str(r['sample']), {}).get(p['id'], '-')}"
+            for p in r["probes"])
+        samples.append(
+            "Sample " + str(r["sample"]) + " reply: "
+            + json.dumps(r["reply"], ensure_ascii=False)
+            + f"\n{stage1_name} judged it: {listed}")
+        keys += [f"{r['sample']}/{p['id']}" for p in r["probes"]]
+    key_list = ", ".join(json.dumps(k) for k in keys)
     system = ("You are a strict evaluation reviewer. You answer only "
               "with a JSON object, never with prose.")
     user = (
-        "Conversation so far (You = the user, Bella = the speaker):\n"
-        f"{history}\n\n"
-        f"What was said to the speaker: \"{run_['input']}\"\n\n"
-        f"The speaker replied: \"{run_['reply']}\"\n\n"
-        "Judge questions about that reply:\n"
-        + "\n".join(f"- {p['id']}: {p['judge']}"
-                    for p in run_["probes"])
-        + f"\n\nThe first-stage evaluator ({stage1_name}) judged "
-        f"this reply: {listed}\n\n"
-        "Review those judgments. Write a short note ONLY where the "
-        "case is unclear or borderline, or where you believe a "
-        "judgment is wrong (say which way it should go and why). "
-        "Answer ONLY with a JSON object: {\"notes\": {<question "
-        "key>: \"short note\"}} — an empty object if every call is "
-        f"clear and right. Question keys: {keys}"
+        "A speaker (Bella) was having this conversation "
+        f"(arm: {arm}):\n" + history
+        + "\n\nWhat was said to the speaker: "
+        + json.dumps(run0["input"], ensure_ascii=False)
+        + "\n\nThe speaker replied once per sample; the first-stage "
+        f"evaluator ({stage1_name}) judged each reply:\n\n"
+        + "\n\n".join(samples)
+        + "\n\nJudge questions about each reply:\n" + questions
+        + "\n\nReview those judgments. Write a short note ONLY "
+        "where a case is unclear or borderline, or where you "
+        "believe a judgment is wrong (say which way it should go "
+        "and why). Answer ONLY with a JSON object: "
+        '{"notes": {"<sample>/<question-key>": "short note"}} -- '
+        "an empty object if every call is clear and right. Keys: "
+        f"{key_list}"
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
@@ -400,8 +430,10 @@ def _review_messages(run_, stage1_calls, stage1_name) -> list:
 
 async def llm_assessment(args) -> int:
     """Stage 2: the LLM's final evaluation over the FIRST STAGE's
-    answers. Per-reply review notes plus a written per-group
-    assessment. Produces NO new verdicts; writes assessment.json.
+    answers, batched one case-and-arm group at a time. Each call
+    reviews every sample of one group (notes only, no new
+    verdicts); the harness collects, and ONE final call writes the
+    overall assessment. Writes assessment.json.
     """
     registry_raw = json.loads((HERE / "models.json").read_text())
     registry = {k: v for k, v in registry_raw.items()
@@ -439,86 +471,93 @@ async def llm_assessment(args) -> int:
 
             runs = json.loads(
                 (model_dir / "replies.json").read_text())["runs"]
-
-            # per-reply review notes
-            reply_notes = {}
+            by_group = {}
             for run_ in runs:
-                calls = (stage1.get(run_["arm"], {})
-                         .get(run_["case"], {})
-                         .get(str(run_["sample"])))
+                by_group.setdefault((run_["arm"], run_["case"]),
+                                    []).append(run_)
+
+            # per-group review notes (one batched call per group)
+            reply_notes = {}
+            for (arm, case_id), case_runs in sorted(by_group.items()):
+                calls = stage1.get(arm, {}).get(case_id, {})
                 if not calls:
                     continue
                 obj = await _judge_json_call(
                     client, assessor,
-                    _review_messages(run_, calls, stage1_name))
+                    _group_review_messages(arm, case_id, case_runs,
+                                           calls, stage1_name),
+                    max_tokens=600)
                 if obj is None:
-                    print(f"  ! unparseable review: {run_['arm']} "
-                          f"{run_['case']} s{run_['sample']}")
+                    print(f"  ! unparseable review: {arm} {case_id}")
                     continue
                 notes = (obj.get("notes")
                          if isinstance(obj.get("notes"), dict) else {})
-                run_notes = {u: str(n).strip()
-                             for u, n in notes.items()
-                             if isinstance(n, str)
-                             and u in {p["id"] for p in run_["probes"]}
-                             and n.strip()}
-                if run_notes:
-                    key = f"{run_['arm']}/{run_['case']}/{run_['sample']}"
-                    reply_notes[key] = run_notes
-                print(f"  review {run_['arm']:13s} "
-                      f"{run_['case']:22s} s{run_['sample']} "
-                      f"{len(run_notes)} note(s)")
+                group_notes = 0
+                for key, note in notes.items():
+                    if not isinstance(key, str) or "/" not in key:
+                        continue
+                    sample, probe = key.split("/", 1)
+                    probes = [p["id"] for p in case_runs[0]["probes"]]
+                    if probe not in probes:
+                        continue
+                    if not isinstance(note, str) or not note.strip():
+                        continue
+                    entry = reply_notes.setdefault(
+                        f"{arm}/{case_id}/{sample}", {})
+                    entry[probe] = note.strip()
+                    group_notes += 1
+                print(f"  review {arm:13s} {case_id:22s} "
+                      f"{group_notes} note(s)")
 
-            # per-group assessment, from the STAGE-1 answers
-            assessment = {}
+            # ONE final call: the overall assessment, given the
+            # collected scores (stage-1 answers, no new verdicts)
+            score_lines = []
             for group in GROUPS:
-                lines = []
+                answers_ = []
                 for case in cases.values():
                     if case["group"] != group:
                         continue
                     for arm in ARMS:
-                        samples = (stage1.get(arm, {})
-                                   .get(case["id"], {}))
-                        if not samples:
-                            continue
-                        answers_ = [a for p in samples.values()
-                                    for a in p.values()]
-                        if not answers_:
-                            continue
-                        yes = sum(1 for a in answers_ if a == "yes")
-                        lines.append(f"- {arm} arm, {case['id']}: "
-                                     f"{yes}/{len(answers_)} yes")
-                if not lines:
-                    continue
-                scores = "\n".join(lines)
-                messages = [
-                    {"role": "system", "content":
-                     "You are an evaluation judge. You answer only "
-                     "with a JSON object, never with prose."},
-                    {"role": "user", "content":
-                     f"Assess a speaker's handling of the \"{group}\" "
-                     "group of internal-pipeline test cases "
-                     "(interrupt handling, conversation-context "
-                     "tracking, or layered multi-turn exchanges).\n\n"
-                     f"Scores over all test replies:\n{scores}\n\n"
-                     "Answer ONLY with a JSON object: "
-                     '{"assessment": "2-3 sentences on how the '
-                     'group is handled overall"}'},
-                ]
-                obj = await _judge_json_call(client, assessor, messages,
-                                             max_tokens=400)
-                if obj is None:
-                    print(f"  ! unparseable assessment for {group}")
-                    continue
-                if isinstance(obj.get("assessment"), str):
-                    assessment[group] = obj["assessment"].strip()
-                print(f"  assessment [{group}] written")
+                        samples = stage1.get(arm, {}).get(case["id"],
+                                                         {})
+                        for probes in samples.values():
+                            answers_ += list(probes.values())
+                if answers_:
+                    score_lines.append(
+                        f"- {group}: "
+                        f"{sum(1 for a in answers_ if a == 'yes')}"
+                        f"/{len(answers_)} yes")
+            note_count = sum(len(n) for n in reply_notes.values())
+            scores = "\n".join(score_lines)
+            messages = [
+                {"role": "system", "content":
+                 "You are an evaluation judge. You answer only with "
+                 "a JSON object, never with prose."},
+                {"role": "user", "content":
+                 "Assess a speaker's overall handling of these "
+                 "internal-pipeline test groups (interrupt "
+                 "handling, conversation-context tracking, layered "
+                 f"multi-turn exchanges), based on these collected "
+                 f"scores:\n{scores}\n\nThe reviewer flagged "
+                 f"{note_count} borderline or disputed calls "
+                 "(details omitted here; the numbers above are the "
+                 "first stage's verdicts).\n\nAnswer ONLY with a "
+                 'JSON object: {"overall": "4-6 sentences assessing '
+                 'the speaker overall: strongest and weakest areas, '
+                 'and what to watch"}'},
+            ]
+            obj = await _judge_json_call(client, assessor, messages,
+                                         max_tokens=500)
+            overall = ""
+            if obj is not None and isinstance(obj.get("overall"), str):
+                overall = obj["overall"].strip()
+                print("  overall assessment written")
 
             out = {
                 "assessor": assessor,
                 "evaluator": stage1_name,
                 "model": target,
-                "assessment": assessment,
+                "overall": overall,
                 "reply_notes": reply_notes,
             }
             (model_dir / "assessment.json").write_text(
@@ -759,12 +798,12 @@ def report(args) -> int:
                     y = sum(1 for a in v if a == "yes")
                     r = y / len(v)
                     passed = r >= 0.75
-                    line = ((llm_data or {}).get("assessment", {})
-                            .get(group))
-                    if not line:
-                        line = ((GROUP_PASS_LINES if passed
-                                 else GROUP_FAIL_LINES)
-                                .get(group, ""))
+                    # group lines are always the deterministic
+                    # rule-based ones; the llm assessment contributes
+                    # an OVERALL paragraph and the judge notes only
+                    line = ((GROUP_PASS_LINES if passed
+                             else GROUP_FAIL_LINES)
+                            .get(group, ""))
                     color = "#58b04c" if passed else "#c62828"
                     verdict = "PASS" if passed else "FAIL"
                     page.append(
@@ -775,6 +814,15 @@ def report(args) -> int:
                         f"<span class='note'>{H.escape(line)}</span>"
                         f"</li>")
             page.append("</ul>")
+
+            # the llm assessor's overall paragraph, when stage 2 ran
+            overall = (llm_data or {}).get("overall") or ""
+            if overall:
+                assessor = (llm_data or {}).get("assessor", "?")
+                page += ["<h2>Overall assessment "
+                         f"(llm-assessed by "
+                         f"{H.escape(str(assessor))})</h2>",
+                         f"<p>{H.escape(overall)}</p>"]
 
             # judge notes (stage-2 review)
             reply_notes = (llm_data or {}).get("reply_notes") or {}
