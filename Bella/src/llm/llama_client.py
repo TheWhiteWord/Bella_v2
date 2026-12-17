@@ -169,10 +169,15 @@ async def generate_stream(
 
     # Optional thinking control: "none" turns the model's reasoning
     # off for low-latency voice replies (see endpoint config).
-    extra = {}
+    # Sampling follows Qwen3's non-thinking recommendations:
+    # temperature 0.7, top_p 0.8, top_k 20, min_p 0, repeat penalty
+    # 1 (off). top_k/min_p/repeat_penalty are llama.cpp extensions
+    # and travel via extra_body.
+    sampling = {"top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0}
     effort = endpoint_config.chat_effort()
     if effort:
-        extra["extra_body"] = {"reasoning_effort": effort}
+        sampling["reasoning_effort"] = effort
+    extra = {"extra_body": sampling}
 
     think_filter = ThinkStripFilter()
     stream = None
@@ -181,7 +186,7 @@ async def generate_stream(
             model=model,
             messages=messages,
             temperature=0.7,
-            top_p=0.9,
+            top_p=0.8,
             max_tokens=None,
             stream=True,
             **extra,
@@ -244,16 +249,18 @@ async def generate(
         try:
             # Optional thinking control: "none" turns the model's reasoning
             # off for low-latency voice replies (see endpoint config).
-            extra = {}
+            # Sampling as in generate_stream(): Qwen3 non-thinking row.
+            sampling = {"top_k": 20, "min_p": 0.0, "repeat_penalty": 1.0}
             effort = endpoint_config.chat_effort()
             if effort:
-                extra["extra_body"] = {"reasoning_effort": effort}
+                sampling["reasoning_effort"] = effort
+            extra = {"extra_body": sampling}
             response = await asyncio.wait_for(
                 client.chat.completions.create(
                     model=model,
                     messages=messages,
-                    temperature=0.7, # Default, can be tuned or passed
-                    top_p=0.9,
+                    temperature=0.7,
+                    top_p=0.8,
                     max_tokens=None, # Let model decide
                     **extra,
                 ),
