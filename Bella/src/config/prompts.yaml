@@ -20,8 +20,10 @@
 #   - NO exemplars anywhere (user decision; overrides [R2]/[R3] —
 #     examples become templates the model repeats).
 #   - ~14 distinct instructions ([R4] density evidence); groups ordered
-#     Identity -> Stance -> Voice -> Engagement -> Boundaries, bullets
-#     within a group most-likely-violated first.
+#     Identity -> Stance -> Voice -> Engagement -> Boundaries. Bullets
+#     within a group are most-likely-violated first, except in Voice,
+#     where authentic leads so "the person defined above" sits adjacent
+#     to the persona block it points back at.
 #   - spoken_form DELETED: the mechanical part (emoji, URLs, markdown,
 #     list markers, symbols) is now ENFORCED IN CODE by
 #     src/utility/response_cleaner.py (runs on every path, and history
@@ -105,7 +107,7 @@ prompt:
         bullets: [stance, qualities]
     - group:
         title: Voice
-        bullets: [plain_speech, variation, human_signals, authentic]
+        bullets: [authentic, plain_speech, variation, human_signals]
     - group:
         title: Engagement
         bullets: [length, no_ai_preamble, energy]
