@@ -18,13 +18,17 @@ def clean_response_for_tts(response: str) -> str:
         
     cleaned = response
     
-    # Remove text wrapped in asterisks (e.g., *smiles*, *laughs softly*)
+    # Unwrap emphasis instead of deleting it: the word inside the
+    # asterisks is content ("you *should* like it" must not lose
+    # "should"). Bold spans first, then single-word emphasis. What
+    # still sits in asterisks after that is a multi-word roleplay
+    # action (*smiles softly*) — deleted, not spoken. Stray markers
+    # and code backticks go last.
+    cleaned = re.sub(r'\*\*([^*]+)\*\*', r'\1', cleaned)
+    cleaned = re.sub(r'\*(\S+)\*', r'\1', cleaned)
     cleaned = re.sub(r'\*[^*]+\*', '', cleaned)
-    
-    # Remove any stray markdown artifacts
-    cleaned = re.sub(r'\*\*', '', cleaned)  # Remove bold markers
-    cleaned = re.sub(r'\*', '', cleaned)    # Remove stray italic markers
-    cleaned = re.sub(r'`', '', cleaned)     # Remove code markers
+    cleaned = re.sub(r'\*', '', cleaned)
+    cleaned = re.sub(r'`', '', cleaned)
     
     # Clean up double spaces created by removals
     cleaned = re.sub(r'  +', ' ', cleaned)

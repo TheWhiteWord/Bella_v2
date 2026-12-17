@@ -15,6 +15,7 @@ import numpy as np
 import pytest
 
 import main as main_module
+from src.utility.response_cleaner import clean_response_for_tts
 from main import (
     _cleanup_monitor_turn,
     _race_interrupt,
@@ -253,7 +254,9 @@ class TestStaleStopFlag:
         )
         assert completed is True
         assert len(tts.chunks) > 1  # turn 2 spoke despite the stale flag
-        assert history2[1] == response
+        # History mirrors the heard text: the raw accumulation's split
+        # delta leaves a double space, which the cleaner collapses.
+        assert history2[1] == clean_response_for_tts(response)
 
         # A stop DURING a turn still silences that turn (per-chunk checks
         # re-read the live flag, not a cached one).

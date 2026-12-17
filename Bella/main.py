@@ -369,9 +369,9 @@ async def speak_streaming_response(
       handover.
     - On cancellation (CancelledError) the chunker's pending text is
       dropped, never spoken; history still records what was accumulated.
-    - History (user input + raw accumulated response) is appended exactly
-      once, in `finally` — normal end, error, and cancellation all record
-      the turn. The trace's stream.complete event is the incomplete marker.
+    - History (user input + the assistant entry as heard — markdown
+      artifacts stripped) is appended exactly once, in `finally` —
+      normal end, error, and cancellation all record the turn.
 
     Args:
         tts_engine: TTS engine (sequential per-chunk synthesis is the
@@ -380,7 +380,7 @@ async def speak_streaming_response(
         turn_started: perf_counter zero-point at turn commit — the origin
             of the chat.first_token trace event.
         history: Conversation history list; receives one user + one
-            assistant entry (raw accumulated text) on exit.
+            assistant entry (heard text, markdown stripped) on exit.
         user_input: What the user said this turn.
         is_active: Closure over the loop-level turn epoch; False means a
             newer turn owns the loop and late chunks must be discarded.
@@ -455,7 +455,15 @@ async def speak_streaming_response(
         # before first audio yields an EMPTY entry (history alternation
         # is index-parity based and must not shift).
         interrupted = not is_active()
-        assistant_entry = " ".join(spoken_chunks) if interrupted else accumulated
+        # History mirrors what was HEARD: interrupted turns record the
+        # spoken chunks, normal turns record the accumulated text with
+        # markdown artifacts (asterisk emphasis, code ticks) stripped —
+        # the model never reads its own formatting habits back as
+        # examples. An interrupt before first audio yields an EMPTY
+        # entry (history alternation is index-parity based and must
+        # not shift).
+        assistant_entry = (" ".join(spoken_chunks) if interrupted
+                          else clean_response_for_tts(accumulated))
         history.append(user_input)
         history.append(assistant_entry)
         if interrupted:
@@ -679,8 +687,9 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     finally:
                         turn_task = None
 
-                    print(f"\nAssistant: {response}")
-                    if not response:
+                    spoken_text = clean_response_for_tts(response)
+                    print(f"\nAssistant: {spoken_text}")
+                    if not spoken_text:
                         # Same empty-response behavior as the non-streaming path
                         await tts_engine.generate_speech(_EMPTY_RESPONSE_APOLOGY)
                     if not stream_completed:
@@ -714,17 +723,19 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                              text=response[:80])
                 speaking_started = time.perf_counter()
 
-                print(f"Assistant: {response}")
+                cleaned_response = clean_response_for_tts(response)
+                print(f"Assistant: {cleaned_response}")
 
-                # Update conversation history
+                # Update conversation history — the model sees what was
+                # heard, markdown artifacts and all stripped, so it never
+                # reads its own asterisk habits back as an example
                 conversation_history.append(transcribed_text)  # User input
-                conversation_history.append(response)  # Assistant response
+                conversation_history.append(cleaned_response)  # Assistant response
 
                 # Convert response to speech and play it
                 print("\nGenerating speech...")
                 tracer.event("state", state="SPEAKING")
                 try:
-                    cleaned_response = clean_response_for_tts(response)
                     # stream=True splits into sentence chunks for lower latency
                     await tts_engine.generate_speech(cleaned_response, stream=True)
                     # STREAM_CHAT OFF + BARGE_IN ON: generation is already

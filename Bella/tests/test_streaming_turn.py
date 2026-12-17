@@ -166,7 +166,9 @@ async def test_consumer_cancel_discards_pending_appends_history_once(trace_file)
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(task, 5.0)  # generous ceiling, no hang
     assert tts.spoken == [LONG_A]  # pending discarded, never flushed
-    assert history == ["interrupt me", LONG_A + " "]  # appended exactly once
+    # History records the heard text: the raw delta's trailing space is
+    # cleaned away with the markdown stripping.
+    assert history == ["interrupt me", LONG_A]  # appended exactly once
     events = read_events(trace_file)
     complete = [e for e in events if e["kind"] == "stream.complete"]
     assert len(complete) == 1 and complete[0]["complete"] is False

@@ -13,6 +13,7 @@ import pytest
 
 from main import cancel_turn_task, speak_streaming_response
 from src.utility import tracer as tracer_module
+from src.utility.response_cleaner import clean_response_for_tts
 
 
 class FakeTTS:
@@ -64,9 +65,10 @@ async def run_turn(tts, deltas, history, epoch, my_epoch):
 
 class TestNormalTurn:
     @pytest.mark.asyncio
-    async def test_raw_accumulated_semantics_unchanged(self, trace_events):
-        """Normal turn: the assistant entry is the RAW accumulated text
-        (markdown included), not the cleaned spoken chunks."""
+    async def test_history_entry_is_heard_text(self, trace_events):
+        """Normal turn: the assistant entry is the HEARD text — markdown
+        stripped (bold unwrapped), so the model never reads its own
+        formatting habits back as examples."""
         tts = FakeTTS()
         history = []
         epoch = {"current": 1}
@@ -75,8 +77,9 @@ class TestNormalTurn:
                            "two also long enough for the chunker.")
         response, completed = await run_turn(tts, deltas, history, epoch, 1)
         assert completed is True
-        assert "**Bold**" in history[1]  # raw, not cleaned
-        assert history[1] == response
+        assert "**" not in history[1]  # heard text, not raw
+        assert history[1].startswith("Bold sentence one")
+        assert history[1] == clean_response_for_tts(response)
         assert len(history) == 2  # appended exactly once
 
 
@@ -184,5 +187,6 @@ class TestCleanedToNothing:
         assert all("smiles" not in c and "greeting" not in c
                    for c in tts.chunks)
         assert completed is True
-        # Normal end keeps raw semantics regardless.
-        assert "smiles" in history[1]
+        # Normal end records the HEARD text: the roleplay action never
+        # reaches the model's context either.
+        assert "smiles" not in history[1]
