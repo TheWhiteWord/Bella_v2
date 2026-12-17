@@ -1,8 +1,9 @@
-#!/usr/bin/env python3
-"""Spike C evaluation runner (turn-taking).
+"""Decision-model evaluation suite (Jev / qwen_audio_jev).
 
-Replays the recorded corpus through Jev and produces the metrics that
-decide the EOU parameters and the stage-1 detector:
+Evaluates the DECISION model that Bella's turn-taking pipeline
+depends on, by replaying the recorded corpus
+(evaluation/llm/decision_model_corpus/) through Jev and producing
+the metrics that decide the EOU parameters and the stage-1 detector:
 
 - Stage 2 (turn + pause files): simulates the recorder's silence
   handling with Jev EOU decisions at each candidate point, sweeps the
@@ -13,18 +14,17 @@ decide the EOU parameters and the stage-1 detector:
   webrtcvad-marked user speech, and sweeps trigger settings for the
   reaction false-trigger rate and interrupt delay.
 
-Run from the repo root, after the recording session:
+Suite interface (run_eval.py):
+    --type llm --suite decision_model            fresh run
+    --type llm --suite decision_model --report   HTML from the summary
 
-    env -u LD_LIBRARY_PATH uv run python \\
-        tasks/turn-taking/research/harness/run_evaluation.py
+Standalone (trials, cached decisions, plumbing self-test):
+    env -u LD_LIBRARY_PATH uv run python \
+        evaluation/llm/decision_model.py [--limit N] [--full-windows] \
+        [--reuse] [--self-test]
 
-Plumbing self-test (no plane, synthetic audio, fake decider):
-
-    uv run python tasks/turn-taking/research/harness/run_evaluation.py \\
-        --self-test
-
-Synthetic audio measures NOTHING about Jev (see the PH1 NOTES entry);
-the self-test validates plumbing only.
+The self-test uses synthetic audio and a fake decider: it validates
+plumbing only, nothing about Jev (see the PH1 NOTES entry).
 """
 import argparse
 import asyncio
@@ -38,10 +38,9 @@ from pathlib import Path
 import numpy as np
 import webrtcvad
 
-HARNESS_DIR = Path(__file__).resolve().parent
-RESEARCH_DIR = HARNESS_DIR.parent
-CORPUS_DIR = RESEARCH_DIR / "corpus"
-REPO_ROOT = HARNESS_DIR.parents[3]
+HERE = Path(__file__).resolve().parent
+CORPUS_DIR = HERE / "decision_model_corpus"
+REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(REPO_ROOT / "Bella"))
 
 from src.inference.jev_client import decide  # noqa: E402
@@ -589,6 +588,144 @@ def stage1_ok(summary) -> bool:
     stage1 = summary.get("stage1") or {}
     acc = stage1.get("accuracy") or {}
     return bool(acc.get("p_vad") and acc.get("p_turnseek"))
+
+
+async def run(args) -> dict:
+    """Suite entry: replay the whole corpus through Jev with fresh
+    decisions and rewrite the summary. The standalone CLI offers
+    --reuse / --limit / --full-windows for trial runs."""
+    print(f"\n==== [llm/decision_model] corpus at {CORPUS_DIR}")
+    return await evaluate(CORPUS_DIR, WINDOW_CONFIGS,
+                          limit=None, reuse=False)
+
+
+def report(args) -> int:
+    """Deterministic HTML report from the stored evaluation summary
+    -> evaluation/human_result/decision_model.html."""
+    import html as H
+    import sys
+    sys.path.insert(0, str(HERE))
+    from report_style import REPORT_CSS, human_dir
+
+    summary_path = CORPUS_DIR / "evaluation_summary.json"
+    if not summary_path.exists():
+        print(f"no evaluation summary at {summary_path} — run first")
+        return 1
+    doc = json.loads(summary_path.read_text())
+
+    def fmt(v):
+        return "—" if v is None else str(v)
+
+    page = ["<h1>Decision model evaluation (Jev)</h1>",
+            "<p class='sub'>turn-taking decisions replayed over the "
+            "recorded corpus — machine facts, no opinions; the corpus "
+            "manifest is at evaluation/llm/decision_model_corpus/"
+            "MANIFEST.md</p>"]
+
+    # stage 2: EOU vs fixed timer
+    st2 = doc.get("stage2", {})
+    page += ["<h2>Stage 2 — end-of-turn vs fixed timer</h2>",
+             "<table class='units'>",
+             "<tr><th>threshold</th><th>premature cuts (pause)</th>"
+             "<th>median delay (turn)</th><th>turns committed</th></tr>"]
+    rows = list(st2.get("sweep", [])) + [st2.get("baseline", {})]
+    for row in rows:
+        if not row:
+            continue
+        page.append(
+            f"<tr><td>{fmt(row.get('threshold'))}</td>"
+            f"<td>{row.get('premature_cuts')}/"
+            f"{row.get('premature_total')}</td>"
+            f"<td>{fmt(row.get('median_delay_s'))} s</td>"
+            f"<td>{row.get('turn_committed')}/{row.get('turn_total')}"
+            "</td></tr>")
+    page.append("</table>")
+
+    # stage 1: window accuracy + best trigger
+    st1 = doc.get("stage1", {})
+    acc = st1.get("accuracy", {})
+    if acc:
+        page += ["<h2>Stage 1 — rolling windows</h2>",
+                 "<table class='units'>",
+                 "<tr><th>question</th><th>best balanced accuracy</th>"
+                 "<th>at (window s, hop s, threshold)</th></tr>"]
+        for q, label in (("p_vad", "plain VAD question"),
+                         ("p_turnseek", "turn-seeking question")):
+            row = acc.get(q)
+            if not row:
+                continue
+            at = row.get("at")
+            at_txt = "—" if not at else ", ".join(str(x) for x in at)
+            page.append(f"<tr><td>{label}</td>"
+                        f"<td>{row.get('best_balanced_accuracy')}</td>"
+                        f"<td>{at_txt}</td></tr>")
+        page.append("</table>")
+
+        trig = st1.get("trigger_best", {})
+        if trig:
+            page += ["<h2>Stage 1 — best trigger settings</h2>",
+                     "<table class='units'>",
+                     "<tr><th>question</th><th>window</th><th>hop</th>"
+                     "<th>threshold</th><th>consecutive</th>"
+                     "<th>silent false-fires</th><th>reaction false-fires"
+                     "</th><th>interrupts detected</th>"
+                     "<th>median interrupt delay</th></tr>"]
+            for q, label in (("p_vad", "plain VAD question"),
+                             ("p_turnseek", "turn-seeking question")):
+                row = trig.get(q)
+                if not row:
+                    continue
+                delays = row.get("interrupt_delays") or [None]
+                delays = sorted(d for d in delays if d is not None)
+                med = delays[len(delays) // 2] if delays else None
+                page.append(
+                    f"<tr><td>{label}</td>"
+                    f"<td>{row.get('length_s')} s</td>"
+                    f"<td>{row.get('hop_s')} s</td>"
+                    f"<td>{row.get('threshold')}</td>"
+                    f"<td>{row.get('consecutive')}</td>"
+                    f"<td>{row.get('silent_false')}/"
+                    f"{row.get('silent_total')}</td>"
+                    f"<td>{row.get('reaction_false')}/"
+                    f"{row.get('reaction_total')}</td>"
+                    f"<td>{row.get('interrupt_detected')}/"
+                    f"{row.get('interrupt_total')}</td>"
+                    f"<td>{fmt(med)} s</td></tr>")
+            page.append("</table>")
+
+    page += ["<h2>What is measured</h2>",
+             "<ul class='assessment'>",
+             "<li><b>stage 2</b> turn and pause takes: Jev EOU "
+             "decisions polled at each silence-gap candidate (0.4 s "
+             "delay, 0.4 s interval, 8 s context tail, 5 s force "
+             "ceiling), threshold swept 0.3-0.7 — premature cuts on "
+             "pause files vs median commit delay on turn files, "
+             "against the fixed 1.5 s timer baseline "
+             "(BELLA_TURN_SILENCE)</li>",
+             "<li><b>stage 1 accuracy</b> rolling windows over the "
+             "playback takes: balanced accuracy of Jev's answers "
+             "(is anyone speaking / is the speaker trying to take "
+             "the turn) against webrtcvad-marked user speech</li>",
+             "<li><b>stage 1 trigger</b> trigger replay over the "
+             "windows: silent false-fires, reaction false-fires, "
+             "interrupt detection and delay — ranked zero silent "
+             "false-fires first</li>",
+             "<li><b>corpus</b> 40 recorded takes in 5 classes "
+             "(turn, pause, playback-silent, playback-interrupt, "
+             "reaction) — see MANIFEST.md; audio is local-only</li>",
+             "</ul>",
+             f"<p class='sub'>generated {H.escape(str(doc.get('generated')))}"
+             "</p>"]
+
+    out = ("<html><head><meta charset='utf-8'>"
+           "<style>" + REPORT_CSS + "</style></head><body>"
+           + "".join(page) + "</body></html>")
+    out_dir = human_dir(HERE)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "decision_model.html"
+    out_path.write_text(out)
+    print(f"== decision_model report -> {out_path}")
+    return 0
 
 
 def main() -> None:

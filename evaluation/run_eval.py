@@ -8,7 +8,8 @@ the model slot and one for the test set:
   --suite  which test set: `technical` (boot time, TTFT, tokens/s,
            VRAM), `behavioral` (system-prompt compliance; generates +
            emits a fillable human review sheet), `mechanics`
-           (Bella-pipeline cases, provisional), or `all`.
+           (Bella-pipeline cases), `decision_model` (Jev turn-taking
+           decisions over the recorded corpus), or `all`.
 
 Run from the repo root:
 
@@ -35,7 +36,7 @@ EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-SUITES = ("technical", "behavioral", "mechanics")
+SUITES = ("technical", "behavioral", "mechanics", "decision_model")
 
 
 def load_registry(model_type: str) -> dict:
@@ -164,6 +165,17 @@ async def main():
 
     suites = SUITES if args.suite == "all" else (args.suite,)
     for suite in suites:
+        if suite == "decision_model":
+            # one decision model, no chat-model axis: run once
+            import importlib.util
+            module_path = EVAL_ROOT / args.type / f"{suite}.py"
+            spec = importlib.util.spec_from_file_location(
+                f"evaluation.{args.type}.{suite}", module_path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            print(f"\n==== [{args.type}/{suite}] decision model")
+            await module.run(args)
+            continue
         await run_suite(args.type, suite, models, args)
     return 0
 

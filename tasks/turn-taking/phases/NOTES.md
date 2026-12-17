@@ -1089,3 +1089,21 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - Stored results and report HTMLs keep the old bella_eval_* dir
   names as history per the user's call; new runs write under the
   new ids.
+
+### PH5 (decision_model suite moved into evaluation/, 2026-12-18)
+
+- The Jev evaluation graduated from research spike to evaluation
+  set: run_evaluation.py -> evaluation/llm/decision_model.py
+  (suite interface: run(args) fresh corpus replay, report(args)
+  deterministic HTML), corpus + results ->
+  evaluation/llm/decision_model_corpus/ (labels/MANIFEST/summary
+  committed, wavs + raw decisions still local-only, .gitignore
+  moved with them). record_corpus.py retargeted to the new corpus
+  dir. run_eval.py gained --suite decision_model (no chat-model
+  axis: one run over the corpus; report hook works with --report).
+  Standalone CLI keeps --self-test/--limit/--reuse/--full-windows.
+- Verified: plumbing self-test OK under uv; report generated from
+  the stored summary -> evaluation/human_result/decision_model.html
+  (sweep + timer baseline, window accuracy, best triggers).
+- The stored evaluation_summary.json numbers are unchanged — the
+  live corpus replay was NOT rerun with this move.

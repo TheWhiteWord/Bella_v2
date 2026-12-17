@@ -26,12 +26,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HARNESS_DIR = Path(__file__).resolve().parent
-RESEARCH_DIR = HARNESS_DIR.parent
-CORPUS_DIR = RESEARCH_DIR / "corpus"
+REPO_ROOT = HARNESS_DIR.parents[3]
+# the corpus lives with the decision_model evaluation suite now
+CORPUS_DIR = REPO_ROOT / "evaluation" / "llm" / "decision_model_corpus"
 STORY_PATH = HARNESS_DIR / "story.txt"
 LABELS_PATH = CORPUS_DIR / "labels.json"
 MANIFEST_PATH = CORPUS_DIR / "MANIFEST.md"
-REPO_ROOT = HARNESS_DIR.parents[3]
 
 RATE = 16000
 SAMPLE_WIDTH = 2  # int16 mono
