@@ -549,3 +549,15 @@ unwrapped per the PH4 obligation).
   observable speech acts, no inner-life claims. All three live-trace
   suspects from the diagnosis round are now settled (authentic meta
   axis, identity domain grounding, thought narration).
+
+- CORRECTION to the reasoning-experiment entry above: the experiment
+  vars were written to the REPO-ROOT .env, but the app loads
+  Bella/Bella/.env (config.py) — so the user's live runs had
+  BELLA_CHAT_EFFORT=none from their package .env the whole time:
+  thinking was OFF, and "inference times nearly unchanged" measured
+  non-thinking mode. Fixed: llama_client now loads the SAME package
+  .env as config.py (one file, one load; import order no longer
+  decides), the repo-root .env is deleted, and the experiment
+  (EFFORT="" + BUDGET=64) lives in the user's Bella/Bella/.env.
+  Verified end-to-end: effort None, budget 64, live reply 1.1s with
+  the 64-token think. The real thinking-on live run is still ahead.
