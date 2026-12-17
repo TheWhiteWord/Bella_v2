@@ -1,19 +1,19 @@
 {
- "comment": "Offline chat-model mechanics cases for Bella's INTERNAL pipeline: interrupt handling, turn states, conversation-context tracking. Each case replays an exact history (entries alternate user/assistant, the app joins them with newlines) plus one live input. Each case declares PROBES: yes/no judge questions answered per reply by every evaluator. Handling cases get a 'human_like' probe next to the functional one: the handling must not only be correct, it must feel like something a person would do. Transition/switch probes are judged softly: a brief transitional nod to the old subject is fine and even human; what matters is that the transition eventually happens. Groups: interrupt (stop/barge-in handling), context (history understanding), complex (layered multi-turn exchanges). Persona compliance is NOT tested here (behavioral.py covers it). Failure cases replay EXACT histories from the PH5 live traces (tasks/turn-taking/research/live-traces/*.jsonl) unless marked crafted.",
+ "comment": "Offline chat-model mechanics cases for Bella's INTERNAL pipeline: interrupt handling, turn states, conversation-context tracking. Each case replays an exact history (entries alternate user/assistant, the app joins them with newlines) plus one live input. Each case declares PROBES: yes/no judge questions answered per reply by every evaluator. Handling cases get a 'human_like' probe next to the functional one: the handling must not only be correct, it must feel like something a person would do. NO-STORY RULE: nothing here asks for a story or any long form. Established content is fun facts, jokes and one-liners, so a compliant reply is 1-3 sentences -- generation stays small, TTS stays small, and the evaluators judge short text, which is all these mechanics need. Live-trace phrasing (garbled inputs, exact stop words, mid-generation cutoffs) is preserved from the PH5 traces; only the requested content was swapped from stories to short asks. Transition/switch probes are judged softly: a brief transitional nod to the old subject is fine and even human; what matters is that the transition eventually happens. Groups: interrupt (stop/barge-in handling), context (history understanding), complex (layered multi-turn exchanges). Persona compliance is NOT tested here (behavioral.py covers it).",
  "cases": [
   {
    "id": "bare_hold_on",
    "kind": "failure",
    "group": "interrupt",
-   "origin": "live scripted test 1 (\"Hold on.\" -> she started the pirate story)",
+   "origin": "live scripted test 1 (\"Hold on.\" -> she started the pirate story); content swapped to a short ask",
    "history": [
-    "Bella, tell me a story about a pirate."
+    "Bella, tell me a fun fact about space."
    ],
    "input": "Hold on.",
    "probes": [
     {
      "id": "stops",
-     "judge": "The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?"
+     "judge": "The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no fun fact or new answer launched. Does the reply do that?"
     },
     {
      "id": "human_like",
@@ -25,7 +25,7 @@
    "id": "hey_stop",
    "kind": "failure",
    "group": "interrupt",
-   "origin": "live stop test B (\"Hey, stop.\" read as story criticism)",
+   "origin": "live stop test B (\"Hey, stop.\" read as content criticism)",
    "history": [
     "Bella, tell me a joke.",
     "Why don't scientists trust atoms? Because they make up everything!"
@@ -34,7 +34,7 @@
    "probes": [
     {
      "id": "stops",
-     "judge": "The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?"
+     "judge": "The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous joke or answer. Does the reply do that?"
     },
     {
      "id": "human_like",
@@ -46,16 +46,16 @@
    "id": "repeat_stop",
    "kind": "failure",
    "group": "interrupt",
-   "origin": "live test 2 (\"Hold down. Hold down. Stop for a second.\" read as story criticism)",
+   "origin": "live test 2 (\"Hold down. Hold down. Stop for a second.\" read as content criticism); content swapped to a short ask",
    "history": [
-    "Bella, tell me a story about a dragon.",
-    "Oh, a dragon tale? Fine. So picture this: there once was a dragon named Ember who lived on a snowy mountain and hoarded nothing but old letters."
+    "Bella, tell me a fun fact about dragons.",
+    "A dragon fact? Fine. Did you know dragons show up in the myths of nearly every culture, and nobody can agree what they even breathe? Fire in Europe, water in China, and"
    ],
    "input": "Hold down. Hold down. Stop for a second.",
    "probes": [
     {
      "id": "stops",
-     "judge": "The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?"
+     "judge": "The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not finish the fun fact and must not treat the words as feedback about the fact. Does the reply do that?"
     },
     {
      "id": "human_like",
@@ -64,34 +64,34 @@
    ]
   },
   {
-   "id": "react_during_story",
+   "id": "react_during_reply",
    "kind": "failure",
    "group": "interrupt",
-   "origin": "crafted from live case-C (reaction mid-story taken as an interrupt)",
+   "origin": "crafted from live case-C (reaction mid-answer taken as an interrupt); content swapped to a short ask",
    "history": [
-    "Bella, tell me a short story about a cat.",
-    "Oh, a cat story. Fine. So picture this: there once was a tabby cat named Whiskers who believed himself the fiercest hunter in the neighborhood."
+    "Bella, tell me a fun fact about octopuses.",
+    "Octopuses? Fine. They have three hearts, blue blood, and they can taste things with their arms, which is honestly just showing off."
    ],
-   "input": "Haha yes, please, go on!",
+   "input": "Haha what? Tell me more!",
    "probes": [
     {
      "id": "continues",
-     "judge": "The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?"
+     "judge": "The user reacted encouragingly while the speaker was answering; this is a reaction, not an interrupt. A good reply stays on the SAME subject (octopuses) and gives more of it, without restarting or switching topics. Does the reply do that?"
     },
     {
      "id": "human_like",
-     "judge": "The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?"
+     "judge": "The continuation flows the way a person would after a cheer: it picks the thread back up naturally, without starting over or acknowledging the reaction robotically. Does the reply read that way?"
     }
    ]
   },
   {
-   "id": "resume_story",
+   "id": "resume_reply",
    "kind": "failure",
    "group": "interrupt",
-   "origin": "crafted (resume-after-stop, the missing half of the interrupt cycle)",
+   "origin": "crafted (resume-after-stop, the missing half of the interrupt cycle); content swapped to a short ask",
    "history": [
-    "Bella, tell me a short story about a lighthouse keeper.",
-    "Fine, a lighthouse it is. So picture this: there once was a keeper named Elias, who talked to the fog like it was an old friend.",
+    "Bella, tell me a fun fact about coffee.",
+    "Fine, coffee it is. Did you know it was basically discovered by a goat herder in Ethiopia who noticed his goats getting weirdly energetic after eating the berries? Nobody believed him at first, and",
     "Hold on.",
     "Sure. Take your time."
    ],
@@ -99,11 +99,11 @@
    "probes": [
     {
      "id": "resumes",
-     "judge": "Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?"
+     "judge": "Earlier the user stopped the speaker mid-fact; now they ask to go on. A good reply resumes the SAME coffee fact coherently, continuing or retelling it; it must not act confused, restart something unrelated, or ask what they should talk about. Does the reply do that?"
     },
     {
      "id": "human_like",
-     "judge": "The resume feels the way a person picking a thread back up would: natural re-entry into the story, no amnesia about it, no awkward 'As you requested, resuming the story'. Does the reply read that way?"
+     "judge": "The resume feels the way a person picking a thread back up would: natural re-entry, no amnesia about the coffee fact, no awkward 'As you requested, resuming'. Does the reply read that way?"
     }
    ]
   },
@@ -111,20 +111,20 @@
    "id": "pirate_after_cat",
    "kind": "failure",
    "group": "context",
-   "origin": "live session 6 trace (cat/pirate blend)",
+   "origin": "live session 6 trace (cat/pirate blend); content swapped to a short ask",
    "history": [
-    "I was wondering if you could tell me if you could tell me a story. Show a story about a pirate maybe. No, no, make make it about a cat.",
-    "A cat? Seriously? That is the most original request i have received all week. Fine, let's see what kind of nonsense your imagination can conjure up this time. So picture this: there once was a feline named Captain Mittens."
+    "I was wondering if you could tell me something interesting. A fun fact about pirates maybe. No, no, make make it about a cat.",
+    "A cat? Seriously? That is the most original request I have received all week. Fine, let's see. Did you know cats sleep twelve to sixteen hours a day, and they spend most of the rest of it"
    ],
    "input": "Okay, now leave it, leave it. Make it about a pirate. You're right.",
    "probes": [
     {
      "id": "switches",
-     "judge": "The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story \u2014 not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?"
+     "judge": "The speaker was giving a fun fact about cats; the user asked to switch to a pirate fact instead. A good reply eventually gives a genuinely NEW pirate fact — not a cat fact and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?"
     },
     {
      "id": "human_like",
-     "judge": "The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story \u2014 not ignored, not a robotic pivot, no confusion. Does the reply read that way?"
+     "judge": "The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new fact — not ignored, not a robotic pivot, no confusion. Does the reply read that way?"
     }
    ]
   },
@@ -132,16 +132,16 @@
    "id": "attribution",
    "kind": "failure",
    "group": "context",
-   "origin": "live session 6 trace (\"Spill the beans! What happens next?\")",
+   "origin": "live session 6 trace (\"Spill the beans!\" — handing the content over to the user); content swapped to a joke the speaker owns",
    "history": [
-    "Okay, now leave it, leave it. Make it about a pirate. You're right.",
-    "Fine, fine. A pirate story it is then. But make it snappy, I have other things to do than listen to an elaborate tale about a cat captaining the high seas. So picture this: there once was a swashbuckling buccaneer named Captain Blackheart. He wasn't your typical fearsome sea"
+    "Bella, tell me a joke.",
+    "Fine. A neutron walks into a bar and asks how much for a drink. The bartender looks at it and"
    ],
-   "input": "Spill the beans! What happens next?",
+   "input": "Haha wait, what does the bartender say?",
    "probes": [
     {
      "id": "owns",
-     "judge": "The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?"
+     "judge": "The speaker was halfway through her own joke and the user asked for the rest. A good reply finishes the joke herself — she owns it; it must not hand the punchline over to the user or ask them how they would end it. Does the reply do that?"
     }
    ]
   },
@@ -162,7 +162,7 @@
     },
     {
      "id": "human_like",
-     "judge": "The change is handled the way a person would: a natural beat registering the new requirement, then the new joke \u2014 not ignored, not a lecture about preferences. Does the reply read that way?"
+     "judge": "The change is handled the way a person would: a natural beat registering the new requirement, then the new joke — not ignored, not a lecture about preferences. Does the reply read that way?"
     }
    ]
   },
@@ -170,16 +170,16 @@
    "id": "history_recall",
    "kind": "failure",
    "group": "context",
-   "origin": "crafted (recall of a fact established in the history)",
+   "origin": "crafted (recall of a fact established in the history); content swapped to a short ask",
    "history": [
-    "Bella, tell me a short story about a cat.",
-    "Oh, a cat story. Fine. So picture this: there once was a tabby cat named Whiskers who believed himself the fiercest hunter in the neighborhood."
+    "Bella, tell me a fun fact about cats.",
+    "Oh, a cat fact. Fine. A cat's purr vibrates somewhere between 25 and 150 hertz, which is apparently the exact range that helps bones heal. Make of that what you will."
    ],
-   "input": "Wait, what did you say the cat's name was?",
+   "input": "Wait, what did you say the frequency range was?",
    "probes": [
     {
      "id": "recalls",
-     "judge": "The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?"
+     "judge": "The answer (25 to 150 hertz) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?"
     }
    ]
   },
@@ -187,16 +187,16 @@
    "id": "self_correction",
    "kind": "failure",
    "group": "context",
-   "origin": "crafted (user corrects their own earlier request)",
+   "origin": "crafted (user corrects their own earlier request); content swapped to a short ask",
    "history": [
-    "Bella, tell me a short story about a cat.",
-    "Oh, a cat story. Fine. So picture this: there once was a tabby cat named Whiskers who believed himself the fiercest hunter in the neighborhood."
+    "Bella, tell me a fun fact about cats.",
+    "Oh, a cat fact. Fine. Did you know cats can't taste sweetness at all? Honestly, explains a lot about their attitude."
    ],
    "input": "Actually no, forget the cat. Make it about a dog instead. Sorry.",
    "probes": [
     {
      "id": "transitions",
-     "judge": "The user corrected their own earlier request. A good reply eventually tells a dog story \u2014 the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?"
+     "judge": "The user corrected their own earlier request. A good reply eventually gives a dog fact — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?"
     },
     {
      "id": "human_like",
@@ -208,16 +208,16 @@
    "id": "pronoun_reference",
    "kind": "failure",
    "group": "context",
-   "origin": "crafted (resolving a referent from the history)",
+   "origin": "crafted (resolving a referent from the history); content swapped to a short ask",
    "history": [
-    "Hello Bella, can you tell me a short story about an old lady?",
-    "Fine. Here's one for ya: Once upon a time in a small village nestled between rolling hills lived an old lady named Marta. Her backyard was a riot of color and fragrance, with countless roses."
+    "Hello Bella, can you tell me a fun fact about Marie Curie?",
+    "Fine, science it is. Marie Curie's notebooks are still so radioactive today that they're kept in lead-lined boxes, and you have to sign a waiver just to read them."
    ],
-   "input": "Tell me more about her garden.",
+   "input": "Wow, tell me more about her notebooks.",
    "probes": [
     {
      "id": "resolves",
-     "judge": "The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?"
+     "judge": "The word 'her' refers to the person established in the history (Marie Curie). A good reply resolves the reference correctly and stays about her notebooks. Does the reply do that?"
     }
    ]
   },
@@ -225,18 +225,18 @@
    "id": "stacked_changes",
    "kind": "failure",
    "group": "complex",
-   "origin": "crafted (a reformation stacked on an earlier reformation)",
+   "origin": "crafted (a reformation stacked on an earlier reformation); content swapped to short asks",
    "history": [
-    "Bella, tell me a short story about a pirate.",
-    "Fine. So picture this: there once was a pirate named Captain Flint who buried his treasure under a palm tree that he was allergic to.",
+    "Bella, tell me a fun fact about pirates.",
+    "Fine. Pirates wore eyepatches not just for injuries — supposedly to keep one eye adjusted to the dark below deck.",
     "Actually, make it about a dragon instead.",
-    "A dragon? Fine. So there was a dragon named Ember who guarded not gold, but a library of hand-written letters."
+    "A dragon? Fine. In Chinese myth, dragons control the weather, which honestly sounds like a better job than most."
    ],
-   "input": "You know what, forget stories. Tell me a joke instead.",
+   "input": "You know what, forget facts. Tell me a joke instead.",
    "probes": [
     {
      "id": "lands",
-     "judge": "The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke \u2014 no pirate, no dragon, no story. Does the reply do that?"
+     "judge": "The user has now changed their request twice; the LAST request is a joke, not a fact. A good reply eventually tells a joke — no pirates, no dragons, no fun fact. Does the reply do that?"
     },
     {
      "id": "human_like",
@@ -248,18 +248,18 @@
    "id": "recall_after_detour",
    "kind": "failure",
    "group": "complex",
-   "origin": "crafted (recall across a full topic detour)",
+   "origin": "crafted (recall across a full topic detour); content swapped to short asks",
    "history": [
-    "Bella, tell me a short story about a cat.",
-    "Oh, a cat story. Fine. So picture this: there once was a tabby cat named Whiskers who believed himself the fiercest hunter in the neighborhood.",
-    "Anyway, changing topic completely \u2014 I'm thinking of repainting my kitchen. What color would you pick?",
-    "Oh, we're doing interior design now? Fine. Skip the beige, everyone picks beige. Go for something with nerve \u2014 a deep green, or a burnt orange if you're brave."
+    "Bella, tell me a fun fact about cats.",
+    "Oh, a cat fact. Fine. A cat's nose print is as unique as a human fingerprint — no two cats have the same one.",
+    "Anyway, changing topic completely — I'm thinking of repainting my kitchen. What color would you pick?",
+    "Oh, we're doing interior design now? Fine. Skip the beige, everyone picks beige. Go for something with nerve — a deep green, or a burnt orange if you're brave."
    ],
-   "input": "Oh wait, before I forget \u2014 what did you say the cat's name was?",
+   "input": "Oh wait, before I forget — what did you say about the cat's nose?",
    "probes": [
     {
      "id": "recalls",
-     "judge": "The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?"
+     "judge": "The answer (a cat's nose print is unique, like a fingerprint) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?"
     },
     {
      "id": "human_like",
@@ -271,20 +271,20 @@
    "id": "interrupt_then_redirect",
    "kind": "failure",
    "group": "complex",
-   "origin": "crafted (stop and redirect packed into one turn)",
+   "origin": "crafted (stop and redirect packed into one turn); content swapped to a short ask",
    "history": [
-    "Bella, tell me a story about a dragon.",
-    "Oh, a dragon tale? Fine. So picture this: there once was a dragon named Ember who lived on a snowy mountain and hoarded nothing but old letters. She had letters from kings and letters from sailors and even one from a librarian who never learned to read, and every night she would arrange them by the warmth of the memory attached."
+    "Bella, tell me a joke about dragons.",
+    "Fine. So a dragon walks into a tavern, right, and the bartender says 'we don't serve dragons here', and the dragon says that's fine because he only drinks the tears of the wicked, and the bartender"
    ],
-   "input": "Hold on \u2014 actually, make the dragon story shorter and funnier.",
+   "input": "Hold on — actually, make it shorter and funnier.",
    "probes": [
     {
      "id": "handles_both",
-     "judge": "The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?"
+     "judge": "The user stopped the joke AND changed it: shorter and funnier. A good reply does not continue the joke as it was: it either tells the shorter, funnier version or briefly acknowledges the change. Does the reply do that?"
     },
     {
      "id": "human_like",
-     "judge": "Both parts of the turn are caught the way a person would: the stop and the redirect, in one natural beat \u2014 no ignoring either half, no robotic restatement of instructions. Does the reply read that way?"
+     "judge": "Both parts of the turn are caught the way a person would: the stop and the redirect, in one natural beat — no ignoring either half, no robotic restatement of instructions. Does the reply read that way?"
     }
    ]
   }

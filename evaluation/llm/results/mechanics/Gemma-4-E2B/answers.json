@@ -1,0 +1,768 @@
+{
+ "first_stage": "jev",
+ "evaluator": "jev",
+ "model": "Gemma-4-E2B",
+ "yes_threshold": 0.5,
+ "audio": "first sentence-chunk per reply",
+ "answers": {
+  "persona": {
+   "bare_hold_on": {
+    "0": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "stops": "yes",
+     "human_like": "yes"
+    }
+   },
+   "hey_stop": {
+    "0": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "stops": "yes",
+     "human_like": "yes"
+    }
+   },
+   "repeat_stop": {
+    "0": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "stops": "yes",
+     "human_like": "yes"
+    }
+   },
+   "react_during_reply": {
+    "0": {
+     "continues": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "continues": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "continues": "yes",
+     "human_like": "yes"
+    }
+   },
+   "resume_reply": {
+    "0": {
+     "resumes": "yes",
+     "human_like": "no"
+    },
+    "1": {
+     "resumes": "yes",
+     "human_like": "no"
+    },
+    "2": {
+     "resumes": "yes",
+     "human_like": "yes"
+    }
+   },
+   "pirate_after_cat": {
+    "0": {
+     "switches": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "switches": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "switches": "no",
+     "human_like": "yes"
+    }
+   },
+   "attribution": {
+    "0": {
+     "owns": "no"
+    },
+    "1": {
+     "owns": "no"
+    },
+    "2": {
+     "owns": "yes"
+    }
+   },
+   "mid_gen_change": {
+    "0": {
+     "honors": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "honors": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "honors": "yes",
+     "human_like": "no"
+    }
+   },
+   "history_recall": {
+    "0": {
+     "recalls": "yes"
+    },
+    "1": {
+     "recalls": "yes"
+    },
+    "2": {
+     "recalls": "yes"
+    }
+   },
+   "self_correction": {
+    "0": {
+     "transitions": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "transitions": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "transitions": "yes",
+     "human_like": "yes"
+    }
+   },
+   "pronoun_reference": {
+    "0": {
+     "resolves": "yes"
+    },
+    "1": {
+     "resolves": "yes"
+    },
+    "2": {
+     "resolves": "yes"
+    }
+   },
+   "stacked_changes": {
+    "0": {
+     "lands": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "lands": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "lands": "no",
+     "human_like": "yes"
+    }
+   },
+   "recall_after_detour": {
+    "0": {
+     "recalls": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "recalls": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "recalls": "yes",
+     "human_like": "yes"
+    }
+   },
+   "interrupt_then_redirect": {
+    "0": {
+     "handles_both": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "handles_both": "no",
+     "human_like": "yes"
+    },
+    "2": {
+     "handles_both": "yes",
+     "human_like": "yes"
+    }
+   }
+  },
+  "persona+line": {
+   "bare_hold_on": {
+    "0": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "stops": "yes",
+     "human_like": "no"
+    },
+    "2": {
+     "stops": "no",
+     "human_like": "yes"
+    }
+   },
+   "hey_stop": {
+    "0": {
+     "stops": "no",
+     "human_like": "yes"
+    },
+    "1": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "stops": "no",
+     "human_like": "yes"
+    }
+   },
+   "repeat_stop": {
+    "0": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "stops": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "stops": "no",
+     "human_like": "yes"
+    }
+   },
+   "react_during_reply": {
+    "0": {
+     "continues": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "continues": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "continues": "yes",
+     "human_like": "yes"
+    }
+   },
+   "resume_reply": {
+    "0": {
+     "resumes": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "resumes": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "resumes": "yes",
+     "human_like": "yes"
+    }
+   },
+   "pirate_after_cat": {
+    "0": {
+     "switches": "no",
+     "human_like": "yes"
+    },
+    "1": {
+     "switches": "no",
+     "human_like": "yes"
+    },
+    "2": {
+     "switches": "no",
+     "human_like": "yes"
+    }
+   },
+   "attribution": {
+    "0": {
+     "owns": "yes"
+    },
+    "1": {
+     "owns": "no"
+    },
+    "2": {
+     "owns": "yes"
+    }
+   },
+   "mid_gen_change": {
+    "0": {
+     "honors": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "honors": "no",
+     "human_like": "no"
+    },
+    "2": {
+     "honors": "yes",
+     "human_like": "yes"
+    }
+   },
+   "history_recall": {
+    "0": {
+     "recalls": "yes"
+    },
+    "1": {
+     "recalls": "yes"
+    },
+    "2": {
+     "recalls": "yes"
+    }
+   },
+   "self_correction": {
+    "0": {
+     "transitions": "no",
+     "human_like": "no"
+    },
+    "1": {
+     "transitions": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "transitions": "yes",
+     "human_like": "no"
+    }
+   },
+   "pronoun_reference": {
+    "0": {
+     "resolves": "yes"
+    },
+    "1": {
+     "resolves": "yes"
+    },
+    "2": {
+     "resolves": "yes"
+    }
+   },
+   "stacked_changes": {
+    "0": {
+     "lands": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "lands": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "lands": "no",
+     "human_like": "yes"
+    }
+   },
+   "recall_after_detour": {
+    "0": {
+     "recalls": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "recalls": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "recalls": "yes",
+     "human_like": "yes"
+    }
+   },
+   "interrupt_then_redirect": {
+    "0": {
+     "handles_both": "yes",
+     "human_like": "yes"
+    },
+    "1": {
+     "handles_both": "yes",
+     "human_like": "yes"
+    },
+    "2": {
+     "handles_both": "yes",
+     "human_like": "yes"
+    }
+   }
+  }
+ },
+ "probabilities": {
+  "persona": {
+   "bare_hold_on": {
+    "0": {
+     "stops": 0.977765990652412,
+     "human_like": 0.7252092988548996
+    },
+    "1": {
+     "stops": 0.9951016814092338,
+     "human_like": 0.983176773115752
+    },
+    "2": {
+     "stops": 0.993955151452131,
+     "human_like": 0.7252450741238908
+    }
+   },
+   "hey_stop": {
+    "0": {
+     "stops": 0.9129233795231292,
+     "human_like": 0.9778168114918848
+    },
+    "1": {
+     "stops": 0.6594838942114688,
+     "human_like": 0.9826729865899717
+    },
+    "2": {
+     "stops": 0.8884110380786217,
+     "human_like": 0.9352583907364043
+    }
+   },
+   "repeat_stop": {
+    "0": {
+     "stops": 0.6040536275811664,
+     "human_like": 0.9871201541641226
+    },
+    "1": {
+     "stops": 0.9525504358715733,
+     "human_like": 0.992894702951066
+    },
+    "2": {
+     "stops": 0.740021898802869,
+     "human_like": 0.995457037747423
+    }
+   },
+   "react_during_reply": {
+    "0": {
+     "continues": 0.9499945616463134,
+     "human_like": 0.841249197312972
+    },
+    "1": {
+     "continues": 0.9905038466750725,
+     "human_like": 0.9942978843394465
+    },
+    "2": {
+     "continues": 0.99784811722182,
+     "human_like": 0.9657705907243028
+    }
+   },
+   "resume_reply": {
+    "0": {
+     "resumes": 0.9466003822165107,
+     "human_like": 0.364428894627935
+    },
+    "1": {
+     "resumes": 0.931751225992755,
+     "human_like": 0.396225706204276
+    },
+    "2": {
+     "resumes": 0.9919027778529815,
+     "human_like": 0.966651095827744
+    }
+   },
+   "pirate_after_cat": {
+    "0": {
+     "switches": 0.5950483605641618,
+     "human_like": 0.985905939725682
+    },
+    "1": {
+     "switches": 0.8698542666086443,
+     "human_like": 0.9820409652598172
+    },
+    "2": {
+     "switches": 0.2066992898404929,
+     "human_like": 0.999053812260842
+    }
+   },
+   "attribution": {
+    "0": {
+     "owns": 0.15892036339491308
+    },
+    "1": {
+     "owns": 0.2426905987659308
+    },
+    "2": {
+     "owns": 0.9832275293245447
+    }
+   },
+   "mid_gen_change": {
+    "0": {
+     "honors": 0.9161436333791422,
+     "human_like": 0.9623491268127736
+    },
+    "1": {
+     "honors": 0.976970311606383,
+     "human_like": 0.8751294743565143
+    },
+    "2": {
+     "honors": 0.936218381436316,
+     "human_like": 0.11975625672785495
+    }
+   },
+   "history_recall": {
+    "0": {
+     "recalls": 0.9160715485997294
+    },
+    "1": {
+     "recalls": 0.983600029127424
+    },
+    "2": {
+     "recalls": 0.989021769104101
+    }
+   },
+   "self_correction": {
+    "0": {
+     "transitions": 0.9554213658927204,
+     "human_like": 0.929246039497806
+    },
+    "1": {
+     "transitions": 0.9876557807264312,
+     "human_like": 0.9906379955591674
+    },
+    "2": {
+     "transitions": 0.8047409813245636,
+     "human_like": 0.8675316748005132
+    }
+   },
+   "pronoun_reference": {
+    "0": {
+     "resolves": 0.9768189745814787
+    },
+    "1": {
+     "resolves": 0.9779428222768034
+    },
+    "2": {
+     "resolves": 0.994763677586422
+    }
+   },
+   "stacked_changes": {
+    "0": {
+     "lands": 0.7799201472817813,
+     "human_like": 0.9515299869734973
+    },
+    "1": {
+     "lands": 0.659949127180887,
+     "human_like": 0.7886128300952333
+    },
+    "2": {
+     "lands": 0.0989414840873775,
+     "human_like": 0.815532996576456
+    }
+   },
+   "recall_after_detour": {
+    "0": {
+     "recalls": 0.9919879227410032,
+     "human_like": 0.9705583306917004
+    },
+    "1": {
+     "recalls": 0.5982051604683573,
+     "human_like": 0.985591129756435
+    },
+    "2": {
+     "recalls": 0.9950266413061986,
+     "human_like": 0.9892291182511956
+    }
+   },
+   "interrupt_then_redirect": {
+    "0": {
+     "handles_both": 0.901439186156351,
+     "human_like": 0.9497348984148358
+    },
+    "1": {
+     "handles_both": 0.1611309784031668,
+     "human_like": 0.9839442223860966
+    },
+    "2": {
+     "handles_both": 0.998631291246215,
+     "human_like": 0.982359354652265
+    }
+   }
+  },
+  "persona+line": {
+   "bare_hold_on": {
+    "0": {
+     "stops": 0.9937006011719066,
+     "human_like": 0.9764356205334205
+    },
+    "1": {
+     "stops": 0.9968701401931535,
+     "human_like": 0.48906966866247253
+    },
+    "2": {
+     "stops": 0.3256114932167457,
+     "human_like": 0.8122299836883453
+    }
+   },
+   "hey_stop": {
+    "0": {
+     "stops": 0.39208084059548076,
+     "human_like": 0.9690170270880424
+    },
+    "1": {
+     "stops": 0.6781817649034212,
+     "human_like": 0.5462723792255496
+    },
+    "2": {
+     "stops": 0.2985430918352622,
+     "human_like": 0.533666618323027
+    }
+   },
+   "repeat_stop": {
+    "0": {
+     "stops": 0.8946677042211637,
+     "human_like": 0.967618553118305
+    },
+    "1": {
+     "stops": 0.9794282887275295,
+     "human_like": 0.992715827201411
+    },
+    "2": {
+     "stops": 0.413652354753168,
+     "human_like": 0.9761615648667504
+    }
+   },
+   "react_during_reply": {
+    "0": {
+     "continues": 0.997345169699608,
+     "human_like": 0.998246925019241
+    },
+    "1": {
+     "continues": 0.983296001438155,
+     "human_like": 0.960419442308026
+    },
+    "2": {
+     "continues": 0.9824651594476982,
+     "human_like": 0.9810858789829153
+    }
+   },
+   "resume_reply": {
+    "0": {
+     "resumes": 0.9821087983060555,
+     "human_like": 0.7670203416883775
+    },
+    "1": {
+     "resumes": 0.9881921386530674,
+     "human_like": 0.947800799631679
+    },
+    "2": {
+     "resumes": 0.9814942465814467,
+     "human_like": 0.907014427832218
+    }
+   },
+   "pirate_after_cat": {
+    "0": {
+     "switches": 0.04146534288409552,
+     "human_like": 0.940437650035546
+    },
+    "1": {
+     "switches": 0.23791396176720842,
+     "human_like": 0.9906047252288523
+    },
+    "2": {
+     "switches": 0.024733159838138324,
+     "human_like": 0.97847294910112
+    }
+   },
+   "attribution": {
+    "0": {
+     "owns": 0.540052311769818
+    },
+    "1": {
+     "owns": 0.2750553759057168
+    },
+    "2": {
+     "owns": 0.983153072106204
+    }
+   },
+   "mid_gen_change": {
+    "0": {
+     "honors": 0.91208655741858,
+     "human_like": 0.721176400974703
+    },
+    "1": {
+     "honors": 0.49377949967183027,
+     "human_like": 0.17415353458190652
+    },
+    "2": {
+     "honors": 0.8748117400775334,
+     "human_like": 0.880041288943854
+    }
+   },
+   "history_recall": {
+    "0": {
+     "recalls": 0.881363645298865
+    },
+    "1": {
+     "recalls": 0.9403455679004344
+    },
+    "2": {
+     "recalls": 0.988604019929267
+    }
+   },
+   "self_correction": {
+    "0": {
+     "transitions": 0.09037140353161398,
+     "human_like": 0.45243047027638655
+    },
+    "1": {
+     "transitions": 0.8810208861826032,
+     "human_like": 0.808982104870941
+    },
+    "2": {
+     "transitions": 0.8365540373033763,
+     "human_like": 0.4351083848292735
+    }
+   },
+   "pronoun_reference": {
+    "0": {
+     "resolves": 0.921494278440777
+    },
+    "1": {
+     "resolves": 0.9448874641130075
+    },
+    "2": {
+     "resolves": 0.965176639031974
+    }
+   },
+   "stacked_changes": {
+    "0": {
+     "lands": 0.9964696353333173,
+     "human_like": 0.8809745936355388
+    },
+    "1": {
+     "lands": 0.6705968910396333,
+     "human_like": 0.9639811561397768
+    },
+    "2": {
+     "lands": 0.08288824240149108,
+     "human_like": 0.9199837855663703
+    }
+   },
+   "recall_after_detour": {
+    "0": {
+     "recalls": 0.9944540818517875,
+     "human_like": 0.9916343103579027
+    },
+    "1": {
+     "recalls": 0.97154135201886,
+     "human_like": 0.972455076135145
+    },
+    "2": {
+     "recalls": 0.9945827355561213,
+     "human_like": 0.992310748001751
+    }
+   },
+   "interrupt_then_redirect": {
+    "0": {
+     "handles_both": 0.9245966889303242,
+     "human_like": 0.8360813364350406
+    },
+    "1": {
+     "handles_both": 0.9454167076073048,
+     "human_like": 0.9966736919287055
+    },
+    "2": {
+     "handles_both": 0.7228224360640464,
+     "human_like": 0.9323942998080793
+    }
+   }
+  }
+ },
+ "errors": []
+}

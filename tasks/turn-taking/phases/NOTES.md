@@ -993,3 +993,30 @@ are PH5's; the offline seams pin everything PH5 will observe.
   replies.json / review.md for the human and llm evaluator.
 - Validated against the stored Gemma replies before relaunching:
   12 chunks from the 2396-char reply, jev decide 0.0 s per chunk.
+
+### PH5 (one decision per call + no-story cases, 2026-12-18)
+
+- Stage-1 judging is now strictly one decision per call, jev and
+  llm alike. Jev hears ONE small piece of audio per decision --
+  the reply's first sentence-chunk of TTS (~250 chars, ~15 s),
+  its live-utterance regime -- no chunk bundles, no mean
+  aggregation. LLM stage-1 verdicts (both suites) went back to
+  one call per question: one reply, one instruction/probe, one
+  JSON verdict. Stage-2 batched review/assessment calls (the
+  approved batches) are unchanged.
+- The real fix for the wall-of-text problem was upstream: the
+  mechanics cases asked for STORIES, which made the model write
+  walls of text, TTS render them, and the evaluators judge them.
+  mechanics_cases.json rewritten under a NO-STORY RULE: all
+  established content is fun facts, jokes, one-liners, so a
+  compliant reply is 1-3 sentences. Trace-faithful parts kept
+  (garbled inputs, exact stop words, mid-generation cutoffs);
+  react_during_story -> react_during_reply, resume_story ->
+  resume_reply (content no longer a story).
+- Gemma-4-E2B rerun on the new cases: replies 39/172/654 chars
+  min/median/max (was up to 4.6k), nearly all replies one TTS
+  chunk, 150 jev answers 0 errors. Score 127/150 (85%) GOOD.
+  Recorded, not analyzed: the persona+line arm scored WORSE than
+  plain persona (60/75 vs 67/75; stops 5/9 vs 9/9, switches 0/3
+  vs 2/3) -- the interrupt line hurts Gemma more than it helps.
+  lexi8b/qwen3_8b not yet rerun on the new cases.
