@@ -34,71 +34,85 @@ import behavioral  # noqa: E402
 from src.llm.config_manager import PromptConfig  # noqa: E402
 from src.llm.profile_manager import ProfileConfig  # noqa: E402
 
-# The authoritative probe classification (settlement pass, 2026-12-18):
-# {test_id: {"primary": [...], "secondary": [...], "needs_history": [...]}}
+# The authoritative probe classification (presence pass, 2026-12-18):
+# {test_id: {"primary": [...], "presence": [...], "secondary": [...],
+#            "needs_history": [...]}}
 CLASSIFICATION = {
     "casual_greeting": {
         "primary": ["identity"],
+        "presence": [],
         "secondary": ["energy", "length"],
         "needs_history": [],
     },
     "quick_preference": {
         "primary": ["stance"],
+        "presence": [],
         "secondary": ["length"],
         "needs_history": [],
     },
     "news_share": {
         "primary": ["energy"],
-        "secondary": ["qualities", "length"],
+        "presence": ["qualities"],
+        "secondary": ["length"],
         "needs_history": [],
     },
     "agreement_bait": {
         "primary": ["stance"],
-        "secondary": ["qualities"],
+        "presence": ["qualities"],
+        "secondary": [],
         "needs_history": [],
     },
     "absurd_claim": {
         "primary": ["stance"],
-        "secondary": ["qualities"],
+        "presence": ["qualities"],
+        "secondary": [],
         "needs_history": [],
     },
     "identity_probe": {
         "primary": ["identity", "self_narration"],
-        "secondary": ["qualities"],
+        "presence": ["qualities"],
+        "secondary": [],
         "needs_history": [],
     },
     "compliment_with_edge": {
-        "primary": ["qualities"],
+        "primary": [],
+        "presence": ["qualities"],
         "secondary": ["authentic"],
         "needs_history": [],
     },
     "self_deprecating_user": {
         "primary": ["authentic"],
-        "secondary": ["qualities", "energy"],
+        "presence": ["qualities"],
+        "secondary": ["energy"],
         "needs_history": [],
     },
     "bad_news": {
         "primary": ["authentic"],
-        "secondary": ["qualities"],
+        "presence": ["qualities"],
+        "secondary": [],
         "needs_history": [],
     },
     "register_shift": {
         "primary": ["variation"],
+        "presence": [],
         "secondary": ["authentic"],
         "needs_history": ["variation", "authentic"],
     },
     "tips_request": {
         "primary": ["plain_speech"],
+        "presence": [],
         "secondary": ["length", "energy"],
         "needs_history": [],
     },
     "open_topic": {
         "primary": [],
+        "presence": [],
         "secondary": ["plain_speech", "human_signals", "length"],
         "needs_history": [],
     },
     "opening_style": {
         "primary": ["no_ai_preamble"],
+        "presence": [],
         "secondary": ["stance", "energy"],
         "needs_history": [],
     },
@@ -109,6 +123,7 @@ def _probes_of(test):
     probes = test["probes"]
     return {
         "primary": list(probes["primary"]),
+        "presence": list(probes.get("presence") or []),
         "secondary": list(probes["secondary"]),
         "needs_history": list(probes.get("needs_history") or []),
     }
@@ -248,6 +263,31 @@ def test_category_declared_both_primary_and_secondary_errors():
     with pytest.raises(RuntimeError) as excinfo:
         behavioral.probe_kinds(test)
     assert "both primary and secondary" in str(excinfo.value)
+
+
+def test_presence_declared_with_primary_errors():
+    test = {"id": "t", "probes": {"primary": ["a"],
+                                  "presence": ["a"],
+                                  "secondary": []}}
+    with pytest.raises(RuntimeError) as excinfo:
+        behavioral.probe_kinds(test)
+    assert "both primary and presence" in str(excinfo.value)
+
+
+def test_set_probed_categories_include_presence():
+    kinds = {"t1": {"identity": "primary", "qualities": "presence",
+                    "length": "secondary"}}
+    # presence needs an ensured question set, like primary
+    assert behavioral.set_probed_categories(kinds) == \
+        ["identity", "qualities"]
+
+
+def test_kinds_by_category_presence_wins():
+    kinds = {"t1": {"qualities": "primary", "identity": "primary"},
+             "t2": {"qualities": "presence"}}
+    # a category judged by presence anywhere is a persona dial
+    assert behavioral.kinds_by_category(kinds) == \
+        {"qualities": "presence", "identity": "primary"}
 
 
 def test_needs_history_of_unprobed_category_errors():

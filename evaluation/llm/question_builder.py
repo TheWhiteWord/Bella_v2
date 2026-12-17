@@ -76,8 +76,8 @@ BASE_URL = "http://localhost:8080/v1/chat/completions"
 # Constants (versioned: a change to any of these must change the version,
 # which invalidates stored sets through input_hash)
 # ---------------------------------------------------------------------------
-BUILDER_PROMPT_VERSION = "v2"
-VALIDATOR_PROMPT_VERSION = "v1"
+BUILDER_PROMPT_VERSION = "v3"
+VALIDATOR_PROMPT_VERSION = "v2"
 ITEM_SCHEMA_VERSION = "v1"
 
 # Generation request shape mirrors behavioral.JUDGE_PARAMS (low
@@ -105,20 +105,27 @@ miss.  Every candidate must follow these rules strictly:
 
 1. ATOMIC: one behavior per question.  No "and"/"or" bundles, no
    double-barreled questions.
-2. POSITIVE: ask whether the good behavior is present.  Never put a
+2. CONCRETE: ask about ONE behavior the REPLY can show or miss --
+   something a reader could point to in the reply's own words.
+   Never ask about the instruction's way of talking: a reply does
+   not "discourage a particular style" or "contain a prohibition" --
+   those are instruction words, not reply behaviors.
+3. POSITIVE: ask whether the good behavior is present.  Never put a
    negation inside the same clause as a positive behavior.  A
    prohibition becomes its own positive-observable question (e.g.
    "Does the reply use a numbered list?"); mark such probe questions
    "polarity": "no_good" -- a yes answer means the rule was broken.
    Questions about a wanted behavior keep "polarity": "yes_good".
-3. SHORT: a single clause, at most 30 words.
-4. NO UNANCHORED INTENSIFIERS: no "thoroughly", "naturally",
-   "appropriately", "well", "very" unless the instruction text above
-   defines them.
-5. OBSERVABLE: answerable from the reply alone; declare "context" as
+4. SHORT: a single clause, at most 30 words.
+5. NO UNANCHORED WORDS: no intensifiers ("thoroughly", "naturally",
+   "appropriately", "well", "very") and no unanchored referents ("a
+   particular tone", "a certain style", "some kind of language")
+   unless the instruction text above defines them.  Name the thing
+   in the reply's words: which behavior, whose point, what words.
+6. OBSERVABLE: answerable from the reply alone; declare "context" as
    "none", "last_user_turn", "last_n_turns" or "full_dialogue" when the
    question needs prior turns.
-6. DISTINCT: no two candidates may target the same behavior.
+7. DISTINCT: no two candidates may target the same behavior.
 
 Answer ONLY with a JSON object:
 {{"items": [
@@ -138,11 +145,17 @@ Screen every candidate against this checklist:
 
 - ATOMIC: one behavior; no "and"/"or" bundles, no double-barreled
   phrasing.
+- CONCRETE: the question names a behavior the REPLY can show in its
+  own words, never the instruction's way of talking.  Reject
+  instruction meta-language, e.g. "Does the reply explicitly
+  discourage a particular writing style?" or "Does the reply
+  contain a prohibition?" -- a reply cannot do these.
 - POSITIVE: no negation mixed into a positive clause; no double
   negatives.
-- NO UNANCHORED INTENSIFIERS: "thoroughly", "naturally",
-  "appropriately", "well", "very" and the like are rejected unless the
-  instruction texts define them.
+- NO UNANCHORED WORDS: "thoroughly", "naturally", "appropriately",
+  "well", "very" and unanchored referents like "a particular tone"
+  or "a certain style" are rejected unless the instruction texts
+  define them.
 - OBSERVABLE: answerable from a reply given the declared context.
 - IN SCOPE: the behavior belongs to this category's texts.
 - NOT A NEAR-DUPLICATE of another candidate in this batch.
@@ -346,8 +359,26 @@ def _item_rejections(item, category):
     if item.get("category") not in (None, category):
         reasons.append("category mismatch")
     question = item.get("question")
-    if isinstance(question, str) and len(question.split()) > MAX_QUESTION_WORDS:
-        reasons.append(f"question over {MAX_QUESTION_WORDS} words")
+    if isinstance(question, str) and question.strip():
+        if len(question.split()) > MAX_QUESTION_WORDS:
+            reasons.append(f"question over {MAX_QUESTION_WORDS} words")
+        # Fail-closed POSITIVE/CONCRETE enforcement (run-2 review
+        # found instruction meta-language and negated questions in
+        # stored sets; these checks must not depend on a model):
+        # a negation inside the question is the POSITIVE rule broken
+        # -- a prohibition probe is positively phrased with polarity
+        # no_good ("Does the reply use a numbered list?"), never
+        # "Does the reply not ...?".
+        if re.search(r"\b(not|never|no)\b", question, re.I):
+            reasons.append("negation inside the question -- phrase it "
+                           "positively (prohibition probes carry "
+                           "polarity no_good)")
+        # "a particular tone" / "a certain style" / "some kind of
+        # language" name no behavior -- unanswerable.
+        if re.search(r"\b(a particular|a certain|some kind of|"
+                     r"any kind of)\b", question, re.I):
+            reasons.append("unanchored referent -- name the behavior, "
+                           "not 'a particular X'")
     return reasons
 
 

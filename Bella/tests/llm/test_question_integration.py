@@ -43,7 +43,7 @@ def _composed():
 
 def _primaries():
     kinds = behavioral.kinds_by_test(behavioral.load_cases())
-    return behavioral.primary_categories(kinds)
+    return behavioral.set_probed_categories(kinds)
 
 
 def _items(category, n=3):
@@ -298,6 +298,30 @@ def test_rollup_applies_no_good_polarity():
     # no polarity map (legacy snapshots): raw answers count as before
     by = behavioral._rollup_by_category(answers, {})
     assert by["plain_speech"]["yes"] == 1
+
+
+def test_rollup_presence_scores_per_reply():
+    # qualities as a persona dial: one reply = one scored outcome,
+    # PRESENT when any of its items is good; an item 'no' only marks
+    # absence, never failure; a reply where every item answered na
+    # counts as na. Compliance categories are unaffected.
+    answers = {
+        ("news_share", 0, "qualities", "qualities-1"): "no",
+        ("news_share", 0, "qualities", "qualities-2"): "yes",  # present
+        ("news_share", 0, "qualities", "qualities-3"): "no",
+        ("news_share", 1, "qualities", "qualities-1"): "no",
+        ("news_share", 1, "qualities", "qualities-2"): "no",   # absent
+        ("news_share", 1, "qualities", "qualities-3"): "no",
+        ("news_share", 2, "qualities", "qualities-1"): "na",
+        ("news_share", 2, "qualities", "qualities-2"): "na",   # all na
+        ("news_share", 2, "qualities", "qualities-3"): "na",
+        ("bad_news", 0, "authentic", "authentic-1"): "yes",
+    }
+    by = behavioral._rollup_by_category(answers, {}, presence={"qualities"})
+    assert by["qualities"] == {"yes": 1, "scored": 2, "na": 1,
+                               "gated": False}
+    assert by["authentic"] == {"yes": 1, "scored": 1, "na": 0,
+                               "gated": False}
 
 
 def test_collect_and_report_roll_up_items_with_hard_gate(tmp_path,

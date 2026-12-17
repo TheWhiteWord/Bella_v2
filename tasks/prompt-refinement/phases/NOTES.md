@@ -735,3 +735,29 @@ unwrapped per the PH4 obligation).
   now correctly counts list-usage against plain_speech. Still not a
   compliance number — the human ground-truth pass on the fresh
   review.md is the calibration step.
+
+- PRESENCE probe kind (user decision): persona dials are "when it
+  lands" behaviors — a bad_news reply should not be penalized for
+  lacking banter. New third probe kind `presence`: the category's
+  question-set items are asked INDIVIDUALLY in every test that probes
+  it (never the bundled secondary template), but scored per REPLY —
+  present when ANY item is yes, an item 'no' only marks absence, and
+  the category fails only when the behavior never appears across the
+  probed replies. qualities moved to presence in all seven tests that
+  probe it (primary in compliment_with_edge included). The run's
+  question snapshot records the scoring kind per category
+  (kind: primary|presence); rollups read it from the snapshot
+  (_presence_categories), so per-item data stays for the human pass
+  and the agreement check (raw answers unchanged). Report marks
+  presence categories with a chip. Secondary bundling survives only
+  for always-on rule categories (length, energy, plain_speech...).
+  Also this session: builder prompt v3 (CONCRETE rule, deterministic
+  negation + unanchored-referent rejections) after run-2 review found
+  instruction meta-language questions ("Does the reply explicitly
+  discourage a particular writing style?"); v3 generation fixed stance
+  but still shipped inverted polarity (no_ai_preamble-2), a duplicate
+  behavior, "contain a prohibition" and two fabricated-life
+  traps (identity/authentic "personal experience", yes_good) —
+  generation at 8B+4B scale is not converging; a hand-curated bank for
+  the nine sets is drafted and awaiting user review, energy (quarantined
+  under v3, 2 valid of 10) included. Suite 457 green.

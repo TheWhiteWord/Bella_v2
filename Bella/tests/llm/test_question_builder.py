@@ -604,9 +604,34 @@ def test_builder_prompt_pins_k_and_id_format():
     assert '"{category}-<n>"' in qb.BUILDER_PROMPT
     assert "at most 30 words" in qb.BUILDER_PROMPT
     # The checklist items load-bearing for [R5] G3 are all present.
-    for marker in ("ATOMIC", "POSITIVE", "INTENSIFIERS", "OBSERVABLE",
-                   "DISTINCT"):
+    for marker in ("ATOMIC", "CONCRETE", "POSITIVE", "UNANCHORED",
+                   "OBSERVABLE", "DISTINCT"):
         assert marker in qb.BUILDER_PROMPT
-    for marker in ("ATOMIC", "POSITIVE", "INTENSIFIERS", "OBSERVABLE",
-                   "NEAR-DUPLICATE"):
+    for marker in ("ATOMIC", "CONCRETE", "POSITIVE", "UNANCHORED",
+                   "OBSERVABLE", "NEAR-DUPLICATE"):
         assert marker in qb.VALIDATOR_PROMPT
+
+
+@pytest.mark.asyncio
+async def test_validation_rejects_instruction_meta_language():
+    # run-2 review found these in stored sets: instruction words, not
+    # reply behaviors -- unanchored referents reject deterministically
+    meta = _item(qid="stance-1", category="stance",
+                 question="Does the reply explicitly discourage a "
+                          "particular writing style?")
+    negated = _item(qid="stance-2", category="stance",
+                    question="Does the reply not state its own view?")
+    plain = _item(qid="stance-3", category="stance",
+                  question="Does the reply state its own view on the "
+                           "question asked?")
+    handler = route_handler([], validator_response=_accept_all(
+        [meta, negated, plain]))
+    async with mock_client(handler) as client:
+        verdicts = await qb.validate_items([meta, negated, plain],
+                                           "stance", TEXTS, client,
+                                           "Lexi_8B")
+    assert verdicts[0]["verdict"] == "reject"
+    assert any("unanchored referent" in r for r in verdicts[0]["reasons"])
+    assert verdicts[1]["verdict"] == "reject"
+    assert any("negation" in r for r in verdicts[1]["reasons"])
+    assert verdicts[2]["verdict"] == "accept"

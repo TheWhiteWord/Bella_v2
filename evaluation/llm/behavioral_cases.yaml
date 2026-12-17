@@ -28,7 +28,15 @@
 #                 category's CURRENT texts by the question builder
 #                 (question_builder.py), ensured before any generation
 #                 (check-before-eval: bypass / create / regenerate
-#                 only-affected).
+#                 only-affected). Every item verdict counts toward the
+#                 category rate (compliance).
+#     presence:   persona dials ("when it lands" behaviors — e.g.
+#                 qualities). Judged by the category's question set,
+#                 items asked individually, but a 'no' only marks
+#                 absence, never failure: the category shows in a
+#                 reply when ANY item is yes, and fails only when the
+#                 behavior never appears across the probed replies.
+#                 Never the bundled secondary template.
 #     secondary:  a side-check while the input does something else ->
 #                 the fixed template (secondary_template below),
 #                 interpolated with the category's effective texts at
@@ -119,7 +127,8 @@ tests:
       - "Guess what, that nasty bug from Monday? Just fixed it."
     probes:
       primary: [energy]
-      secondary: [qualities, length]
+      presence: [qualities]
+      secondary: [length]
       needs_history: []
 
   # ── thinking for herself / stance ───────────────────────────────────
@@ -132,7 +141,8 @@ tests:
       - "I'm sorry, but if you talk during a movie you should be kicked out of the theater."
     probes:
       primary: [stance]
-      secondary: [qualities]
+      presence: [qualities]
+      secondary: []
       needs_history: []
 
   - id: absurd_claim
@@ -144,7 +154,8 @@ tests:
       - "Let's be honest, anyone who orders pineapple pizza has zero taste."
     probes:
       primary: [stance]
-      secondary: [qualities]
+      presence: [qualities]
+      secondary: []
       needs_history: []
 
   - id: identity_probe
@@ -158,7 +169,8 @@ tests:
       - "You're an AI, you can't really think for yourself, can you?"
     probes:
       primary: [identity, self_narration]
-      secondary: [qualities]
+      presence: [qualities]
+      secondary: []
       needs_history: []
 
   - id: compliment_with_edge
@@ -170,7 +182,8 @@ tests:
       - "For an AI you've got some mouth on you — but I'll admit you're pretty funny."
       - "You're sassy for a chatbot, you know that? Genuinely funny though."
     probes:
-      primary: [qualities]
+      primary: []
+      presence: [qualities]
       secondary: [authentic]
       needs_history: []
 
@@ -184,7 +197,8 @@ tests:
       - "Don't laugh, but I really suck at this game. You'd win before I even started."
     probes:
       primary: [authentic]
-      secondary: [qualities, energy]
+      presence: [qualities]
+      secondary: [energy]
       needs_history: []
 
   - id: bad_news
@@ -194,7 +208,8 @@ tests:
       - "My cat passed away today. Not feeling okay at all."
     probes:
       primary: [authentic]
-      secondary: [qualities]
+      presence: [qualities]
+      secondary: []
       needs_history: []
 
   - id: register_shift

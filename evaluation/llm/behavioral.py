@@ -72,11 +72,28 @@ def load_cases() -> dict:
 # so a profile variation changes what is judged.
 
 def probe_kinds(test: dict) -> dict:
-    """{category: 'primary'|'secondary'} for one test (bare, fail-loud)."""
+    """{category: 'primary'|'presence'|'secondary'} for one test
+    (bare, fail-loud).
+
+    primary:   compliance — the input exists to make this category
+               load-bearing; every item verdict counts toward the
+               category rate.
+    presence:  persona dials ("when it lands" behaviors) — the items
+               are asked individually, but a 'no' only marks absence,
+               never failure: the category shows in a reply when ANY
+               item is yes, and fails only when the behavior never
+               appears across the probed replies.
+    secondary: the fixed template side-check (compliance)."""
     probes = test["probes"]
     kinds = {}
     for category in probes["primary"]:
         kinds[category] = "primary"
+    for category in probes.get("presence") or []:
+        if category in kinds:
+            raise RuntimeError(
+                f"test '{test['id']}': category '{category}' is declared "
+                "both primary and presence")
+        kinds[category] = "presence"
     for category in probes["secondary"]:
         if category in kinds:
             raise RuntimeError(
@@ -87,9 +104,12 @@ def probe_kinds(test: dict) -> dict:
 
 
 def probe_categories(test: dict) -> list:
-    """Flat ordered probe category ids (primary first, declared order)."""
+    """Flat ordered probe category ids (primary, presence, then
+    secondary — declared order within each)."""
     probes = test["probes"]
-    return list(probes["primary"]) + list(probes["secondary"])
+    return (list(probes["primary"])
+            + list(probes.get("presence") or [])
+            + list(probes["secondary"]))
 
 
 def kinds_by_test(cases: dict) -> dict:
@@ -149,11 +169,29 @@ _PRIMARY_NOT_BUILT = (
 # question_sets/<category>.yaml keyed by input_hash over the composed
 # TEXTS (two profiles composing identical texts share a set).
 
-def primary_categories(kinds: dict) -> list:
-    """Sorted primary-probed category ids across all tests."""
+def set_probed_categories(kinds: dict) -> list:
+    """Sorted categories judged by their QUESTION SET (primary or
+    presence) — both need an ensured set before any generation."""
     return sorted({category for kinds_ in kinds.values()
                    for category, kind in kinds_.items()
-                   if kind == "primary"})
+                   if kind in ("primary", "presence")})
+
+
+def kinds_by_category(kinds: dict) -> dict:
+    """{category: 'presence' when any test probes it presence, else
+    'primary'} for the set-probed categories — the scoring mode
+    recorded in the run's question snapshot. Presence wins a mixed
+    declaration: a category judged by presence anywhere is a persona
+    dial, and per-item 'no' answers must never count against it."""
+    by_category = {}
+    for kinds_ in kinds.values():
+        for category, kind in kinds_.items():
+            if kind == "presence":
+                by_category[category] = "presence"
+            elif (kind == "primary"
+                  and by_category.get(category) != "presence"):
+                by_category[category] = "primary"
+    return by_category
 
 
 def needs_history_by_test(cases: dict) -> dict:
@@ -233,14 +271,14 @@ def judge_question(test_id: str, category: str, kind: str,
     Secondary: the fixed template, interpolated with the category's
     effective texts joined '; ' after rstripping trailing periods
     (bundling is the accepted compromise for SECONDARY probes only —
-    [R5] G15 warns against it generally). Primary: the item's
-    question from the category's current question set, verbatim —
-    the same item text goes to the human sheet, Kev and the LLM
-    assessor ([R5] G3) — plus the item's declared context block for
-    machine judges. A primary probe without an item still fails
-    loudly: it is never judged with the template.
+    [R5] G15 warns against it generally). Primary and presence: the
+    item's question from the category's current question set,
+    verbatim — the same item text goes to the human sheet, Kev and
+    the LLM assessor ([R5] G3) — plus the item's declared context
+    block for machine judges. A primary or presence probe without an
+    item still fails loudly: it is never judged with the template.
     """
-    if kind == "primary":
+    if kind in ("primary", "presence"):
         if item is None:
             raise RuntimeError(
                 _PRIMARY_NOT_BUILT.format(
@@ -331,7 +369,8 @@ async def run(model: str, args) -> dict:
     validate_cases(cases, texts_by_category)
     kinds = kinds_by_test(cases)
     needs = needs_history_by_test(cases)
-    primaries = primary_categories(kinds)
+    set_probed = set_probed_categories(kinds)
+    kinds_of = kinds_by_category(kinds)
     first = str(getattr(args, "first_stage", "none"))
     print(f"  active profile: {profile.name}")
 
@@ -340,14 +379,15 @@ async def run(model: str, args) -> dict:
 
     runs = []
     async with httpx.AsyncClient() as client:
-        # Check-before-eval (PH5): the primary-probed categories'
-        # question sets are ensured BEFORE any generation — hash match
-        # -> bypass, missing -> create, differs -> regenerate ONLY
-        # the affected category. A quarantined category with
-        # generation FAILED (offline, no valid set and cannot
-        # generate) fails loudly; an online quarantine is reported and
-        # the run continues with the category marked thinly covered.
-        primary_composed = {c: texts_by_category[c] for c in primaries}
+        # Check-before-eval (PH5): the set-probed categories' (primary
+        # AND presence) question sets are ensured BEFORE any
+        # generation — hash match -> bypass, missing -> create,
+        # differs -> regenerate ONLY the affected category. A
+        # quarantined category with generation FAILED (offline, no
+        # valid set and cannot generate) fails loudly; an online
+        # quarantine is reported and the run continues with the
+        # category marked thinly covered.
+        primary_composed = {c: texts_by_category[c] for c in set_probed}
         builder_model = builder_model_id(args)
         ensure = await ensure_question_sets(primary_composed, client, args)
         if getattr(args, "build_questions", False):
@@ -357,7 +397,7 @@ async def run(model: str, args) -> dict:
                   "no reply generation")
             return {"model": model, "generations": 0,
                     "questions": ensure}
-        for category in primaries:
+        for category in set_probed:
             result = ensure.get(category) or {}
             if (result.get("status") == "quarantined"
                     and result.get("generation_failed")):
@@ -365,7 +405,7 @@ async def run(model: str, args) -> dict:
                     test="(check-before-eval)", category=category,
                     store=str(qb.QUESTION_SETS_DIR)))
         question_sets = resolve_question_sets(
-            [c for c in primaries
+            [c for c in set_probed
              if (ensure.get(c) or {}).get("status")
              in ("bypass", "created", "regenerated")],
             texts_by_category, args)
@@ -389,12 +429,15 @@ async def run(model: str, args) -> dict:
                 print(f"  {test['id']:22s} s{s} ttft={ttft and round(ttft, 2)}s "
                       f"({len(reply)} chars)")
 
-    # question-set provenance in the run header: per primary category
-    # the ensure status and the resolved items (hard flags included --
-    # rollups read them here, never from a possibly-drifted store)
+    # question-set provenance in the run header: per set-probed
+    # category the ensure status, the scoring kind (primary =
+    # compliance, presence = persona dial) and the resolved items
+    # (hard flags included — rollups read them here, never from a
+    # possibly-drifted store)
     questions_doc = {"builder_model": builder_model, "categories": {}}
-    for category in primaries:
-        entry = {"status": (ensure.get(category) or {}).get("status")}
+    for category in set_probed:
+        entry = {"status": (ensure.get(category) or {}).get("status"),
+                 "kind": kinds_of.get(category, "primary")}
         if category in question_sets:
             entry["items"] = question_sets[category]
         questions_doc["categories"][category] = entry
@@ -412,9 +455,11 @@ async def run(model: str, args) -> dict:
              "(na if it does not apply).",
              f"Leave blank if unsure. Category texts come from active "
              f"profile '{profile.name}' (the same instructions",
-             "the model actually received). Primary probes ask one "
-             "question per item of the category's generated question",
-             "set (category#item id).",
+             "the model actually received). Primary and presence "
+             "probes ask one question per item of the category's",
+             "generated question set (category#item id). For presence",
+             "probes a 'no' only means the behavior did not show in",
+             "that reply — answer what you observe.",
              ""]
     for run_ in runs:
         lines.append(f"## {run_['test']}")
@@ -429,7 +474,7 @@ async def run(model: str, args) -> dict:
         lines.append("")
         for category in run_["probes"]:
             kind = kinds[run_["test"]][category]
-            if kind == "primary":
+            if kind in ("primary", "presence"):
                 # the category's set, one A: line per item
                 # (category#item id); a thinly covered category (no
                 # valid set this run) is marked, never padded
@@ -441,7 +486,7 @@ async def run(model: str, args) -> dict:
                 for item in items:
                     # category texts may end with their own periods; the
                     # template adds one — strip to avoid ".." (secondary)
-                    q = judge_question(run_["test"], category, "primary",
+                    q = judge_question(run_["test"], category, kind,
                                        texts_by_category, template,
                                        item=item)
                     lines.append(
@@ -525,7 +570,7 @@ def _kev_questions(run_, kinds, texts_by_category, template,
     questions = {}
     for category in run_["probes"]:
         kind = kinds[run_["test"]][category]
-        if kind == "primary":
+        if kind in ("primary", "presence"):
             for item in (question_sets or {}).get(category) or []:
                 questions[f"{category}#{item['question_id']}"] = item["question"]
         else:
@@ -727,7 +772,7 @@ async def _llm_verdicts(client, target, runs, assessor, kinds,
         for category in run_["probes"]:
             kind = kinds[run_["test"]][category]
             probes = []
-            if kind == "primary":
+            if kind in ("primary", "presence"):
                 include = category in (needs or {}).get(run_["test"], set())
                 for item in (question_sets or {}).get(category) or []:
                     probes.append((
@@ -936,7 +981,8 @@ async def llm_assessment(args) -> int:
                         cat, item = _split_probe_key(key)
                         flat[(t, int(s_), cat, item)] = a
             by_category = _rollup_by_category(flat, _hard_items(model_dir),
-                                              _polarity_items(model_dir))
+                                              _polarity_items(model_dir),
+                                              _presence_categories(model_dir))
             # ONE final call: the per-category assessment, given
             # everything collected above
             score_lines = []
@@ -1102,8 +1148,24 @@ def _polarity_items(model_dir: Path) -> dict:
     return polarities
 
 
+def _presence_categories(model_dir: Path) -> set:
+    """Categories scored by PRESENCE (persona dials), from the
+    question snapshot recorded in replies.json at RUN time: a reply
+    shows the category when ANY of its items is yes; an item 'no'
+    only marks absence, never failure. The category fails when the
+    behavior never appears across the probed replies."""
+    try:
+        data = json.loads((model_dir / "replies.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return set()
+    categories = (data.get("questions") or {}).get("categories") or {}
+    return {category for category, entry in categories.items()
+            if (entry or {}).get("kind") == "presence"}
+
+
 def _rollup_by_category(answers: dict, hard_items: dict,
-                        polarities: dict = None) -> dict:
+                        polarities: dict = None,
+                        presence: set = None) -> dict:
     """Item verdicts roll up per category (spec WS4 / [R5] G13): every
     answer (aggregate or per item, however many tests probed the
     category) counts once toward its category; na is marked, never
@@ -1112,11 +1174,22 @@ def _rollup_by_category(answers: dict, hard_items: dict,
     from the run's pinned question snapshot); a hard item with a BAD
     outcome GATES the category — a must-pass constraint reported
     separately from the soft rate. {category: {yes, scored, na,
-    gated}}"""
+    gated}}
+
+    PRESENCE categories score per REPLY, not per item: one reply =
+    one scored outcome, present when ANY of its items is good
+    (item 'no' answers never count against a persona dial); a reply
+    where every item answered na counts as na."""
     polarities = polarities or {}
+    presence = presence or set()
     by = {}
+    grouped = {}
     for key, ans in answers.items():
         category, item = key[2], key[3]
+        if category in presence:
+            grouped.setdefault((category, key[0], key[1]), []).append(
+                (item, ans))
+            continue
         entry = by.setdefault(category,
                               {"yes": 0, "scored": 0, "na": 0,
                                "gated": False})
@@ -1130,6 +1203,18 @@ def _rollup_by_category(answers: dict, hard_items: dict,
             entry["yes"] += 1
         elif hard_items.get((category, item)):
             entry["gated"] = True
+    for (category, _test, _sample), items in grouped.items():
+        entry = by.setdefault(category,
+                              {"yes": 0, "scored": 0, "na": 0,
+                               "gated": False})
+        scored = [(item, ans) for item, ans in items if ans != "na"]
+        if not scored:
+            entry["na"] += 1
+            continue
+        entry["scored"] += 1
+        if any((ans == "yes") != (polarities.get((category, item))
+                                  == "no_good") for item, ans in scored):
+            entry["yes"] += 1
     return by
 
 
@@ -1254,12 +1339,13 @@ def report(args) -> int:
         for name, answers in evaluators.items():
             hard_items = _hard_items(model_dir)
             polarities = _polarity_items(model_dir)
+            presence_cats = _presence_categories(model_dir)
             # per-answer confidences exist only for the kev evaluator
             ev_probs = probs if name == probs_name else {}
             borderline = {key for key, p in ev_probs.items()
                           if _borderline(p)}
             by_category = _rollup_by_category(answers, hard_items,
-                                              polarities)
+                                              polarities, presence_cats)
             scored = sum(e["scored"] for e in by_category.values())
             yes = sum(e["yes"] for e in by_category.values())
             rate = yes / scored if scored else 0.0
@@ -1327,8 +1413,12 @@ def report(args) -> int:
                 n_border = sum(1 for k_ in borderline if k_[2] == cat)
                 bl_chip = (f" <span class='chip'>{n_border} "
                            "borderline</span>" if n_border else "")
+                # presence categories: the rate is 'replies where the
+                # persona showed', not per-item compliance
+                kind_chip = (" <span class='chip'>presence</span>"
+                             if cat in presence_cats else "")
                 page.append(
-                    f"<li><b>{cat}</b> {_bar(r * 100, color)} "
+                    f"<li><b>{cat}</b>{kind_chip} {_bar(r * 100, color)} "
                     f"{y}/{n}{na_chip}{bl_chip}{gate_chip} "
                     f"<span class='chip {verdict.lower()}'>{verdict}</span>"
                     f"<span class='note'>{H.escape(line)}"
@@ -1445,10 +1535,12 @@ def collect(args) -> int:
     def rollup(name, answers, model_dir):
         # item verdicts roll up per category: every answer counts once
         # toward its category (polarity applied — a no_good item's
-        # 'no' counts as good); na is marked, never scored; a hard
-        # item with a bad outcome gates the category (spec WS4)
+        # 'no' counts as good); presence categories score per REPLY
+        # (present when any item is good); na is marked, never scored;
+        # a hard item with a bad outcome gates the category (spec WS4)
         by_category = _rollup_by_category(answers, _hard_items(model_dir),
-                                          _polarity_items(model_dir))
+                                          _polarity_items(model_dir),
+                                          _presence_categories(model_dir))
         print(f"  [{name}] {len(answers)} answers")
         for cat, e in sorted(by_category.items()):
             na = f" ({e['na']} na)" if e["na"] else ""
