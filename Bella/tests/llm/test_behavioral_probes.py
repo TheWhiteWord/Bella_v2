@@ -128,6 +128,45 @@ def test_cases_file_matches_the_authoritative_classification():
     assert actual == CLASSIFICATION
 
 
+def test_case_input_cycles_the_variant_pool():
+    cases = behavioral.load_cases()
+    test = {t["id"]: t for t in cases["tests"]}["casual_greeting"]
+    pool = [test["input"], *test["variants"]]
+    # samples walk the pool: canonical, then variants, then wrap
+    got = [behavioral.case_input(test, s) for s in range(4)]
+    assert got == [pool[0], pool[1], pool[2], pool[0]]
+    # a test without variants: every sample gets the canonical input
+    bare = {"id": "t", "input": "the one input"}
+    assert all(behavioral.case_input(bare, s) == "the one input"
+               for s in range(3))
+
+
+def test_every_test_has_two_distinct_variants():
+    # the shipped cases file: complete variant pools, no variant a
+    # repeat of the canonical input
+    cases = behavioral.load_cases()
+    for test in cases["tests"]:
+        assert len(test.get("variants") or []) == 2, test["id"]
+        assert test["input"] not in test["variants"]
+
+
+def test_variants_shape_errors_at_case_load():
+    composed = _composed()
+    doc = {"tests": [{"id": "t", "input": "Hi",
+                      "variants": ["ok", ""],
+                      "probes": {"primary": [],
+                                 "secondary": ["length"],
+                                 "needs_history": []}}]}
+    with pytest.raises(RuntimeError) as excinfo:
+        behavioral.validate_cases(doc, composed)
+    assert "variants" in str(excinfo.value)
+    # a variant repeating the canonical input is a wasted slot
+    doc["tests"][0]["variants"] = ["Hi"]
+    with pytest.raises(RuntimeError) as excinfo:
+        behavioral.validate_cases(doc, composed)
+    assert "wasted slot" in str(excinfo.value)
+
+
 def test_secondary_question_is_exact_template_output():
     composed = _composed()
     template = _template()

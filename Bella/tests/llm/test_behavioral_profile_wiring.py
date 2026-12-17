@@ -141,6 +141,25 @@ async def test_run_does_not_validate_tts_without_kev_stage(
 
 
 @pytest.mark.asyncio
+async def test_run_cycles_input_variants_across_samples(
+        tmp_path, monkeypatch):
+    args, validate_seen, results, generations = _mock_run_environment(
+        tmp_path, monkeypatch, "none")
+    args.samples = 3
+    summary = await behavioral.run("Lexi_8B", args)
+    n_tests = len(behavioral.load_cases()["tests"])
+    assert summary["generations"] == 3 * n_tests
+    doc = json.loads((results / "Lexi_8B" / "replies.json").read_text())
+    by_test = {}
+    for run_ in doc["runs"]:
+        by_test.setdefault(run_["test"], []).append(run_["input"])
+    for test in behavioral.load_cases()["tests"]:
+        # sample 0 the canonical input, samples 1-2 the variants —
+        # each recorded per run in replies.json
+        assert by_test[test["id"]] == [test["input"], *test["variants"]]
+
+
+@pytest.mark.asyncio
 async def test_run_records_active_profile_name_in_replies(
         tmp_path, monkeypatch):
     args, validate_seen, results, generations = _mock_run_environment(

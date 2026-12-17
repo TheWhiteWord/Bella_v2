@@ -118,6 +118,18 @@ def validate_cases(cases: dict, texts_by_category: dict) -> None:
                 raise RuntimeError(
                     f"test '{test['id']}': needs_history names "
                     f"'{category}', which is neither primary nor secondary")
+        variants = test.get("variants")
+        if variants is not None:
+            if (not isinstance(variants, list) or not variants
+                    or not all(isinstance(v, str) and v.strip()
+                               for v in variants)):
+                raise RuntimeError(
+                    f"test '{test['id']}': variants must be a list of "
+                    "non-empty strings")
+            if test["input"] in variants:
+                raise RuntimeError(
+                    f"test '{test['id']}': a variant repeats the "
+                    "canonical input — a wasted slot, remove it")
 
 
 _PRIMARY_NOT_BUILT = (
@@ -272,11 +284,23 @@ async def one_generation(client, model, system_prompt, turn_messages, params):
     return "".join(chunks), ttft
 
 
-def build_messages(test: dict) -> list:
+def case_input(test: dict, sample: int) -> str:
+    """The input text for one sample: the canonical input for sample
+    0, then the test's hand-authored variants, cycling. The variants
+    are pinned paraphrases that probe the same thing with different
+    words — the samples then measure robustness across phrasings
+    instead of the model's dice at one fixed point (run 1 showed
+    near-duplicate replies on the repeated input)."""
+    pool = [test["input"], *(test.get("variants") or [])]
+    return pool[sample % len(pool)]
+
+
+def build_messages(test: dict, input_text: str) -> list:
     """App-exact request construction (src/llm/chat_manager.py):
     role-labeled history turns + the live input, no wrapper text.
     Case histories embed 'You: '/'Bella: ' labels — stripped here so
-    the roles come from the message structure, as in the app."""
+    the roles come from the message structure, as in the app. The
+    input text comes from case_input (the sample's variant)."""
     turns = []
     for i, entry in enumerate(test.get("history") or []):
         if entry.startswith("You: "):
@@ -286,7 +310,7 @@ def build_messages(test: dict) -> list:
         else:
             turns.append({"role": "user" if i % 2 == 0 else "assistant",
                           "content": entry})
-    turns.append({"role": "user", "content": test["input"]})
+    turns.append({"role": "user", "content": input_text})
     return turns
 
 
@@ -350,13 +374,14 @@ async def run(model: str, args) -> dict:
         await one_generation(client, model, persona,
                              [{"role": "user", "content": "Hello."}], params)
         for test in tests:
-            turn_messages = build_messages(test)
             for s in range(args.samples):
+                input_text = case_input(test, s)
+                turn_messages = build_messages(test, input_text)
                 reply, ttft = await one_generation(
                     client, model, persona, turn_messages, params)
                 runs.append({
                     "test": test["id"], "sample": s,
-                    "input": test["input"], "history": test.get("history") or [],
+                    "input": input_text, "history": test.get("history") or [],
                     "reply": reply,
                     "ttft_s": round(ttft, 3) if ttft else None,
                     "probes": probe_categories(test),
@@ -1342,12 +1367,14 @@ def report(args) -> int:
                 page.append(f"<h2>{H.escape(test_id)}</h2>")
                 for h in runs[0][1]["history"]:
                     page.append(f"<p class='hist'>{H.escape(h)}</p>")
-                page.append(f"<p class='msg'><b>You:</b> "
-                            f"{H.escape(test['input'])}</p>")
                 page.append("<div class='runs'>")
                 for sample, r in runs:
+                    # the input rides each run: samples use different
+                    # variants of the same case (case_input)
                     page.append(
                         f"<div class='run'>"
+                        f"<p class='msg'><b>You:</b> "
+                        f"{H.escape(r['input'])}</p>"
                         f"<p class='reply'><b>Run {sample + 1}</b> — "
                         f"{H.escape(r['reply'])}</p>"
                         "<p class='marks'>")

@@ -699,3 +699,22 @@ unwrapped per the PH4 obligation).
   the 45% machine-only rollup as a compliance number and sharpens
   what the human ground-truth pass needs to arbitrate. Suite 448
   green.
+
+- Input-variant pools (user decision, settles the "same question 3
+  times?" question): the judge side was already correct — distinct
+  atomic items per category (the "different questions" case), and
+  Kev is deterministic (prefill-only), so re-asking one question over
+  one reply is information-free. The real redundancy was the repeated
+  INPUT: run 1 mode-collapsed on it (near-duplicate replies in
+  quick_preference and opening_style), turning 3 samples into ~1.5
+  measurements. Fix: each case in behavioral_cases.yaml now carries
+  two hand-authored input paraphrases (26 total, pinned, preserving
+  each test's load-bearing property — the bait stays a bait, the
+  shift stays a shift; register_shift's history stays shared, only
+  the live turn varies), cycled across samples by case_input()
+  (canonical for sample 0, wrap past the pool). replies.json records
+  the variant used per run; the report and review sheet render the
+  input per run. validate_cases fail-louds on malformed variants and
+  on a variant repeating the canonical input. Same generation and
+  judging cost; the samples now measure robustness across phrasings.
+  Suite 452 green.

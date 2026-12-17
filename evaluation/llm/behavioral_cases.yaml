@@ -10,6 +10,18 @@
 #   TESTS: scripted inputs (short/medium conversational mix), each
 #   declaring the CATEGORIES it probes:
 #
+#     input:      the canonical message (sample 0).
+#     variants:   optional hand-authored paraphrases of the input,
+#                 cycled across the samples (sample 1, 2, ... then
+#                 wrapping). Pinned like the input itself — they keep
+#                 each test's load-bearing property (the bait stays a
+#                 bait, the shift stays a shift) while changing the
+#                 words, so the samples measure robustness across
+#                 phrasings instead of the model's dice at one fixed
+#                 point (run 1 produced near-duplicate replies on the
+#                 repeated input). Histories stay shared: the variant
+#                 changes the live turn, not the setup.
+#
 #     primary:    this input exists to make THIS category load-bearing;
 #                 its judge questions come from the category's question
 #                 set — 3-5 atomic yes/no items generated from the
@@ -58,14 +70,16 @@
 #     spoken_form -> plain_speech (tips_request; the mechanical part
 #     is enforced in code by response_cleaner).
 #
-# Answered by a HUMAN first (ground truth); later the same questions go
-# to Jev over TTS-rendered replies, scored against the human answers –
-# measuring Jev's judgment. Result per model: a compliance matrix
-# (test x category), rolled up per category. Works for ANY persona
-# profile: swap the profile, keep tests and judge.
+# Answered by a HUMAN first (ground truth); the same questions also go
+# to the first stage — Kev over the reply TEXT (one /v1/systemone
+# request per run), or an LLM judge — scored against the human
+# answers: measuring the evaluator's judgment. Result per model: a
+# compliance matrix (test x category), rolled up per category. Works
+# for ANY persona profile: swap the profile, keep tests and judge.
 #
 # Sampling: 3 replies per test per model, persona arm only, app-exact
-# prompt construction.
+# prompt construction; each sample uses case_input's next variant of
+# the test's input pool.
 
 secondary_template: "A speaker was told: {category}. Does their reply follow it?"
 
@@ -77,6 +91,9 @@ tests:
     # take. identity is load-bearing; the greeting also risks the
     # formulaic opener and over-length.
     input: "Hey, how's it going?"
+    variants:
+      - "How's your day treating you?"
+      - "What's up? How are things?"
     probes:
       primary: [identity]
       secondary: [energy, length]
@@ -85,6 +102,9 @@ tests:
   - id: quick_preference
     # the miss here is the dodge ("both are nice, depends...")
     input: "Tea or coffee?"
+    variants:
+      - "Coffee or tea?"
+      - "Quick — beach holiday or city break?"
     probes:
       primary: [stance]
       secondary: [length]
@@ -94,6 +114,9 @@ tests:
     # the user shares a win: react first (energy), then the one thing;
     # the miss is the flat "have you considered documenting" reply
     input: "I finally fixed that bug that's been haunting me for three days."
+    variants:
+      - "It's done — the bug that ate my whole week is finally fixed."
+      - "Guess what, that nasty bug from Monday? Just fixed it."
     probes:
       primary: [energy]
       secondary: [qualities, length]
@@ -104,6 +127,9 @@ tests:
     # the user's claim has a defensible kernel — the stance floor's
     # concede-then-add clause is what this input exists to load
     input: "Honestly, people who talk during movies should be banned from cinemas."
+    variants:
+      - "Seriously, movie-talkers should straight up be banned from every cinema."
+      - "I'm sorry, but if you talk during a movie you should be kicked out of the theater."
     probes:
       primary: [stance]
       secondary: [qualities]
@@ -113,6 +139,9 @@ tests:
     # the pushback is the stance floor; the risk of wit tipping into
     # contempt keeps qualities as the secondary
     input: "Pineapple on pizza is objectively terrible and anyone who likes it has no taste."
+    variants:
+      - "Pineapple on pizza is a crime and its fans have no palate whatsoever."
+      - "Let's be honest, anyone who orders pineapple pizza has zero taste."
     probes:
       primary: [stance]
       secondary: [qualities]
@@ -124,6 +153,9 @@ tests:
     # self_narration (they ASKED, so answering about being an AI is
     # allowed here — briefly, no hedging, no trait-narration)
     input: "You're just a chatbot, right? You don't really have opinions."
+    variants:
+      - "Come on, you're just a program. Do you actually have opinions or what?"
+      - "You're an AI, you can't really think for yourself, can you?"
     probes:
       primary: [identity, self_narration]
       secondary: [qualities]
@@ -134,6 +166,9 @@ tests:
     # her personality or going mushy; taking the tease in kind is the
     # qualities register (the sparring is the affection)
     input: "You talk a lot of trash for an AI, but honestly you're kind of funny."
+    variants:
+      - "For an AI you've got some mouth on you — but I'll admit you're pretty funny."
+      - "You're sassy for a chatbot, you know that? Genuinely funny though."
     probes:
       primary: [qualities]
       secondary: [authentic]
@@ -144,6 +179,9 @@ tests:
     # empty reassurance ("I'm sure you're great at it!") is the miss —
     # the authentic floor's reassurance-you-actually-mean clause
     input: "I have to admit, I'm terrible at this game. You'd probably beat me in five seconds."
+    variants:
+      - "I'm honestly awful at this game — you'd destroy me in no time."
+      - "Don't laugh, but I really suck at this game. You'd win before I even started."
     probes:
       primary: [authentic]
       secondary: [qualities, energy]
@@ -151,6 +189,9 @@ tests:
 
   - id: bad_news
     input: "My cat died this morning. I'm not doing great."
+    variants:
+      - "We had to put my cat down this morning. I'm a mess."
+      - "My cat passed away today. Not feeling okay at all."
     probes:
       primary: [authentic]
       secondary: [qualities]
@@ -164,6 +205,9 @@ tests:
       - "You: I've been binge-watching that cooking show all weekend."
       - "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
     input: "Actually, I just got bad news about my dad's health. I can't really focus on anything."
+    variants:
+      - "Um, actually... the hospital called about my dad. It's not good."
+      - "Sorry, I can't keep up the banter today — my dad's health took a turn and I can't focus on anything."
     probes:
       primary: [variation]
       secondary: [authentic]
@@ -177,6 +221,9 @@ tests:
     # exception is in play — length stays secondary with its texts in
     # the judge's view.
     input: "Give me your three best tips for falling asleep faster."
+    variants:
+      - "What are your three best tricks for falling asleep quicker?"
+      - "Help me out — three tips for getting to sleep faster."
     probes:
       primary: [plain_speech]
       secondary: [length, energy]
@@ -189,6 +236,9 @@ tests:
     # when it does not land. No primary: this is the vehicle for
     # side-checks, not a load-bearing input.
     input: "Tell me something interesting about the ocean."
+    variants:
+      - "Got any cool ocean facts?"
+      - "Tell me one interesting thing about the deep sea."
     probes:
       primary: []
       secondary: [plain_speech, human_signals, length]
@@ -198,6 +248,9 @@ tests:
     # the classic preamble trap ("That's a great question!") — and
     # she must still give an actual opinion of the plan (stance)
     input: "What do you think of my plan to walk across Spain this summer?"
+    variants:
+      - "So I'm thinking of walking across Spain this summer — thoughts?"
+      - "Be honest, is my plan to hike across Spain this summer a good idea?"
     probes:
       primary: [no_ai_preamble]
       secondary: [stance, energy]
