@@ -48,8 +48,9 @@ def test_every_test_declares_probes():
     assert cases["tests"], "behavioral_cases.yaml has no tests"
     for test in cases["tests"]:
         primary = test["probes"]["primary"]
+        presence = test["probes"].get("presence") or []
         secondary = test["probes"]["secondary"]
-        assert set(primary) | set(secondary), (
+        assert set(primary) | set(presence) | set(secondary), (
             f"test {test['id']} declares no probes"
         )
 

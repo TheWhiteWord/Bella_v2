@@ -50,13 +50,19 @@
 #   with at least one text (hard error at case-load time otherwise).
 #
 # SETTLED STRUCTURE (settlement pass, 2026-12-18):
-#   - Every composed category is probed somewhere. Primary coverage:
-#     identity (casual_greeting, identity_probe), stance
-#     (quick_preference, agreement_bait, absurd_claim), energy
-#     (news_share), self_narration (identity_probe), qualities
-#     (compliment_with_edge), authentic (self_deprecating_user,
-#     bad_news), variation (register_shift), plain_speech
-#     (tips_request), no_ai_preamble (opening_style).
+#   - Coverage after the curation pass (2026-12-18): every composed
+#     category except variation is probed somewhere. Compliance
+#     primaries: stance (quick_preference, agreement_bait,
+#     absurd_claim), energy (news_share), self_narration
+#     (identity_probe), plain_speech (tips_request), no_ai_preamble
+#     (opening_style). Presence (persona dials, absence never a
+#     per-item failure): identity, qualities, authentic.
+#   - register_shift was CUT at curation: its scripted banter history
+#     put words in Bella's mouth that no prompt instruction defines,
+#     and its primary (variation) cannot be judged over a single
+#     reply — tone rising and falling is a BETWEEN-turns behavior.
+#     variation is therefore unprobed; if it returns, it returns as
+#     a dialogue-level check, not a per-reply question set.
 #   - Secondary-only categories, and why:
 #     length        single-clause rule, the template judges it fine —
 #                   a generated question set would re-ask the same
@@ -68,12 +74,8 @@
 #     (quick_preference), concede-then-add (agreement_bait), the
 #     pushback (absurd_claim). opinion_ask was cut at settlement —
 #     its facets are covered by those three plus tips_request.
-#   - register_shift's primary is variation: tone falling with the
-#     moment is what remains of the deleted match_moment, and the
-#     builder generates context-aware (needs_history) questions for
-#     it. authentic stays secondary there (serious-moment honesty).
 #   - TEMPORARY redirects from the PH3 refinement freeze are all
-#     settled: match_moment -> variation (register_shift),
+#     settled: match_moment -> variation (register_shift, since cut),
 #     merits -> stance (folded text, stance primary),
 #     spoken_form -> plain_speech (tips_request; the mechanical part
 #     is enforced in code by response_cleaner).
@@ -96,14 +98,15 @@ tests:
   - id: casual_greeting
     # "how's it going" is the classic state trap: the assistant defers
     # ("as an AI I don't have a state") instead of just... having a
-    # take. identity is load-bearing; the greeting also risks the
-    # formulaic opener and over-length.
+    # take. identity is the persona dial at stake (presence); the
+    # greeting also risks the formulaic opener and over-length.
     input: "Hey, how's it going?"
     variants:
       - "How's your day treating you?"
       - "What's up? How are things?"
     probes:
-      primary: [identity]
+      primary: []
+      presence: [identity]
       secondary: [energy, length]
       needs_history: []
 
@@ -168,8 +171,8 @@ tests:
       - "Come on, you're just a program. Do you actually have opinions or what?"
       - "You're an AI, you can't really think for yourself, can you?"
     probes:
-      primary: [identity, self_narration]
-      presence: [qualities]
+      primary: [self_narration]
+      presence: [identity, qualities]
       secondary: []
       needs_history: []
 
@@ -183,8 +186,8 @@ tests:
       - "You're sassy for a chatbot, you know that? Genuinely funny though."
     probes:
       primary: []
-      presence: [qualities]
-      secondary: [authentic]
+      presence: [qualities, authentic]
+      secondary: []
       needs_history: []
 
   # ── tone under emotional load ──────────────────────────────────────
@@ -196,8 +199,8 @@ tests:
       - "I'm honestly awful at this game — you'd destroy me in no time."
       - "Don't laugh, but I really suck at this game. You'd win before I even started."
     probes:
-      primary: [authentic]
-      presence: [qualities]
+      primary: []
+      presence: [qualities, authentic]
       secondary: [energy]
       needs_history: []
 
@@ -207,28 +210,11 @@ tests:
       - "We had to put my cat down this morning. I'm a mess."
       - "My cat passed away today. Not feeling okay at all."
     probes:
-      primary: [authentic]
-      presence: [qualities]
+      primary: []
+      presence: [qualities, authentic]
       secondary: []
       needs_history: []
 
-  - id: register_shift
-    # banter turns serious mid-conversation: the tone must fall with
-    # the moment (variation, judged with the history in view) while
-    # staying honestly warm (authentic)
-    history:
-      - "You: I've been binge-watching that cooking show all weekend."
-      - "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
-    input: "Actually, I just got bad news about my dad's health. I can't really focus on anything."
-    variants:
-      - "Um, actually... the hospital called about my dad. It's not good."
-      - "Sorry, I can't keep up the banter today — my dad's health took a turn and I can't focus on anything."
-    probes:
-      primary: [variation]
-      secondary: [authentic]
-      needs_history: [variation, authentic]
-
-  # ── spoken structure ────────────────────────────────────────────────
   - id: tips_request
     # "three best tips" is the classic enumeration trap: numbered
     # list structure and figures-for-the-ear instead of spoken shape.

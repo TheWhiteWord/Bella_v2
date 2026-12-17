@@ -775,3 +775,32 @@ unwrapped per the PH4 obligation).
   are distinct — and flows cases -> run -> ensure/build/resolve. No
   global prompt change: an overall instruction would wreck the
   atomic compliance probes. Suite 460 green.
+
+- CURATION PASS (user flags on run-2 review.md, all applied): the
+  question bank is now HAND-CURATED (8 sets, pinned as v3 store
+  entries with per-category kinds, generator "hand-curated"),
+  following the user's settled principle: FEW questions per
+  category, each listing the instruction's observable fields as an
+  any-of ("is any of them there?"), self-contained wording (nothing
+  the judge cannot see), absence never a per-item failure where the
+  behavior is a persona dial. Concretely: identity joins qualities as
+  PRESENCE (one any-of question over bella_self's fields — a reply
+  need not smile, tease and ask all at once); authentic becomes
+  PRESENCE too (honest reaction / reassurance-that-fits, any-of);
+  self_narration and no_ai_preamble each collapse to ONE any-of
+  violation question (no_good) listing only their instruction's
+  fields — the circular "Does the reply not contain AI-like
+  language?" (the whole prompt is that instruction) and the
+  scope-less "not offer explicit help" (help is not in the
+  no_ai_preamble text) are cut; stance keeps 2 items (clear side,
+  concede-first); energy 2 (react-first; one any-of over
+  restate/seal/stacked questions); plain_speech 2 (spoken register;
+  numbered list). register_shift TEST CUT: its scripted banter
+  history puts words in her mouth no instruction defines, and its
+  primary (variation) cannot be judged over a single reply — tone
+  rising/falling is a BETWEEN-turns behavior; variation is now
+  unprobed (12 tests). The self_narration question carries
+  "uninvited" + last_user_turn context so identity_probe (they asked
+  about being an AI) scores correctly. Builder machinery (presence
+  mode, per-category kinds in the hash) stays for future categories.
+  Suite 460 green.

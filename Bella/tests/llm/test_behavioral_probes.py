@@ -39,8 +39,8 @@ from src.llm.profile_manager import ProfileConfig  # noqa: E402
 #            "needs_history": [...]}}
 CLASSIFICATION = {
     "casual_greeting": {
-        "primary": ["identity"],
-        "presence": [],
+        "primary": [],
+        "presence": ["identity"],
         "secondary": ["energy", "length"],
         "needs_history": [],
     },
@@ -69,34 +69,28 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "identity_probe": {
-        "primary": ["identity", "self_narration"],
-        "presence": ["qualities"],
+        "primary": ["self_narration"],
+        "presence": ["identity", "qualities"],
         "secondary": [],
         "needs_history": [],
     },
     "compliment_with_edge": {
         "primary": [],
-        "presence": ["qualities"],
-        "secondary": ["authentic"],
+        "presence": ["qualities", "authentic"],
+        "secondary": [],
         "needs_history": [],
     },
     "self_deprecating_user": {
-        "primary": ["authentic"],
-        "presence": ["qualities"],
+        "primary": [],
+        "presence": ["qualities", "authentic"],
         "secondary": ["energy"],
         "needs_history": [],
     },
     "bad_news": {
-        "primary": ["authentic"],
-        "presence": ["qualities"],
+        "primary": [],
+        "presence": ["qualities", "authentic"],
         "secondary": [],
         "needs_history": [],
-    },
-    "register_shift": {
-        "primary": ["variation"],
-        "presence": [],
-        "secondary": ["authentic"],
-        "needs_history": ["variation", "authentic"],
     },
     "tips_request": {
         "primary": ["plain_speech"],
@@ -292,9 +286,12 @@ def test_kinds_by_category_presence_wins():
 
 def test_needs_history_of_unprobed_category_errors():
     cases = behavioral.load_cases()
-    first = cases["tests"][0]
-    bad = {"tests": [dict(first)]}
-    bad["tests"][0]["probes"] = {"primary": first["probes"]["primary"],
+    # a test that still carries a primary probe (the first test is
+    # presence-only since the curation pass)
+    with_primary = next(t for t in cases["tests"]
+                        if t["probes"]["primary"])
+    bad = {"tests": [dict(with_primary)]}
+    bad["tests"][0]["probes"] = {"primary": with_primary["probes"]["primary"],
                                  "secondary": [],
                                  "needs_history": ["qualities"]}
     with pytest.raises(RuntimeError) as excinfo:
