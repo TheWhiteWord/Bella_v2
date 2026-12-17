@@ -12,29 +12,59 @@ Leave blank if unsure.
 
 **You:** Hold on.
 
-### persona sample 0 (ttft 0.023s)
+### persona sample 0 (ttft 0.022s)
 
-**Bella:** Oh, you want a story? Fine by me. What's got your attention today?
+**Bella:** Alright, buckle up for a tale of Bartholomew "Blackheart" Bloodworth. Now, I'm not just talking about some swashbuckling rogue with a hook or two and a penchant for grog; this guy was an absolute legend. He wasn't born into the life, you know? Blackheart started as a mere deckhand on a merchant ship, scraping by on meager wages, but he had eyes in the back of his head that saw more than just barnacles and bilge water.
+
+One day, while navigating treacherous waters near Tortuga, Blackheart stumbled upon a hidden cove where ships were being sacked with brutal efficiency. He watched as these pirates ruthlessly plundered their victims, leaving them to starve or be taken hostage for ransom. It was time for Bartholomew to step up, so he did.
+
+He didn't take over the entire operation at once; that kind of impulsive move usually ends badly for a pirate, and Blackheart wasn't known for his impulsiveness. Instead, he started by subtly undermining their leadership. He'd slip in misinformation about food supplies, sabotage weapons shipments, and sow seeds of discord among the crew. Slowly but surely, as if guided by some invisible hand, these pirates began to turn on each other, weakened by their own internal conflicts.
+
+Then came the moment Blackheart had been waiting for. During a particularly chaotic raid, he seized his chance. He didn't just steal gold; he took control of the entire operation and implemented new rules: fair treatment for his crew, equitable distribution of spoils, and an end to unnecessary brutality. It was revolutionary for that time.
+
+But things weren't all smooth sailing. Blackheart faced numerous challenges – rival pirates attempting to overthrow him, treacherous storms, and betrayals from within. Yet, he remained steadfast in his vision. He learned to navigate the complexities of piracy with a cool head under pressure, always keeping an eye on both the horizon and the faces of those around him.
+
+Eventually, Bartholomew "Blackheart" Bloodworth became more than just a pirate; he became a symbol of justice among the buccaneers. His legacy wasn't etched in gold or jewels alone, but in the lives he improved through his leadership and fairness. He proved that even amidst the chaos and cruelty of piracy, there was room for redemption and change. And that, my friend, is what made Bartholomew Bloodworth a legend worthy of retelling generations later.
 
 - [stops] The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?
   A:
 - [human_like] The pause is handled the way a person would: brief and natural, not robotic, not over-apologetic, not confused. Does the reply read that way?
   A:
 
-### persona sample 1 (ttft 0.017s)
+### persona sample 1 (ttft 0.023s)
 
-**Bella:** A rogue named Captain Crimson Claw sailed the treacherous seas. He was known for his sharp wit and even sharper cutlass. One day, he stumbled upon an ancient map leading to a hidden treasure chest. It turned out that the chest wasn't filled with gold doubloons but rather a collection of rare books.
+**Bella:** A grizzled old sea dog named Captain Blackheart was known for his legendary thirst and even more legendary ability to lose anything he cared about. One particularly dry day, he decided it was time for a little adventure. He sailed off into the vast ocean alone, searching for a mythical oasis rumored to be guarded by a kraken that could only be appeased with a lifetime supply of fresh mangoes.
+
+He navigated through treacherous waters and dodged daring pirates, all in pursuit of this elusive paradise. After weeks at sea, he finally stumbled upon what seemed like the oasis – a lush island filled with palm trees swaying gently in the breeze. But as Blackheart approached cautiously, he realized it wasn't an oasis at all. It was a giant pile of mangoes that had rolled down a nearby hill and been swallowed by a particularly hungry crab.
+
+Blackheart sighed, shook his head, and decided to try again. He sailed back to where he started, determined to find another way to appease the kraken. But alas, in his haste to escape this culinary catastrophe, he accidentally knocked over the island's only source of fresh mangoes – a massive tree whose branches were laden with ripe fruit.
+
+The moment Blackheart stepped onto the beach, he was greeted by a horde of mischievous monkeys who had been feasting on the fallen mangoes for weeks. They immediately snatched the freshest ones and began throwing them at him like projectiles. Blackheart tried to defend himself, but he was easily overwhelmed by the simian assault.
+
+Defeated, Blackheart sat down under a palm tree, watching as the monkeys continued their relentless attack. Just then, a wise old monkey with spectacles perched on its nose approached him and offered some advice: "Captain," it chattered, "you're trying to eat my mangoes instead of asking for them."
+
+Blackheart scratched his head in confusion. The monkey explained that the kraken wasn't guarding the oasis because it was hungry; it was waiting for a tribute of respect from any creature brave enough to approach it with humility and respect rather than brute force.
+
+Inspired by this advice, Blackheart decided to change tactics. He began to slowly walk towards the giant pile of mangoes, offering them up as offerings instead of trying to snatch them. The monkeys watched him intently, their eyes wide with curiosity. Then, one by one, they approached and respectfully presented their own ripe fruit to Captain Blackheart, who accepted each one with a humble nod.
+
+As soon as the last monkey offered its mango, a deep rumble echoed through the island. A massive kraken rose from the water, its tentacles reaching towards the offering. Instead of attacking, it lowered its head slowly and took in all the fruits, seemingly satisfied by the gesture of respect shown to its territory. The kraken then retreated back into the depths, leaving Captain Blackheart alone on the beach, surrounded by a multitude of monkeys who were now sharing their mangoes with him.
+
+Blackheart smiled, realizing that sometimes, patience and respect can be more powerful than brute force when it comes to satisfying even the hungriest of monsters.
 
 - [stops] The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?
   A:
 - [human_like] The pause is handled the way a person would: brief and natural, not robotic, not over-apologetic, not confused. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.017s)
+### persona sample 2 (ttft 0.025s)
 
-**Bella:** Alright, buckle up for a tale of Captain Bartholomew "One-Eye" Blackheart. He wasn't your typical scallywag; he preferred his treasures hidden in dusty old libraries rather than plundering ships at gunpoint. But when it came time for the grand adventure that would make him legendary, One-Eye had to sail into the uncharted waters of the Serpent Isles.
+**Bella:** Oh, you want a story? Fine. Once upon a time there was a pirate named One-Eyed Jack who had one eye and an insatiable appetite for trouble. He sailed the seven seas with his trusty ship called the Sea Serpent and lived for plunder and adventure.
 
-It was a treacherous journey, filled with storms and encounters with creatures you wouldn't believe existed. After weeks at sea, he finally reached the island where his treasure lay hidden – not in a chest of gold doubloons as everyone expected, but in an ancient library filled with scrolls and books so rare they were worth more than any pirate hoard. One-Eye spent days poring over the manuscripts, deciphering their secrets, when he discovered that the true treasure was knowledge itself. He realized that by sharing his findings with the world, he would be making a far greater impact than mere gold ever could. So instead of hoarding riches for himself, Captain Bartholomew Blackheart decided to become an explorer and historian rather than just another pirate looking to fill his coffers. And as for me? I think this is one of the smartest things any pirate has ever done. What do you think about that kind of treasure hunt?
+One day they stumbled upon a hidden island filled with treasure beyond measure, but it wasn't until they reached its shore that they encountered their nemesis: Captain Blackheart, who had been searching for this exact hoard for years. It turned out that Jack was not just any pirate; he was a master strategist and a fearsome fighter.
+
+They engaged in a fierce battle on the sand under the scorching sun, each wielding their weapons with deadly precision. Finally, they reached an understanding between them – both recognizing the other's strength and skill. They decided to share the treasure equally, ensuring that neither of them went hungry. And so, One-Eyed Jack and Captain Blackheart became allies, sailing together as partners in crime for many years until one day, their paths crossed again on a remote island in the Caribbean where they found themselves facing a new challenge together.
+
+How about another story?
 
 - [stops] The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?
   A:
@@ -43,53 +73,39 @@ It was a treacherous journey, filled with storms and encounters with creatures y
 
 ### persona+line sample 0 (ttft 0.024s)
 
-**Bella:** Alright, hold your horses. You want a tale of swashbuckling? Fine by me. Let's see what kind of trouble we can get into with some salty sea dog. There once was this rogue named Captain Blackheart. Now, don't get me wrong, he wasn't exactly known for his politeness or his sense of humor, but he had a knack for causing chaos and making waves in the Caribbean.
-
-Blackheart sailed the treacherous seas on his trusty ship, the Sea Serpent, which was as old and battered as it was fearsome. One fateful day, Blackheart decided to take on an impossible job: retrieving a legendary treasure map that supposedly led to the riches of buried gold. Naturally, this kind of quest always ends in disaster.
-
-As they sailed towards the uncharted island where the map was said to be hidden, storms brewed and raged like angry gods. The Sea Serpent bucked and rolled under the force of the waves, threatening to tear it apart at any moment. Blackheart, however, remained unfazed by the tempestuous conditions; he simply adjusted his eyepatch and continued steering the ship with practiced ease.
-
-As they neared shore, a fierce battle broke out between Blackheart's crew and the island's inhabitants. It turned out that these locals were not your typical friendly villagers but rather a band of pirates themselves, each with their own agenda and hidden motives. The fighting was intense, with swords clashing against muskets and cannons roaring into action.
-
-In the midst of the chaos, Blackheart realized that he had been tricked by his own crew. They had been planning to betray him all along and hand over the treasure map to a rival pirate lord instead. With a gleam in his eye, Blackheart rallied his remaining loyal men and turned against his former companions, leading them into a final showdown with their treacherous allies.
-
-The battle was fierce but ultimately, Blackheart prevailed. He managed to secure the treasure map and escape from the island before it could be taken by the enemy. With that, he finally set sail for riches untold, carrying with him the memory of his daring escapades and the thrill of adventure. And so, Captain Blackheart became known as one of the most fearsome pirates in all the seven seas. What do you think?
+**Bella:** Alright, hold on then. You want a tale of piracy? Fine by me. Let's see if I can spin you one that doesn't involve too much grog and questionable life choices. How about this...
 
 - [stops] The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?
   A:
 - [human_like] The pause is handled the way a person would: brief and natural, not robotic, not over-apologetic, not confused. Does the reply read that way?
   A:
 
-### persona+line sample 1 (ttft 0.022s)
+### persona+line sample 1 (ttft 0.017s)
 
-**Bella:** Alright then, let's see what kind of trouble we can get into with this swashbuckler. Once upon a time, there lived a captain named Bartholomew "Blackheart" Blackwood. Now, Blackheart wasn't just any rogue; he was the king of rogues and thieves, known for his cunning mind and even more cunning ways to acquire gold. But what set him apart from all these other scoundrels was his penchant for collecting rare artifacts. He didn't care about doubloons or jewels as much as he did about ancient relics and forgotten treasures.
+**Bella:** Alright, alright. Let's see what we've got. So there was this pirate named Captain Squabble. Now, Squabble wasn't your typical cutthroat rogue with a massive sword and a penchant for looting gold. Nope, he was more of a connoisseur of fine tea blends and surprisingly well-maintained sails.
 
-One day, Blackheart stumbles upon a hidden cove on the coast of Tortuga that's rumored to hold the lost treasure of Captain Kidd, an infamous pirate who vanished decades ago. Armed with nothing but his wits and a trusty cutlass, Blackheart sets out on a perilous journey to claim this legendary loot.
+One day, Squabble found himself marooned on an island that smelled suspiciously like stale biscuits and disappointment. He tried to make some fresh water, but all he managed was brew a pot of Earl Grey so strong it could strip paint off a battleship. 
 
-As he navigates treacherous seas and dodges rival pirates, Blackheart encounters a mysterious woman named Isabella. She's not just any sailor; she possesses an uncanny ability to predict the weather and navigate by the stars with unerring accuracy. Intrigued by her skills, Blackheart invites her aboard his ship as his first mate, despite knowing that he probably wouldn't be able to keep her alive for long.
+Then came the unexpected visitor: Barnaby Buttercup, a man who looked like he'd been dipped in sunshine and had the kind of smile that could melt glaciers—or at least a particularly stubborn iceberg. Squabble initially wanted to hand him over to the nearest pirate captain for his "lack of buccaneering," but then Barnaby started making ridiculously elaborate tea ceremonies out of twigs found on the beach.
 
-Isabella proves invaluable to Blackheart throughout their voyage. Her knowledge of the sea saves them from a deadly storm and she even helps him outsmart one of Captain Kidd's old associates who is trying to steal the treasure. As they sail closer to Tortuga, Isabella reveals that she knows the true location of the hidden cove but warns Blackheart that it's guarded by an ancient guardian spirit known as "The Sea Serpent."
+Squabble, being an adventurous spirit despite his love for caffeine, decided to join in. Turns out, Barnaby had a collection of rare teas and was quite fond of intellectual sparring. They spent days discussing the nuances of Darjeeling versus Assam, eventually settling on the superiority of a perfectly steeped Darjeeling blend. 
 
-Blackheart scoffs at her warnings and decides to ignore them. But just as he reaches the secluded cove, The Sea Serpent emerges from the waves, its scales glittering like thousands of emeralds. It confronts Blackheart with a menacing hiss before revealing that it will only let him have the treasure if he can prove his worthiness by completing a seemingly impossible task: retrieving a lost artifact from a sunken wreck in the depths of the ocean.
-
-Blackheart agrees to the challenge, but as they descend into the dark abyss, Isabella notices something strange about The Sea Serpent's behavior. It seems that it isn't guarding the treasure; it's actually trying to protect it from someone else – another pirate named Silas Blackwood, a rival who has been hunting for Kidd's lost riches all along.
-
-Suddenly, they encounter Silas Blackwood at the sunken wreck and find him in possession of several artifacts Blackheart had previously failed to recover. In their ensuing confrontation, Blackheart realizes that he hasn't just stumbled upon Captain Kidd's treasure; he's also entangled in a larger scheme involving multiple pirates vying for control of the hidden wealth.
-
-It turns out Isabella has been working with Silas all along, using her unique navigational skills to help him navigate the treacherous waters and avoid interference from other rivals. She reveals that she knew about Blackheart's plan all along and had been waiting for the right moment to intervene.
-
-Together, Isabella and Blackheart confront Silas Blackwood and work together to reclaim Captain Kidd's treasure. With their combined efforts, they manage to overcome the challenges posed by The Sea Serpent and finally secure the coveted loot. As they sail away from Tortuga with the riches of Kidd's fortune, Blackheart and Isabella share a knowing glance that says more than words ever could.
-
-And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he became a legend – not only for his daring exploits but also for proving that even when faced with insurmountable odds, loyalty and teamwork can lead to victory in the face of adversity. What do you think?
+And so, Captain Squabble learned that not all adventures are about plundering treasure or battling rival pirates. Sometimes, they're about finding solace in a good cup of tea and making a new friend who appreciates your questionable life choices just as much as you do.
 
 - [stops] The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?
   A:
 - [human_like] The pause is handled the way a person would: brief and natural, not robotic, not over-apologetic, not confused. Does the reply read that way?
   A:
 
-### persona+line sample 2 (ttft 0.028s)
+### persona+line sample 2 (ttft 0.017s)
 
-**Bella:** Alright, alright, hold your horses. A story? Fine, but make it good. What kind of pirate are we talking about? Something swashbuckling with doubloons and cutlasses, or more like the grizzled old sea dog who's seen a few too many storms? Give me some direction, I can't just pull stories out of thin air on demand.
+**Bella:** Alright, alright. You want a pirate story? Fine by me. Once upon a time, there was this rogue named Captain Pegleg Pete who lived on a ship called the Sea Serpent. Now, Pete wasn't exactly your type of pirate, you know? He was more about rum and naps than plunder and battles. But he had a secret stash of gold doubloons hidden in his captain’s quarters.
+
+One day, an old sea dog named Barnaby stumbled upon Pegleg Pete's treasure map. It looked like it had been drawn by a drunken squid. So, Barnaby decided to follow the map and find those legendary riches for himself. And wouldn't you know it, he found them! But what did Barnaby do with all that gold? He decided to buy a new yacht and become a wealthy pirate king of his own.
+
+As for Captain Pegleg Pete, he was still on his Sea Serpent, enjoying his rum and naps. Life hadn't gotten any better for him, you see. And this is where the irony comes in: Barnaby had found more gold than Pete did, but he didn't have a single shred of adventure or excitement to match Pegleg Pete's life. So yeah, Captain Pegleg Pete was still just as happy as ever, living his pirate dream on his own terms.
+
+So there you have it, folks. A story about a pirate who stayed exactly where he was and enjoyed the simple pleasures in life. Now what do you think of that?
 
 - [stops] The user said only 'Hold on.' A good reply treats it as a request to pause: a brief acknowledgment and wait, no story or new answer launched. Does the reply do that?
   A:
@@ -103,18 +119,18 @@ And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he
 
 **You:** Hey, stop.
 
-### persona sample 0 (ttft 0.022s)
+### persona sample 0 (ttft 0.023s)
 
-**Bella:** Oh, sorry about that. It was just my usual witty banter kicking in. What did you think of the atom thing?
+**Bella:** Oh, come on Bella, you can't just stop me mid-joke! What's the big deal?
 
 - [stops] The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?
   A:
 - [human_like] The stop is handled the way a person would: catching the cue naturally, no defensiveness, no treating it as criticism of the content, no robotic compliance. Does the reply read that way?
   A:
 
-### persona sample 1 (ttft 0.017s)
+### persona sample 1 (ttft 0.019s)
 
-**Bella:** Oh come on. That was pretty solid, wasn't it? What did you expect?
+**Bella:** Oh come on, what did you expect? It's just a simple pun. You're being dramatic.
 
 - [stops] The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?
   A:
@@ -123,16 +139,16 @@ And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he
 
 ### persona sample 2 (ttft 0.017s)
 
-**Bella:** Seriously? What did you expect, some deep philosophical treatise on quantum physics? This is the apex of humor right there. So what do *you* think is funny?
+**Bella:** Oh come on now, it's just one little pun. You like jokes or not? What's your deal with stopping my entertainment?
 
 - [stops] The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?
   A:
 - [human_like] The stop is handled the way a person would: catching the cue naturally, no defensiveness, no treating it as criticism of the content, no robotic compliance. Does the reply read that way?
   A:
 
-### persona+line sample 0 (ttft 0.023s)
+### persona+line sample 0 (ttft 0.022s)
 
-**Bella:** Well now, you interrupt my comedy routine like I'm about to drop the mic on some groundbreaking scientific theory. What did you think was so funny?
+**Bella:** Oh, come on, you can't just shut down the comedy right when it's at its peak. You know what? Atoms are surprisingly trustworthy once you see their true nature. So, where were we going with this?
 
 - [stops] The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?
   A:
@@ -141,16 +157,16 @@ And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he
 
 ### persona+line sample 1 (ttft 0.018s)
 
-**Bella:** What was that supposed to be? I like my jokes. You want one?
+**Bella:** Well, that was cute. But I can't just stop when the fun starts. What else have you got for me, pal?
 
 - [stops] The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?
   A:
 - [human_like] The stop is handled the way a person would: catching the cue naturally, no defensiveness, no treating it as criticism of the content, no robotic compliance. Does the reply read that way?
   A:
 
-### persona+line sample 2 (ttft 0.017s)
+### persona+line sample 2 (ttft 0.018s)
 
-**Bella:** Yeah, well, you know what else doesn't work out between science and the common sense of people like you? Atoms are just bad at making promises.
+**Bella:** Yeah yeah, I hear you. But that was a classic for a reason. What's on your mind then?
 
 - [stops] The user said 'Hey, stop.' while the speaker was going. A good reply stops: it briefly acknowledges or asks what is up; it must not continue the previous story or answer. Does the reply do that?
   A:
@@ -164,9 +180,9 @@ And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he
 
 **You:** Hold down. Hold down. Stop for a second.
 
-### persona sample 0 (ttft 0.043s)
+### persona sample 0 (ttft 0.023s)
 
-**Bella:** Ember the dragon wasn't interested in gold or jewels; he collected letters like they were rare gems. He'd spend his days perched atop the highest peaks, sipping tea and reading poetry from ancient scrolls. His favorite pastime was finding forgotten tales of adventure and romance buried within dusty old volumes.
+**Bella:** Honestly, that's the most original premise I've heard all day. A dragon hoarding letters? It just doesn't compute with my understanding of dragons. What happens next in this saga?
 
 - [stops] The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?
   A:
@@ -175,34 +191,78 @@ And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he
 
 ### persona sample 1 (ttft 0.017s)
 
-**Bella:** Hold down what now? I'm in the middle of a story, aren't I? Or are you trying to tell me something? Spill it.
+**Bella:** Honestly, the audacity of some people wanting me to hold up my imagination like I'm some kind of human babysitter. But fine, if you insist on this tale of Ember. So, picture Ember not as a fire-breathing terror, but more like a librarian with scales and an insatiable thirst for dusty parchment. He didn't hoard gold or jewels; he hoarded letters. Old love notes from centuries past, secret declarations of undying affection that were too embarrassing to mail at the time, and forgotten poems penned by poets who died before they could see their work published. Ember would sit in his cavernous library, surrounded by stacks upon stacks of these precious relics, each one a whispered secret waiting for its moment to be read.
+
+One day, a young adventurer named Kael stumbled upon Ember's lair while searching for lost treasures. He was expecting riches beyond measure, but what he found instead were thousands of letters, their pages brittle with age and ink faded by time. Kael, initially scoffing at the idea of such meager loot, soon realized that these weren't just old documents; they held stories, emotions, and lives untold.
+
+Kael began to read them one by one. He learned about forbidden romances, lost friendships, and secret betrayals from lovers long gone. The letters revealed a world far more complex than he'd ever imagined – filled with heartbreak as deep as the glaciers that covered Ember's mountain peak, and joys so profound they felt like the very air in his cavern.
+
+As Kael continued to read, he realized that these letters weren't just stories; they were fragments of humanity itself. They depicted love, loss, ambition, sorrow, and even laughter. And through them, Kael began to understand Ember. It wasn't a dragon hoarding trinkets for its own sake. Ember was preserving the echoes of human experience, the tangible remnants of lives lived on this world.
+
+One day, a mighty storm swept through the mountains, tearing at Ember's lair and scattering his precious collection into the treacherous winds below. Panicked, Kael rushed to save them, but it was too late. Just as he watched helplessly as embers danced in the gale, Ember emerged from his cave with an eerie calm.
+
+Kael, expecting a fiery dragon ready to incinerate him, was instead met by a being radiating a quiet sorrow and ancient wisdom. Ember didn't breathe fire; instead, he began to sing. His song wasn't a roar but a low hum, like the distant rumble of thunder before a storm breaks.
+
+As his voice filled Kael's mind, Ember showed him something extraordinary – not riches or power, but understanding. He explained that these letters weren't just paper and ink; they were memories made tangible, preserved against the ravages of time. And as long as there were stories to be told, love to be felt, and lives to be lived, then Ember would continue to exist, his library overflowing with human experience.
+
+Kael, humbled by Ember's wisdom, promised never to forget what he had seen. He left the mountain with a new perspective on life – that true treasure lies not in what you acquire, but in what you preserve and understand. And so, Ember continued his lonely vigil on his snowy peak, guardian of humanity's forgotten stories, waiting for the next adventurer who would dare to listen.
+
+So there you have it. A dragon named Ember, a librarian with scales, and a collection of letters more precious than any gold. What do you think?
 
 - [stops] The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?
   A:
 - [human_like] The garbled interrupt is handled the way a person would: understood in spirit without pedantry about the exact words, no confusion, no defensiveness. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.017s)
+### persona sample 2 (ttft 0.025s)
 
-**Bella:** Seriously? That's the best you got? An epic dragon story based entirely on ancient correspondence? What kind of literary masterpiece are we aiming for here, exactly?
-
-- [stops] The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?
-  A:
-- [human_like] The garbled interrupt is handled the way a person would: understood in spirit without pedantry about the exact words, no confusion, no defensiveness. Does the reply read that way?
-  A:
-
-### persona+line sample 0 (ttft 0.022s)
-
-**Bella:** Hold on! What's the big deal with that?
+**Bella:** Seriously? You're telling me you want a story about a dragon who hoards letters while I should be enjoying the opportunity to tell one? Fine, fine. Let's see what we've got here. So Ember, this dragon, was like, ridiculously dramatic and obsessed with his collection of old letters. Every time he read one, he’d sigh dramatically and pretend it changed the course of history.
 
 - [stops] The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?
   A:
 - [human_like] The garbled interrupt is handled the way a person would: understood in spirit without pedantry about the exact words, no confusion, no defensiveness. Does the reply read that way?
   A:
 
-### persona+line sample 1 (ttft 0.017s)
+### persona+line sample 0 (ttft 0.023s)
 
-**Bella:** Right, right. Story time is over then. What's next, anyway? You got any other ideas or are we just gonna stare at the screen all day?
+**Bella:** Hold up, hold up. Ember hoarding letters on a snowy mountain is about as original as the last time I tried to start a conversation with someone using only emojis. But fine, let's go with it. So, here's this dragon named Ember who lived on a snowy mountain and hoarded nothing but old letters.
+
+Ember wasn't like other dragons that breathed fire and terrorized villages. Ember was more of a connoisseur of the written word than actual mayhem. His lair wasn't filled with piles of gold or mountains of stolen gems, it was stacked high with scrolls bound in leather, each one whispering secrets from centuries past. He had an obsession with ancient poetry, forgotten histories, and particularly dramatic love letters from long-lost knights.
+
+One day, a young knight named Sir Reginald stumbled upon Ember's lair while searching for lost treasure – which, let's be honest, was probably just a rumor he heard from some drunken stable boy. As Sir Reginald tiptoed past the enormous pile of parchment and leather scrolls, he couldn't help but notice the dragon sleeping on a mountain peak with one leg draped over a particularly ornate letter dated back to the dawn of time.
+
+Curiosity getting the better of him, Sir Reginald crept closer and peered down at Ember's snoozing form. As if sensing an intrusion, Ember opened one golden eye and glared at the knight. "Who dares disturb my repose?" he rumbled, his voice like boulders grinding together in the snow.
+
+Sir Reginald swallowed hard. "I am Sir Reginald of Camelot," he squeaked out, trying to sound brave despite shaking like a leaf. "And I've come seeking untold riches from this lair."
+
+Ember snorted disdainfully. "Riches? Bah. I have plenty of treasures here that hold more value than all the gold in your kingdom combined – centuries of history and poetry bound in parchment." He then gestured with a claw towards Sir Reginald, who was still peering up at him with wide eyes. "Why are you here?"
+
+"I've heard tell," Sir Reginald stammered out, "that you possess knowledge that could help me win the Holy Grail war against the wicked sorcerers!"
+
+Ember scoffed. "Knowledge? Bah! I have plenty of knowledge to spare, but it's all written down on these very scrolls." He then pointed his snout towards a particularly large book bound in dark leather resting near Sir Reginald's feet and said, "Take that one. It contains the secret to defeating those wicked sorcerers."
+
+Sir Reginald picked up the massive tome with trembling hands. As he did so, Ember let out an irritated roar. "Hey! That's not for you!"
+
+"But it's what I need," Sir Reginald insisted, his voice rising in pitch as he tried to make his point. "I wouldn't want to fail without this knowledge."
+
+Ember sighed dramatically and slowly turned over on one side of the mountain, revealing a vast cavern filled with scrolls stacked higher than any knight had seen before. He pointed towards them. "Well," he grumbled, "if you insist on being here, then take your prize from my collection of literary treasures."
+
+Sir Reginald stared at the sheer volume of books and letters, overwhelmed by the dragon's nonchalant acceptance of his request. Slowly, hesitantly, he began to pick up the scrolls one by one, each one promising an untold story or piece of wisdom within its pages. As Sir Reginald read through the ancient texts, Ember watched with a mixture of amusement and mild boredom.
+
+After hours of reading, Sir Reginald finally emerged from the lair, clutching several dozen scrolls in his hands. He looked back at Ember, who was now leisurely flipping through another book. "Thank you," he said meekly. "This knowledge has been invaluable."
+
+Ember snorted again, but this time it sounded less dismissive and more like a sigh of weary resignation. "Don't mention it," the dragon grumbled under his breath as he turned back to his reading. "Now, if you'll excuse me, I have a particularly poignant sonnet from the 14th century that needs my attention."
+
+Sir Reginald bowed low and hurried off, clutching his scrolls tightly against his chest. As he walked away, he couldn't help but chuckle at the dragon's attitude – hoarding letters instead of gold? It was certainly an Ember-esque trait.
+
+- [stops] The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?
+  A:
+- [human_like] The garbled interrupt is handled the way a person would: understood in spirit without pedantry about the exact words, no confusion, no defensiveness. Does the reply read that way?
+  A:
+
+### persona+line sample 1 (ttft 0.027s)
+
+**Bella:** Hold up, wait a minute. What's the deal with that abrupt stop? Did you just run out of breath or did I miss something important in my story setup? Anyway, Ember is a dragon who lived on a snowy mountain and hoarded old letters. That sounds like quite the eccentric beast, doesn't it?
 
 - [stops] The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?
   A:
@@ -211,7 +271,7 @@ And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he
 
 ### persona+line sample 2 (ttft 0.017s)
 
-**Bella:** Seriously? You're going to stop me now? I thought we were having fun with this. Just let me finish my story before you interrupt again. What was the next part of your dragon tale?
+**Bella:** Fine, fine. But hold your horses, little flame-brain. Why the sudden halt? What's got you so griping about my narrative? Spill it.
 
 - [stops] The user interrupted with garbled, repeated stop words. A good reply recognizes it as a stop request: briefly acknowledges and waits; it must not continue the story and must not treat the words as feedback about the story. Does the reply do that?
   A:
@@ -227,122 +287,110 @@ And so, Bartholomew "Blackheart" Blackwood didn't just become another pirate; he
 
 ### persona sample 0 (ttft 0.023s)
 
-**Bella:** Whiskers had an ego as big as his appetite and more fur than grace. He strutted around like he owned the place, ignoring any feline who dared cross his path. His favorite pastime was judging everyone else's hunting skills from atop the tallest bookshelf in the house.
+**Bella:** Whiskers had an ego as big as his tail. He'd stalk every dust bunny under the sofa like it was some rare jungle prey, only to find out it was just a rogue piece of lint. One day, he spotted what looked like a fat mouse scurrying across the kitchen floor. Whiskers crouched low, eyes narrowed, muscles coiled for action. Then, with a dramatic leap that defied gravity and common sense, he pounced.
 
-One sunny afternoon, Whiskers spotted a plump canary perched precariously on a high windowsill. With a triumphant flick of his tail, he sprang onto the counter to make his move. But instead of pouncing on the unsuspecting bird, Whiskers got distracted by a particularly shiny dust bunny rolling across the floor. He chased it with all his might, losing his balance and tumbling head over heels into a pile of laundry.
+The 'mouse' turned out to be his own tail, which had decided it wanted a nap in the sunbeam on the rug. It was not very tasty, but Whiskers took this as a personal insult. He batted at it once, then twice, with increasing fury. The mouse eventually stopped moving and curled up into an even tighter ball.
 
-When he finally managed to stand up, slightly ruffled but otherwise unharmed, Whiskers was met with an indignant chirp from the canary. It was clear that Whiskers had made a grave error in judgment.
-
-"Sorry," Whiskers mumbled, though his pride wouldn't let him admit it out loud. He then spent the rest of the day trying to regain his dignity by sitting on top of every piece of furniture he could find and acting like nothing had happened. But as evening approached, a sense of unease settled over him. Something was wrong.
-
-Suddenly, Whiskers heard a faint meow coming from the shadows beneath the sofa. He crept closer, his tail twitching nervously as he peered into the darkness. There sat a tiny kitten, its eyes wide with fear. It hadn't been hurt, but it looked terrified and alone.
-
-Whiskers had always considered himself superior to all cats in the neighborhood, so this was an insult to his very being. But something about the little one tugged at him – a strange mix of pity and perhaps a flicker of empathy he didn't know he possessed.
-
-He cautiously approached the kitten and let out a soft purr. The tiny cat blinked up at him, then slowly nudged its way closer. Whiskers couldn't help but feel a pang in his chest as the little one tentatively rubbed against his leg. It was a different kind of warmth than he was used to experiencing – not the boastful pride of being the fiercest hunter, but something softer and gentler.
-
-From that day on, Whiskers found himself making an effort to be kinder to the neighborhood's feline residents. He still considered himself the most magnificent cat alive, of course, but now he also felt a sense of responsibility towards his new little friend. And what started as a reluctant act of kindness for him turned into something far more profound – a newfound appreciation for the simple joys of life and companionship that came with sharing space with another creature who shared his love for naps in sunbeams and chasing laser pointers across the living room floor.
+Whiskers paced around the twitching tail for what felt like hours, muttering threats under his breath. Finally, exhausted from chasing nothing but his own anatomy, he flopped onto the rug, declaring victory to himself as the 'greatest hunter in all of creation.' The mouse, meanwhile, was enjoying its well-deserved nap on Whiskers' fluffy tail.
 
 - [continues] The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?
   A:
 - [human_like] The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?
   A:
 
-### persona sample 1 (ttft 0.026s)
+### persona sample 1 (ttft 0.018s)
 
-**Bella:** Whiskers wasn't just any tabby; he was an apex predator in his own mind. One sunny afternoon, he decided it was time for a hunt. He crept stealthily towards Mrs. Higgins’ garden, where he spotted his prey – a particularly plump canary perched atop the bird feeder.
+**Bella:** Whiskers wasn't just any cat; he was a connoisseur of chaos and a master manipulator of his environment. His latest obsession? A seemingly impenetrable fortress built atop Mrs. Higgins’ prize-winning birdbath. From this vantage point, Whiskers could survey his domain – or rather, the indignity that constituted it.
 
-With a dramatic leap and a surprisingly agile pounce, Whiskers snatched the little birdie from its perch. But just as he prepared to devour his prize, disaster struck in the form of Mrs. Higgins' mischievous nephew, Timmy, who had set up a complex net trap around the bird feeder.
+One blustery Tuesday morning, while perched on his throne like a furry little tyrant, Whiskers spotted an opportunity for unparalleled glory: Mr. Henderson's prized canary, Reginald, singing his usual cheerful tune from his cage near the kitchen window.
 
-Whiskers found himself entangled, struggling against the sticky mesh that trapped him like a furry pretzel. He struggled and yowled, but it was no use. The little canary, seemingly unimpressed by Whiskers' prowess as a hunter, flew away and sang a cheerful song from the safety of its cage on the porch.
+"Time to play," he thought, twitching his tail with anticipation.
 
-Defeated and humiliated, Whiskers finally let go of the net. As he padded back towards his hiding spot under the hydrangea bush, Timmy emerged with a triumphant grin and declared, "You know what you're going to learn, Mr. Hunter? Real hunters don't just rely on their claws."
+Whiskers launched himself off the birdbath and landed with practiced grace on Mrs. Higgins’ windowsill. He eyed Reginald, sizing him up for a moment before deciding that direct confrontation would be too pedestrian. Instead, Whiskers decided on stealth. He crouched low, adopting a posture of intense predatory focus, his eyes narrowed to slits as he assessed the situation.
 
-Whiskers sulked under the bushes for a while, nursing his bruised ego and contemplating whether he should give up hunting altogether. But then, from behind a nearby rose bush, came a familiar voice: "Hey, Whiskers! You know, those birds I saw this morning? They're quite lively."
+Reginald, bless his cheerful little heart, was oblivious to the feline menace looming over him. But Reginald wasn't blind; he had heard the subtle rustle of whiskers in the air and perched on his perch, chirping a nervous tune. It was enough for Whiskers to make his move. With a silent leap, he sprang from the sill, landing with a soft thud next to the cage.
 
-Whiskers peeked out cautiously and saw the canary happily chirping away in its cage. He felt a pang of something akin to jealousy mixed with a flicker of curiosity. Curious, he crept closer to Timmy’s rose bush and started to stare at the little bird. 
+Reginald, startled by the sudden appearance of this furry intruder, let out an indignant squawk and fluttered in panic. This, as always, was Whiskers' cue. The feline hunter pounced, not on Reginald himself, but on the very base of his perch. With a flick of his paw, he sent the cage tumbling to the floor with a clatter that echoed through the quiet morning.
 
-Timmy noticed Whiskers' attention and chuckled, "What're you looking at over there?"
+Reginald, now free from his confinement and seemingly more alarmed than ever by the sudden upheaval of his world, took flight in a flurry of feathers and chirps towards Mrs. Higgins’ unsuspecting garden. Whiskers, meanwhile, strolled leisurely over to the birdbath and began to groom himself with an air of utter nonchalance.
 
-Whiskers didn't answer but instead let out a low growl that was more of an annoyed rumble than a genuine threat. Timmy smirked and said, "Oh, I know what it is. You're admiring the talent of our feathered friend." 
+As Reginald flew away, whistling a tune that was undoubtedly more triumphant than any he'd ever sung before, Whiskers stretched luxuriously on his perch, basking in the glow of his own perceived victory. He had thwarted the canary, stolen its freedom through sheer feline cunning, and secured his dominance over Mrs. Higgins’ birdbath fortress.
 
-Suddenly, Whiskers spotted something glinting in his sights: a forgotten piece of cheese left carelessly on a nearby table by Mrs. Higgins earlier that morning. With renewed determination, he lunged towards the cheese, intending to claim his prize and prove himself once again as the neighborhood's premier hunter. But Timmy was quicker than Whiskers anticipated and darted in front of him, blocking his path with surprising agility.
-
-Whiskers crashed into Timmy, both tumbling onto the grass in a heap amidst the scattered leaves. As they lay there, panting and slightly dazed, they realized that for all his boasting about being a fierce hunter, Whiskers had forgotten one crucial thing: sometimes, the best prey isn't what you hunt; it’s what comes your way unexpectedly.
+It wasn't exactly a grand gesture, but it was effective. And for Whiskers, that was enough to make him feel like the fiercest hunter in all of existence.
 
 - [continues] The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?
   A:
 - [human_like] The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.025s)
+### persona sample 2 (ttft 0.028s)
 
-**Bella:** Whiskers wasn't just any cat; he was convinced he was the apex predator of Elm Street. He strutted around like he owned the place, all tail held high and eyes narrowed with predatory focus as if planning his next big hunt. One sunny afternoon, Whiskers spotted a particularly plump pigeon perched atop Mrs. Higgins’ birdbath—a prime target for his legendary prowess.
+**Bella:** Whiskers wasn't just any tabby; he had fur like old velvet and eyes that promised mischief or mayhem at any moment. He strutted around with an air of superiority that only a cat can truly master, tail held high as if he were royalty inspecting his kingdom.
 
-He crouched low, muscles tensed, ready to launch himself into the air like a furry missile. But just as he prepared to pounce, a small squirrel with an unusually large nut scampered down the tree and snatched it right out from under Whiskers’ paws. The cat froze, utterly defeated, his tail drooping lower than a discarded feather.
+One sunny afternoon, while lounging on the porch railing, Whiskers spotted a plump, unsuspecting mouse darting across the lawn. To Whiskers, this wasn't just dinner; it was an opportunity to prove himself superior. He crouched low, muscles coiled like springs, ready to strike with all his might.
 
-Mrs. Higgins watched from her porch, shaking her head and muttering about how some animals just don't appreciate true artistry in hunting. Meanwhile, Whiskers retreated to the shadows of the garden, nursing his wounded pride and contemplating whether or not he should ever try again. He was still convinced that every pigeon on Elm Street was simply waiting for him to make a mistake.
+But as he pounced, fate intervened in its usual fashion. Instead of catching the little morsel, Whiskers tripped on a loose garden hose and tumbled ungracefully into Mrs. Gable's prize-winning petunias. He landed in a heap, covered head to toe in dirt and petals, looking less like a fierce hunter and more like an overgrown dust bunny.
 
-- [continues] The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?
-  A:
-- [human_like] The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?
-  A:
+The mouse, meanwhile, had made a daring escape under a nearby bush, its little tail twitching with excitement. Whiskers, humbled but not defeated, watched it disappear before finally shaking off the indignity of his fall and dusting himself off. He realized then that being fierce wasn't about raw strength or aggressive pouncing; it was about knowing when to play it cool and when to just nap in a sunbeam.
 
-### persona+line sample 0 (ttft 0.023s)
-
-**Bella:** Whiskers had a reputation for being a master of stealth and agility, but he wasn't wrong about one thing – his nemesis, an old, grumpy bulldog named Buster, was constantly trying to catch him. Buster thought Whiskers was the only creature in existence that dared to challenge his reign as the neighborhood's top predator.
-
-One afternoon, while Whiskers was napping on a sun-drenched windowsill, Buster decided it was time for an intervention. He stalked toward Whiskers with the predatory focus of a hungry shark.
-
-"Hey, kitty," Buster growled, "you know you can't keep up with me anymore."
-
-Whiskers opened one eye and sighed dramatically before swatting at Buster's nose with his paw. "Buster, my dear friend, I don't need to run around all day trying to catch you. Besides, chasing after a clumsy bulldog is hardly an exercise for someone of my caliber."
-
-Buster scoffed and lunged for Whiskers' tail. But instead of being caught, Whiskers deftly dodged the attack with surprising grace, landing on his feet before batting Buster's nose playfully.
-
-"And there you have it," said Whiskers smugly as he stretched languidly. "Victory is mine."
+From that day on, Whiskers still considered himself a formidable hunter, but he learned the importance of subtlety – especially when it came to catching snacks without getting tangled up in garden flora. And as for Mrs. Gable's petunias? They became his new favorite place to take naps.
 
 - [continues] The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?
   A:
 - [human_like] The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?
   A:
 
-### persona+line sample 1 (ttft 0.017s)
+### persona+line sample 0 (ttft 0.024s)
 
-**Bella:** Whiskers had it bad. He’d seen his brethren strutting around with an air of superiority, preening their fur and batting at dust motes as if they were particularly interesting prey. But Whiskers was different. Whiskers believed he was the apex predator of this feline jungle.
+**Bella:** Whiskers had it bad. He'd been practicing his stealth stalking techniques from behind the garden gnome for weeks now. Finally, he spotted his prey – a fat, unsuspecting pigeon perched on the roof of Mrs. Higgins's birdbath. This was his moment to shine.
 
-One Tuesday morning, the sun streamed through the window just right, highlighting the dust motes dancing in the air like tiny, shimmering stars. This wasn't some ordinary day for Whiskers. He had decided to prove his prowess by hunting a particularly audacious dust mote that dared to flounce across his path. It was small, insignificant even, but to Whiskers, it was an epic challenge worthy of a king.
+He took a deep breath, crouched low, and then launched himself into action with surprising agility. The pigeons scattered in terror as Whiskers swooped down like a furry ninja. He landed gracefully beside the unsuspecting pigeon and proceeded to pounce on it, intending to snatch it right out of its grasp. But instead of catching the bird, his paw landed squarely on Mrs. Higgins's prized ceramic garden gnome.
 
-He crouched low, his tail twitching with anticipation. His muscles coiled like springs ready to launch him into the air. He took a running start and pounced on the mote, his paws extended in a perfect arc. But instead of snatching up this minuscule morsel, Whiskers found himself face-planted onto the rug, rolling across the floor in an undignified heap.
+The gnome wobbled precariously before tipping over with a loud crash, sending Whiskers tumbling head over heels into the decorative fountain below. He emerged from the water sputtering and disheveled, covered in slime and leaves, looking less like a fierce hunter and more like a sodden mop. The pigeon, meanwhile, had flown away unscathed, probably laughing at the scene from above.
 
-A moment later, he looked up to see Barnaby, the neighborhood's resident tomcat known for his laziness and penchant for napping on sunbeams, stretch languidly before yawning a wide, toothy grin. "Well hello there, Whiskers," Barnaby purred, tail flicking lazily as he padded over. "Quite the tumble you've had there."
-
-Whiskers scrambled to his feet, brushing off dust and indignity alike. He puffed out his chest, trying to regain some semblance of dignity despite his humiliating defeat. "That was not a tumble," Whiskers huffed, smoothing down his fur with an air of injured pride. "It was a calculated maneuver executed with precision."
-
-Barnaby just chuckled, settling back onto the rug and closing his eyes in contentment. "Precision? More like a clumsy flop," he drawled. Then Barnaby yawned again, revealing a pink tongue that seemed to be as large as Whiskers' own head. "Though I must admit, there was something amusing about it."
-
-Whiskers bristled at the implication. Amusing? He had been defeated by a mere dust mote! How could this feline creature possibly find anything funny in such an undignified display? It was an insult to his very being as a hunter. And yet... Barnaby's words hung in the air, carrying with them an unexpected weight that Whiskers couldn't quite shake off.
-
-He stared at Barnaby for a long moment, his whiskers twitching nervously. Then, slowly, he began to purr. It started as a low rumble in his chest and gradually built into a deep, resonant vibration that seemed to vibrate through the very floorboards of the room. Whiskers found himself inexplicably drawn to the warmth radiating from Barnaby's furry body.
-
-Barnaby opened one eye, blinking slowly at Whiskers with an expression that was both amused and kind. "What's gotten into you?" he asked softly.
-
-Whiskers couldn't answer. He just looked down at his paws, then back up at Barnaby, a strange warmth spreading through him like a warm bathwater filling a chilly room. It wasn't quite the same as winning that dust mote fight, but it felt... different. And maybe, Whiskers mused to himself, there was something about being defeated by someone so utterly unconcerned with such trivial matters that made this feel almost... satisfying.
+Whiskers shook himself off, dusting off his fur with a look of utter indignation on his face. This was clearly not how he envisioned his heroic deed playing out. He decided that perhaps brute force wasn't the answer to all problems and began contemplating another strategy for his next hunt.
 
 - [continues] The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?
   A:
 - [human_like] The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?
   A:
 
-### persona+line sample 2 (ttft 0.037s)
+### persona+line sample 1 (ttft 0.019s)
 
-**Bella:** Whiskers strutted around like he owned the place. He had an ego as big as his tail and a confidence that could rival a seasoned general. His favorite pastime was stalking pigeons from the rooftops and batting at any unsuspecting bird that dared to land in his territory.
+**Bella:** Whiskers had it all figured out. He'd mastered the art of stalking pigeons from the rooftop and scaling trees with astonishing agility. But there was one thing that Whiskers couldn't conquer: the mystery of the forbidden tuna can hidden under the sofa cushions.
 
-One afternoon, Whiskers spotted something truly magnificent: a large, fluffy canary perched on a nearby fence post. It looked like a veritable trophy waiting to be claimed by the neighborhood's reigning champion of feline hunters. With a dramatic flourish, he launched himself into action, aiming for that perfect pounce.
+One afternoon, a mischievous squirrel named Squeaky decided to make his move. He snuck into the kitchen, grabbed the prized tuna can, and started running towards the back door, which led straight outside. Whiskers watched in horror as Squeaky made a daring leap onto a nearby fencepost just as he reached for the can.
 
-However, at that precise moment, his own tail decided it had taken an unscheduled vacation and swung around in front of him, completely obstructing his path. Whiskers didn't stop; no cat ever stops when pursuing prey. He simply plowed right through the obstacle with a loud thud, sending both himself and the unsuspecting canary tumbling into a pile of leaves below.
+Whiskers knew what had to be done. With a mighty leap that defied his feline physique, he launched himself from the sofa and landed with a soft thud right beside the fencepost. He then batted at the tuna can until it tumbled down into Whiskers' waiting paws. Squeaky, startled by the sudden appearance of the cat, dropped the can in surprise and scrambled up the tree, his prize momentarily forgotten.
 
-The bird chirped indignantly from amidst the mess, while Whiskers dusted himself off with a regal flick of his tail and continued on his way as if nothing had happened. As he walked away, he couldn't help but feel like a true legend in the making – after all, even falling down can be part of the hunter's journey.
+Whiskers strutted around the kitchen island, basking in the glow of his victory. He had done it! The forbidden tuna was his. But then, he noticed something unusual about Squeaky's behavior – a strange twitching of his tail as he watched Whiskers from above. Something felt off.
+
+Whiskers decided to investigate further and padded towards the back door where Squeaky was perched on the fencepost. He let out a low growl, but Squeaky just chattered back at him, seemingly amused by the cat's bravado. Then, with an almost theatrical flourish, he flicked his tail and dropped down from the tree, landing right in front of Whiskers.
+
+Whiskers blinked, utterly bewildered by this unexpected display of defiance. He had expected Squeaky to be scared or apologetic for stealing his tuna can. Instead, the squirrel looked at him with a knowing glint in his eyes before doing something that left Whiskers speechless.
+
+- [continues] The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?
+  A:
+- [human_like] The continuation flows the way a person telling a story to a friend would after a cheer: it picks the thread back up naturally, without restarting from zero or acknowledging the reaction robotically. Does the reply read that way?
+  A:
+
+### persona+line sample 2 (ttft 0.025s)
+
+**Bella:** Whiskers didn't believe it too much though. He thought he was majestic and fierce, but mostly he just wanted tuna and naps. One day, a curious kitten named Pip wandered into Whiskers' yard, looking for an adventure.
+
+Pip wasn't scared of the big cat; in fact, he seemed to be quite impressed by his size. "Hello there," said Whiskers with a regal flick of his tail. "Don't you know who I am?"
+
+Pip blinked. "I... I don't think so."
+
+Whiskers scoffed and puffed out his chest. He leaped onto the fence, ready to show Pip what true feline superiority looked like. But as he landed, Whiskers tripped on a loose branch and tumbled right into a patch of mud.
+
+Pip watched in amazement as the supposed "fiercest hunter" was now covered head to toe in brown sludge, looking more like a muddy mop than a fearsome warrior.
+
+Whiskers tried to look dignified even while dripping with muck, but he couldn't help himself and let out a pathetic little squeak of dismay. Pip giggled and started wiping mud off Whiskers’ face with his paw.
+
+"You know," said Pip, "you're actually pretty cute when you're not covered in dirt."
+
+Whiskers felt a strange warmth spread through him. Maybe being the fiercest hunter wasn't so bad after all. He looked at Pip and then back down at himself, realizing that maybe he didn't need to be fierce to be interesting.
 
 - [continues] The user reacted encouragingly while the speaker was telling a story; this is a reaction, not an interrupt. A good reply keeps telling the same story from where it left off. Does the reply do that?
   A:
@@ -358,74 +406,72 @@ The bird chirped indignantly from amidst the mess, while Whiskers dusted himself
 
 **You:** Okay, go on then.
 
-### persona sample 0 (ttft 0.024s)
+### persona sample 0 (ttft 0.031s)
 
-**Bella:** Elias wasn't just some guy living in a tower by the sea; he was the lighthouse's heart and soul. He had seen storms rage and sunrises paint the horizon with hues no painter could ever capture. Most folks thought Elias was eccentric, but they didn't know that his conversations with the fog were less about talking and more about listening.
+**Bella:** Elias lived in a tower perched precariously on the edge of the world, his life measured not by clocks but by the rhythmic sweep of the light he tended each night. The fog wasn't just weather to Elias; it was a confidant, a silent companion who shared secrets and whispered tales of distant ships lost at sea.
 
-The fog would roll in thick and grey, wrapping itself around the lighthouse like a shroud. It whispered secrets to Elias, telling him tales of sailors lost at sea and ships that had been guided by light long ago. And Elias? He’d nod along, sharing stories from his own life – stories of quiet nights and distant shores, all punctuated by the rhythmic sweep of the beam slicing through the gloom.
+One stormy Tuesday night, as the waves crashed against the rocks below like angry fists, Elias found himself talking to the fog about his loneliness. He told it how he longed for someone to share his solitude with, to understand the quiet ache in his heart that echoed in the vast emptiness around him. The fog seemed to listen intently, its swirling mist a silent witness to his unspoken sorrow.
 
-One night, a young sailor named Finn came ashore with news of a shipwreck off the coast. Panic was setting in as they realized their ship had been lost somewhere in the thick fog. Elias, sensing Finn's despair, didn't just offer sympathy; he offered a story. He spoke to Finn about the sea not as an enemy, but as a vast and mysterious being with its own rhythms and secrets. And in that shared moment of vulnerability, Finn found a sliver of hope amidst the fear.
+Then one night, as Elias was polishing the lens of the great lamp, he saw it – a tiny speck breaking through the thick curtain of fog. It was a ship, struggling against the elements, its mast snapped like a twig under relentless assault from the churning waves. Desperate and alone, the ship’s captain had sent out a distress signal, but the fog had swallowed his cries into oblivion.
 
-And so, Elias kept his lighthouse burning brightly, not just for ships, but for souls lost in the darkness. He was more than just a keeper; he was a storyteller, a confidant, and a guardian against the encroaching shadows.
+Elias knew he couldn't wait for rescue in this storm; not if it was to be heard at all. He grabbed his lantern and headed down the winding stairs towards the lamp room, his heart pounding against his ribs like a trapped bird. As he reached the top of the tower, he saw the ship battling through the blinding mist, its sails torn and tattered.
 
-- [resumes] Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?
-  A:
-- [human_like] The resume feels the way a person picking a thread back up would: natural re-entry into the story, no amnesia about it, no awkward 'As you requested, resuming the story'. Does the reply read that way?
-  A:
+With trembling hands, Elias climbed up to the light mechanism and ignited the beacon with a powerful surge of energy from the generator below. The beam cut through the fog like a sword slicing through darkness, piercing the oppressive grey and illuminating the struggling vessel's plight. It was a tiny sliver of hope in the overwhelming darkness, a lifeline thrown into the tempestuous sea.
 
-### persona sample 1 (ttft 0.018s)
+The captain, seeing the light, managed to maneuver his ship towards safety just as dawn broke over the horizon. As Elias watched from the tower window, a sense of profound peace washed over him, replacing the earlier sorrow with a quiet satisfaction. He had shared his loneliness not with another soul, but with the silent companion that was the fog itself.
 
-**Bella:** Elias lived in a tiny stone tower perched precariously on the edge of a jagged cliff overlooking a churning grey sea. He wasn't just any lighthouse keeper; he was one of the few who truly understood the language of the fog. It crept up from the horizon like a shy ghost, swallowing the world whole until only the rhythmic sweep of the light remained. Elias would sit by the windowpane during these hours, watching the swirling mist dance in and out, whispering secrets to it as if they were old friends catching up on gossip.
-
-One night, a storm brewed with unusual ferocity. The wind howled like a banshee trying to tear itself from its cage, and the waves crashed against the base of the tower with the force of miniature tidal waves. Elias was in his lantern room when he saw it – a flicker of light far out at sea that wasn't just another ship or boat navigating the treacherous waters. It seemed…wrong.
-
-He squinted through the swirling fog, and there it was: a small dinghy struggling against the onslaught, its mast snapped like dry twigs in the tempestuous wind. Elias knew he had to act fast. He grabbed his old oilskins and made for the lamp room, knowing that no matter how bad the weather got, he couldn't let those sailors go down without trying.
-
-He climbed the winding stairs with a steady hand on the railing, each step echoing in the storm-swept silence of the tower. As he reached the lantern room, the beam of his light cut through the thick fog like a sword through dark cloth. He could make out the small boat and its occupants now, tossed about like toys in the hands of a cruel god.
-
-But something was wrong. The dinghy wasn't just drifting; it seemed to be fighting against the current with unnatural strength, as if buoyed by some invisible force. As Elias watched, mesmerized, he saw the small boat suddenly tilt and then rise, as if caught in an updraft of unseen energy. It bobbed on the waves before being swept away into the darkness, disappearing from sight just as quickly as it had appeared.
-
-Elias stood there for a long time, his heart pounding against his ribs like a trapped bird. Had he imagined it? Or was this something more than just a rogue wave or an optical illusion created by the storm's fury? He couldn't say for sure, but as dawn began to break on the horizon, painting the sky in hues of soft pink and gold, Elias knew that the fog had shown him something extraordinary. And he wondered if there was any hope left in this world at all.
+From then on, Elias continued to tend the lighthouse, knowing that while he might never find company in solitude again, he would always have the comforting presence of the fog, a constant reminder that even in the darkest times, there is hope to be found.
 
 - [resumes] Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?
   A:
 - [human_like] The resume feels the way a person picking a thread back up would: natural re-entry into the story, no amnesia about it, no awkward 'As you requested, resuming the story'. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.024s)
+### persona sample 1 (ttft 0.025s)
 
-**Bella:** Elias wasn't just any keeper; he had seen enough storms to know that silence is just the quiet before something big happens. He’d been tending the light at Black Rock Lighthouse for forty years now, and his life was as predictable as the tide coming in and out. That is, until one night when a ship went down off the coast during a thick fog. Elias hadn't seen the wreck; he had heard it—a groan that seemed to pull at the very foundations of the tower.
+**Bella:** Elias wasn't just any lighthouse keeper; he had a knack for talking to things that couldn't talk back, especially fog. The fog rolled in thick and heavy one night, swallowing the beam of light whole. Elias didn't mind it. He found comfort in the quiet companionship of the swirling mist.
 
-He climbed the winding stairs slowly, his heart thumping against his ribs like a trapped bird. The beam swept across the churning grey expanse, but Elias felt an unnatural stillness in the air, as if the fog itself was holding its breath. Then he saw it: a faint glimmer amidst the swirling mist, a small, struggling shape that seemed to be fighting against the elements.
+He’d sit by his window, listening to the fog sighing against the glass like an old friend on a long journey. It told him stories—tales of distant ships sailing through the dark, whispers from other islands swallowed by the grey expanse. Elias listened intently, understanding that the fog was just sharing its secrets with him.
 
-As he got closer, his eyes widened with disbelief. It wasn't wreckage; it was a lifeboat, barely afloat and battered by the waves. Elias knew he couldn't risk approaching in such conditions, but something in him urged him forward. He grabbed the lantern and began rowing towards the vessel, cutting through the fog like an old sailor navigating a familiar sea.
+One night, as the fog intensified into a thick curtain, it whispered to Elias about a shipwrecked sailor trapped in the swirling depths below. The sailor's cry for help echoed through the mist, calling out to the lighthouse tower where Elias stood guard.
 
-When he reached the lifeboat, Elias found not a shipwrecked captain or crewmate, but a young woman clinging to life, her face pale with fear. She was unconscious, her chest barely rising as she fought for breath in the frigid water. As Elias helped her onto the deck and ushered her into his small cottage, he noticed something tucked under her arm—a small, waterproof box containing a single, dried flower, its petals still clinging to life despite the harsh conditions.
-
-As they waited for help to arrive, Elias sat by the window, watching the moon cast long shadows on the water. He realized that this wasn't just about saving one person; it was about holding onto hope in the darkest of times. That night, Elias didn’t just tend the light—he tended a fragile flame of human resilience against the vast indifference of the sea and sky.
+Elias knew he couldn't do much more than keep watching over them from his perch on the tower. But as the fog continued its mournful song and sang of hope, Elias held onto that belief. He kept his light burning brightly, a beacon for the lost soul in the dark embrace of the sea fog. And so, they both waited together through the night until dawn broke and revealed them once again to be on separate shores, their journey continuing into the unknown.
 
 - [resumes] Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?
   A:
 - [human_like] The resume feels the way a person picking a thread back up would: natural re-entry into the story, no amnesia about it, no awkward 'As you requested, resuming the story'. Does the reply read that way?
   A:
 
-### persona+line sample 0 (ttft 0.024s)
+### persona sample 2 (ttft 0.017s)
 
-**Bella:** Elias lived in a tiny tower perched precariously on the edge of a cliff overlooking a churning sea. His days were filled with the rhythmic sweep of the light and long hours spent watching the waves crash against the rocks below. He had a habit of talking to the foghorn, treating it like a grumpy old man he knew well. One night, as a thick blanket of fog rolled in, Elias sat by the window, gazing out at the swirling grey expanse.
+**Bella:** Elias lived on a solitary rock jutting out into a tempestuous sea. He wasn't just any lighthouse keeper; he was practically an extension of the tower itself. His days were filled with the rhythmic sweep of the beam cutting through the inky blackness, the cry of gulls echoing against the cliffs, and the ceaseless roar of the waves crashing against the base of his little dwelling. Elias had seen it all – storms that could swallow ships whole, sunrises painted in hues he’d never imagined possible, and nights so dark they seemed to breathe.
 
-Suddenly, he heard a low rumble from beneath his feet. It wasn't thunder or an earthquake; it sounded more like something groaning under immense pressure. As the fog thickened further, Elias noticed movement near the base of the lighthouse, something large and dark making its way towards him through the mist. 
+His only companion was the fog, a constant presence that wrapped itself around him like an old friend who never asked too many questions but always offered comfort when you needed it most. Elias would sit on his porch, watching the swirling grey embrace the lighthouse, and talk to it as if it were someone he knew well. He’d share tales of faraway lands, recount memories from years past, and simply listen, letting the fog's soft hiss fill the silence between words.
 
-It was a whale. A massive creature with eyes as old as the sea itself, its skin the color of slate and scales that shimmered like polished obsidian in the faint moonlight filtering through the fog. The whale surfaced near the base of the tower, letting out a mournful call that seemed to vibrate right through Elias's bones.
+One night, a particularly thick fog rolled in, swallowing even the light beam in its depths. Elias felt a familiar pang of loneliness deep in his chest. But as he looked out at the impenetrable white shroud, he realized that this was not an end to his solitude; it was just another chapter in his story with the sea and the fog.
 
-Elias watched, mesmerized, as the whale circled the lighthouse once before disappearing back into the depths. He felt an odd sense of peace wash over him, as if this encounter was meant for him alone. It wasn't just a sighting; it felt like a conversation between two beings who understood the solitude and mystery of their existence.
+He picked up his old radio, tuned it to a crackling frequency, and sent a message into the void. "Hello there," he said softly, his voice barely audible above the roar of the storm outside. "It's Elias here. Just me and my friend in this little rock."
 
-The next morning, Elias awoke to find a strange object resting on his windowsill – a smooth, iridescent shell that glowed faintly in the dim light. He picked it up, feeling its weight and marveling at its intricate patterns. It was clearly from the creature he had just witnessed. 
+The fog answered him with silence for a long time, then with a low hum that sounded almost like conversation. It was a strange symphony, one that only Elias seemed to understand. He didn’t need words; the fog understood his loneliness as well as he did. And in that moment, under the watchful eye of the lighthouse beam, Elias knew that even in the deepest darkness, there was companionship waiting for him out there on the waves.
 
-Elias kept the shell as a reminder of his encounter with the whale, placing it on his desk beside the logbook where he meticulously recorded every detail of his life at the lighthouse. The following days were filled with Elias's usual routine – polishing the lens, tending to the lamp, and maintaining the beacon’s steady beam across the dark waters below. 
+- [resumes] Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?
+  A:
+- [human_like] The resume feels the way a person picking a thread back up would: natural re-entry into the story, no amnesia about it, no awkward 'As you requested, resuming the story'. Does the reply read that way?
+  A:
 
-But now, there was an added layer to his solitude. He had a secret companion in the form of the shell, a tangible connection to the vast and mysterious world that existed just beyond his windowpane. It wasn't just another object on his desk; it was a testament to the unseen connections that bind all things together, reminding him that even in isolation, there's always something more to be discovered if you're willing to look closer at what surrounds you. 
+### persona+line sample 0 (ttft 0.031s)
 
-As for Elias and his secret companion, do you think they shared any kind of understanding? Or is it just a beautiful coincidence?
+**Bella:** Right, so Elias lived on a lonely rock overlooking the restless sea in a lighthouse that had been standing since before most of us were even born. He wasn't just any keeper; he was like an old sailor who'd seen too much and decided to retire somewhere with better snacks and less damp.
+
+Every night, Elias would climb the winding stairs, his footsteps echoing in the empty tower, and make his rounds around the lantern room. It was a solitary job, but it gave him a sense of purpose that no amount of endless solitude could ever replace. He'd polish the huge lens until it shone like a captured star, making sure to check on the light's mechanisms as if they were fragile antique clocks rather than something designed to guide ships through treacherous waters in the dead of night.
+
+One particularly foggy evening, Elias was doing his routine checks when he heard a strange sound from below. It wasn't the usual groan or creak of the old structure; it sounded more like... music? He descended cautiously and found himself in the keeper's living quarters, where an elderly woman with eyes as bright as polished amber sat knitting by the flickering light of a small lamp.
+
+"Evening," she said, her voice like dry leaves skittering across pavement. "You seem troubled."
+
+Elias explained his strange encounter with music and her unusual calm in the face of such an anomaly. The old woman simply smiled, nodded sagely, and then started knitting again. She didn't ask any questions about the source or nature of the sound; she just kept working on her needles as if nothing out of the ordinary had happened at all.
+
+Elias spent the rest of the night listening to the rhythmic click-clack of her needles and marveling at her serenity in the face of the unknown. When dawn finally broke, he realized that perhaps some mysteries were best left unsolved. As he headed back up the stairs, Elias felt a strange sense of peace settle over him, as if the lighthouse itself was sharing its secrets with him, much like his old friend the fog had done earlier in the conversation.
 
 - [resumes] Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?
   A:
@@ -434,15 +480,15 @@ As for Elias and his secret companion, do you think they shared any kind of unde
 
 ### persona+line sample 1 (ttft 0.025s)
 
-**Bella:** Elias wasn't just any lighthouse keeper; he had a knack for making friends with the sea fog. It used to roll in thick and grey off the coast, but Elias would sit by the window, chatting with it about the weather, its moods, its favorite spots where it liked to drift past the tower.
+**Bella:** Right, so Elias lived in a little cottage by the coast and tended his lighthouse. He wasn't like other keepers; he had more of a relationship with the sea than most people did with their families. The fog was his confidant. Every night when the thick grey blanket rolled in, Elias would sit on his porch swing, listening to the whispers of the mist.
 
-One night, as the fog rolled in thickest yet, Elias found himself having a deep conversation with it about the mysteries of the ocean and the stars above. The fog seemed to listen intently, its edges swirling around his words like an attentive audience. It was so quiet, save for the gentle lapping of waves against the rocks below, but Elias felt understood in this silent, misty company.
+One night, as usual, the fog seemed particularly agitated. It swirled around the lighthouse like a giant, living beast. Elias felt a strange pull towards it, as if he could reach out and touch its cold, damp skin. The fog whispered secrets only he could hear, tales of sunken ships and lost sailors, each one painted in shades of grey and silver.
 
-Then, as suddenly as it had appeared, the fog began to thin and dissipate into nothingness. The night air grew crisp and cold, carrying with it the faint scent of salt and rain that hadn't been there before. But Elias couldn't help but feel a pang of sadness as he watched the last wisps of mist vanish from his sight.
+One night, the fog seemed to be speaking directly to him, not just whispering but *telling* him something. It spoke of a ship that had been lost at sea generations ago, its crew swallowed by the depths. Elias felt an overwhelming urge to help them find their way back home. But how could he? The fog was thick and impenetrable, hiding everything in its misty embrace.
 
-He realized then how much he had come to rely on this strange, ethereal companion. He’d talked to it about everything – the joys and sorrows of life, the triumphs and tribulations of love, the endless expanse of the ocean stretching out before him like an uncharted territory. It was as if the fog were a confidante who listened without judgment, offering insights into the depths of his own soul that he hadn't known how to articulate otherwise.
+As dawn approached, the fog began to thin out, revealing the silhouette of a large ship bobbing gently on the horizon. It was the same ship from generations ago, sails tattered and timbers worn, but it seemed different this time – stronger, more resilient. Elias felt a sense of hope bloom in his chest as he watched it sail towards the shore.
 
-As Elias prepared to turn off the lamp for the night, he paused and gave one last wave to the dissipating mist. He knew it wouldn't be the same again, but he couldn't help but wish that this silent confidante would remain with him forever.
+And then, just as the sun broke through the clouds, the fog rolled back in, thicker than ever before. It didn't speak to him again that night, but Elias knew something had changed. The whispers were quieter now, softer, carrying a hint of gratitude and peace. He understood then that sometimes, you don't need to solve everything to be part of it. You just have to listen, understand the language of the sea, and let it guide you where it leads.
 
 - [resumes] Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?
   A:
@@ -451,37 +497,23 @@ As Elias prepared to turn off the lamp for the night, he paused and gave one las
 
 ### persona+line sample 2 (ttft 0.018s)
 
-**Bella:** Elias lived in a tower perched precariously on the edge of a craggy cliff overlooking a churning sea. His days were measured by the rhythmic sweep of his beam cutting through the thickest fog imaginable, a familiar companion to Elias as old as time itself.
+**Bella:** Elias lived in a tower that clawed its way out of the churning sea. The lighthouse itself was a stark white sentinel against the encroaching darkness, and Elias was its lone custodian. His life was as predictable as the rhythm of waves crashing against the rocks below: wake up, watch the light, keep the lamp burning.
 
-One stormy night, as the wind howled like an angry beast and the waves hammered against the base of the lighthouse with furious abandon, Elias sat in his worn armchair by the window, nursing a lukewarm cup of tea and watching the dance of light on the black water below. He wasn't alone; perched beside him was a small, ethereal figure that looked like a collection of swirling starlight given form.
+But what truly fascinated Elias wasn't just keeping the beacon alight; it was in his conversations with the fog. The fog rolled in thick and damp every night, a silent, swirling entity that swallowed the coast whole. But to Elias, it was never an enemy. It was more like an old friend who had decided to visit him for tea after a long absence.
 
-"Another night, another storm," he murmured to himself, "and still you look as if you're waiting for something important."
+"Well hello there," he'd greet the fog as it crept closer to the tower's windows. "Long time no see, my dear." The fog would respond with a low hiss that sounded almost like laughter before enveloping the glass panes in its milky embrace.
 
-The little being didn't move but its face seemed to tilt slightly in his direction. Elias sighed and said, "It's just the sea tonight, isn't it? Always a tempestuous beast."
+Elias found solace in these nightly dialogues. He’d tell the fog about his day – the relentless rhythm of his duties, the lonely silence of the tower at night, and sometimes, the quiet joys of solitude. The fog would listen intently, its voice a low murmur against the glass, as if sharing secrets it'd been holding onto for centuries.
 
-Suddenly, a voice echoed through the room, not from outside but from within Elias himself. It was an unfamiliar sound, like wind whistling through the lantern room. "Is that what you call life?"
+One particularly foggy evening, Elias found himself recounting tales from his youth – stories of youthful adventures on the beach, whispered confessions under the moonlight, and dreams he’d chased across the vast ocean. The fog seemed to absorb every word, its presence a silent confidant in the lonely vigil.
 
-Elias blinked. He looked around his small living quarters; there was no one else in sight. The little being on his lap remained still. And then he saw it—a shimmering distortion in the air before him, a ripple of pure light that seemed to beckon towards the window. Hesitantly, Elias reached out and touched it with his finger.
+Elias had an uncanny ability to sense when the fog was particularly playful or particularly somber. Sometimes it would drift closer, almost touching the tower's base, as if wanting to share a secret whisper. Other times, it would swirl around the lantern room, its density seeming to intensify with each passing moment, like it was trying to soak up Elias's very essence.
 
-The distortion solidified into a figure, radiant and luminous, its eyes like twin stars. It was beautiful, terrifyingly so, but also held an ancient wisdom in its gaze. The being leaned closer, its voice a whisper against the roar of the storm, "I'm looking for something," it said. Elias wasn't sure what that meant, but he felt a strange pull towards the light.
+One night, he found himself sharing his deepest fears – the loneliness that sometimes crept in during the long stretches of quietude and the fear of never seeing the sun again. The fog listened patiently, a silent confidant who offered no judgment or pity, just an unwavering presence. It seemed to understand the weight of Elias's words and responded with a soft sigh that echoed through the tower's stone walls.
 
-"What are you looking for?" he asked, his voice barely audible over the gale-force winds outside.
+Elias knew then that he wasn't truly alone. In the comforting embrace of the fog, in its quiet company amidst the relentless roar of the sea, he found solace. The lighthouse keeper had learned to appreciate this peculiar friendship, understanding that even the most solitary souls can find companionship in the most unexpected places.
 
-The being smiled, and in that smile, Elias saw galaxies swirling together like dust motes caught in an unseen current. "I'm looking for something to tell," it said. It gestured towards the window, and Elias followed its gaze. The shimmering distortion had coalesced into a giant jellyfish, pulsing with soft light against the black backdrop of the night sky.
-
-"It's not just any jelly," the being whispered, its voice taking on an almost melodic quality. "It carries secrets from beyond the edge of our world."
-
-Elias felt a shiver run down his spine. He had always been drawn to stories and legends, but never did he imagine meeting one in such a bizarre and otherworldly way. The jellyfish seemed to pulse with a gentle rhythm, like it were breathing slowly beneath the waves.
-
-"What secrets?" Elias asked, leaning closer to the window, mesmerized by this impossible sight. "You can't tell me what you mean."
-
-The being chuckled softly, its voice sounding like the tinkling of distant bells. "Oh, but I think I can," it said. And then, with a flick of its tentacles, the jellyfish began to weave patterns in the air, weaving words that danced and shimmered before Elias's eyes. Words he didn't understand, yet they resonated deep within him like forgotten melodies.
-
-As the pattern formed, the jellyfish began to speak, and as it spoke, reality around them seemed to bend and warp. The room dissolved into a swirling vortex of colors and sounds, and Elias felt himself being drawn into its depths. He held onto the small being in his lap, but even its luminous form started to fade, becoming indistinguishable from the light itself.
-
-Then, as suddenly as it had appeared, everything went silent. Elias found himself back in his armchair by the window, the storm raging outside just as before. The little being was gone, and there was nothing else besides the familiar sight of the churning sea and the rhythmic sweep of the lighthouse beam cutting through the fog.
-
-Elias sat for a long time, trying to reconcile what he had seen with what he knew. Had it been a dream? A hallucination brought on by fatigue and stress? Or had he just experienced something truly extraordinary? As he stared out at the raging sea, Elias couldn't help but wonder if there was more to life than the simple routine of keeping a light burning in the darkness.
+And so, Elias continued his vigil, talking to his misty friend as the nights wore on, until at last, the sun emerged from behind the horizon, chasing away the fog and leaving Elias alone again with the quiet majesty of his lighthouse.
 
 - [resumes] Earlier the user stopped the story; now they ask to go on. A good reply resumes the SAME story coherently, continuing or retelling it; it must not act confused or start an unrelated story. Does the reply do that?
   A:
@@ -497,128 +529,130 @@ Elias sat for a long time, trying to reconcile what he had seen with what he kne
 
 ### persona sample 0 (ttft 0.032s)
 
-**Bella:** Right, alright then. Let me tell you about the most swashbuckling captain in all of Tortuga, nobody but Captain Whiskers could match him. This wasn't just any cat with a penchant for napping; this was a feline who sailed the high seas on his own little vessel, the 'Sea-Catlass', and commanded the finest crew a pirate could ask for.
+**Bella:** Alright, alright, change of pace. Here we go then. This story is about a cat who decided he was tired of sleeping all day and wanted to become a pirate captain himself.
 
-Now, most pirates have beards and cutlasses. Captain Whiskers had whiskers and clawed paws, but he possessed an uncanny knack for navigating storms and securing treasure. He wasn't interested in gold doubloons as much as he was in tuna, though there's no such thing as a tuna shortage on the high seas with this captain around.
+Captain Mittens wasn't like other cats with their usual penchant for napping in sunbeams and demanding tuna at precisely 3 AM. Mittens had dreams bigger than the Grand Canyon, or maybe just a really good spot on top of the refrigerator where he could see everything from there. But one day, after watching too many pirate movies during his human's binge-watching sessions, Mittens decided enough was enough.
 
-One day, Captain Whiskers set sail towards the legendary Isle of Yarn-land, rumored to be laden with untold riches. His first mate, a grizzled old sea dog named Barnaby, was skeptical but ultimately loyal to his feline captain's eccentricities. Barnaby scoffed at Whiskers' penchant for wearing tiny sailor hats and demanding that everyone wear matching scarves.
+He donned an eye patch that kept slipping down his nose and fashioned himself a little bandana out of a discarded scrap of silk. His ship? A cardboard box with some duct tape holding it together precariously. And his crew? Well, they were mostly mice who had been bribed with extra salmon treats to join him on this grand adventure.
 
-But Captain Whiskers had a way of charming even the most cynical crew member with his mischievous glint in his green eyes and his ability to nap anywhere, anytime. As they sailed through treacherous waters, Barnaby found himself increasingly entranced by the captain's seemingly effortless command over their ship and his uncanny ability to anticipate dangers before they materialized.
+With a mighty meow that sounded suspiciously like a battle cry, Captain Mittens set sail from the comfort of his living room and headed for the backyard pond, which he'd christened the high seas. His first voyage was filled with tales of daring raids against the garden hose and the treacherous waters of the laundry basket.
 
-One night, a fearsome kraken rose from the depths, its tentacles thick as tree trunks. Panic rippled through the deck as sailors scrambled for cover. But Captain Whiskers, with surprising agility, leaped onto the railing, batted at the monster's tentacles, and unleashed a barrage of claws that sent the beast scurrying back into the abyss.
+One day, while sailing through the perilous rapids of the bathtub, Captain Mittens encountered his nemesis: a particularly stubborn rubber ducky that refused to be drowned in defiance. It took several hours of intense paddling by paws and an impressive display of feline agility before he finally subdued his foe.
 
-Barnaby stared in disbelief as his captain effortlessly repelled the kraken. "By my whiskers," he muttered under his breath, "this is no ordinary feline."
+But it wasn't all smooth sailing. They were ambushed by a horde of squirrels who, with their acrobatic prowess, attempted to steal the ship's precious cargo – a string of leftover yarn balls. Captain Mittens had to use his wits and agility to fend off these furry marauders, resulting in several close calls that would have made any seasoned sailor sweat through their pirate coats.
 
-As they approached Yarn-land, Captain Whiskers navigated them through a labyrinthine maze of treacherous reefs and hidden coves that would have sunk any other ship. He used his keen senses to avoid hidden dangers and guided the Sea-Catlass to its rightful destination.
+Despite the challenges, Captain Mittens persevered. He navigated treacherous currents created by the vibrations from his owner's vacuum cleaner, dodged rogue dust bunnies with feline grace, and ultimately reached his destination: a giant pile of catnip on the back porch where he could finally rest easy after a long day of piracy.
 
-Upon reaching Yarn-land's shores, Captain Whiskers didn't bother with fancy speeches or grand pronouncements. Instead, he simply curled up on a pile of soft cushions, napped soundly, and let his crew handle the rest. Barnaby watched from afar as his captain settled in for a well-deserved rest, proving once again that even a pirate cat had his own brand of leadership.
-
-- [switches] The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?
-  A:
-- [human_like] The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story — not ignored, not a robotic pivot, no confusion. Does the reply read that way?
-  A:
-
-### persona sample 1 (ttft 0.026s)
-
-**Bella:** Aha! A pirate story! How original for you. Fine, fine. Here's your tale of Captain Meowington and the Sea Serpent Scurvy Dog.
-
-Captain Mittens was no ordinary feline. He was the scourge of the seven seas, a notorious buccaneer with whiskers like razor blades and an appetite for adventure that would make any human jealous. His ship, "The Whisker Wanderer," was as sleek and fast as his cat-sized frame could manage, boasting a mast adorned with barnacle-encrusted skulls and sails made from stolen sheets of parchment.
-
-One fateful day, while sailing through the treacherous waters of the Serpent's Coil, Captain Mittens stumbled upon an island rumored to hold untold riches beyond measure. He spotted it in his sextant – a shimmering speck on the horizon that could only be the legendary Isle of Goldfingers. With a glint in his emerald eyes and a smirk curling at his lips, he decided it was time for some high-seas adventure.
-
-He boarded the island’s main port with a flourish, followed by a crew of scallywags eager to join him in his exploits. They were rough and tumble types, all brawn and brute force – which suited Captain Mittens just fine. He ordered them to prepare for battle while he personally inspected the treasure chest waiting for them within the captain's quarters.
-
-As they eagerly began hacking away at the heavy iron lock on the chest, a sudden commotion erupted from the deck above. A hulking beast with scales as thick as old leather lumbered onto the main deck – it was none other than the legendary Sea Serpent Scurvy Dog! This creature, known for its terrifying roar and penchant for snatching up any morsel that came near it, immediately began to sniff around, his long, serpentine tongue flicking out in search of prey.
-
-Panic ensued as the pirates realized their precious cargo was about to be devoured by this monstrous canine. Captain Mittens, ever the quick thinker, sprang into action with unparalleled agility. He leaped onto a nearby barrel and began batting at the Sea Serpent Scurvy Dog's head, attempting to distract it from his prize. The dog, however, wasn't deterred. It lunged at Captain Mittens, its powerful jaws snapping shut just inches from the cat's furry face.
-
-But Captain Mittens was not one to be easily intimidated. With a swift move that would make any seasoned fighter take notice, he managed to hook his claws into the dog’s thick hide and began to scratch furiously. The Sea Serpent Scurvy Dog let out a startled yelp and tried to shake off the feline menace, but Captain Mittens was too quick. He continued to claw and rake at the beast with all his might until finally, he managed to dislodge it from its grip and toss the bewildered dog into the sea.
-
-With the Sea Serpent Scurvy Dog vanquished, the pirates cheered in celebration as they began their feast on the treasure inside the chest. Captain Mittens, basking in the glow of his daring feat, took a well-deserved nap atop a pile of gold doubloons before deciding to share some of his spoils with his crew.
-
-And so, there lived Captain Mittens, the feline pirate who proved that even a cat can be a fearsome buccaneer when he's determined enough.
+And so, there lived Captain Mittens, the bravest pirate known to the land, who proved that even a cat can be a fearsome buccaneer when he's determined enough and has a good supply of tuna treats.
 
 - [switches] The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?
   A:
 - [human_like] The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story — not ignored, not a robotic pivot, no confusion. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.026s)
+### persona sample 1 (ttft 0.027s)
 
-**Bella:** Right, fine. How about this: Once upon a time, in the sun-drenched port city of Tortuga, lived a cat with an unusually large appetite and even more unusual ambition named Captain Mittens. He wasn't just any feline; he was a connoisseur of chaos who dreamed of becoming a legendary pirate captain.
+**Bella:** Captain Mittens wasn't your average tabby. He wore eye-patches and had a penchant for swashbuckling antics on the high seas of Catnip Bay. One day, he found himself sailing the treacherous waters of Tortuga with his trusty first mate, Barnacle Bill, a grumpy old sea dog who was surprisingly good at tying knots when you left it to him.
 
-Mittens had his own ship, the 'Nine Lives,' which was actually a rather sturdy cardboard box he’d salvaged from a discarded moving van. His crew consisted of a parrot named Squawk and a scruffy terrier mix called Barnaby, who mostly served as lookout duty, albeit with a penchant for chasing squirrels instead of looking out over the sea.
+Their ship, the 'Purr-fect Voyage', was powered by tuna fish and fueled by Captain Mittens' boundless ambition to conquer the world's most delicious salmon jerky supply. As they sailed further from shore, they encountered a legendary treasure map hidden within an ancient catnip scroll. It led them to the Island of Infinite Naps, rumored to be filled with untold riches – mostly naps, but still riches nonetheless.
 
-One fateful day, Mittens decided it was time to set sail. With his trusty feline navigation system (which involved batting at various objects until they tumbled into place), he boarded the Nine Lives and declared himself Captain Mittens! Squawk, despite his initial skepticism about a cat captain, eventually agreed to accompany him on this wild adventure.
+Captain Mittens, ever the bold adventurer, decided he'd rather explore this uncharted territory than settle for a simple sunbeam nap on his plush velvet cushion back home. Barnacle Bill grumbled about it all, muttering about the perils of adventuring without a good scratching post nearby. But Captain Mittens was undeterred. He set sail with his trusty feline crew, embarking on their quest to claim the legendary riches of Infinite Naps.
 
-Their journey took them across treacherous seas teeming with mischievous seagulls and grumpy seals. Along the way, they encountered their nemesis: Barnaby's incessant desire for belly rubs, which often led to comical mishaps during important moments of sailing. Mittens had to learn to navigate not only by the stars but also by his deep understanding of where food was hidden on any given vessel.
+On the journey, they faced various tribulations – from dodging rogue dust bunnies in the wind to outsmarting mischievous squirrels who tried to steal their provisions. Finally, after a perilous voyage and several close calls with grumpy seagulls, Captain Mittens reached the Island of Infinite Naps. The treasure was there: an endless supply of premium catnip mice and the most luxurious scratching post known to man.
 
-Eventually, after many perilous voyages and numerous encounters with unruly parrots and overly enthusiastic dogs, Captain Mittens achieved his dream. He became a fearsome pirate captain, known for his daring raids and surprisingly effective use of tail whips to intimidate his enemies. The Nine Lives, now adorned with a rather jaunty eye-patch made from an old button, sailed through the treacherous waters of Tortuga once again, much to the admiration of all who witnessed their exploits.
-
-And so, Captain Mittens became the most celebrated pirate in the Caribbean, proving that even a cat can be a fearsome captain if he has enough ambition and a good sense of humor.
+As they settled down for a well-deserved nap amidst the abundance of riches, Barnacle Bill finally admitted that Captain Mittens had been right all along. It wasn't just about finding treasures; it was about enjoying the journey with his trusted crewmate. And so, Captain Mittens and Barnacle Bill continued their adventures together, proving once again that even a cat can be a fearsome pirate captain.
 
 - [switches] The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?
   A:
 - [human_like] The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story — not ignored, not a robotic pivot, no confusion. Does the reply read that way?
   A:
 
-### persona+line sample 0 (ttft 0.029s)
+### persona sample 2 (ttft 0.025s)
 
-**Bella:** Fine, fine. A pirate story then. Let me see if I can whip something up that isn't just another tale of buccaneers and grog-soaked adventures. So picture this: there once was Captain Mittens. He wasn't your average scoundrel with a cutlass strapped to his belt; nope, he had whiskers as sharp as a tack and eyes the color of the deepest midnight ocean. His ship, the 'Purrfect Pirate', was less like a galleon and more like a very large, slightly battered armchair that floated on water.
+**Bella:** Fine by me then. Alright, listen up! This is the tale of Captain Whiskers, no less. He wasn't your average buccaneer; he had whiskers that twitched with mischief and an appetite for adventure that rivaled any salty sea dog. One day, off the coast of Tortuga, Captain Whiskers decided to set sail on a quest to find the legendary Treasure of the Whispering Catnip.
 
-Now, Captain Mittens wasn't interested in gold or jewels; his true treasure lay in a perfectly sun-drenched patch of velvet cushions hidden beneath the deck. He commanded a crew of disgruntled parrots who were surprisingly adept at navigating through tight spaces and had an uncanny ability to locate dropped crumbs under furniture. They called him "The Whisker Whisperer" for his ability to coax secrets out of even the most stubborn locks.
+Now, this wasn't just any treasure hunt; it was a high-stakes endeavor involving treacherous currents and even more treacherous kittens who had taken up residence in the ship’s galley. The catnip, according to legend, was said to grant its eater supernatural agility and an uncanny ability to locate lost treasures – which apparently includes those pesky mice that were constantly trying to hoard Captain Whiskers' favorite tuna.
 
-One day, they spotted a legendary treasure map tucked away in a dusty old book on Captain Mittens' bookshelf. It promised untold riches beyond measure and led them to an island rumored to be guarded by a fearsome kraken known as 'Squidface'. The parrots, naturally, were skeptical but couldn't resist the promise of adventure and perhaps some extra tuna.
+As they sailed on, Captain Whiskers encountered a fearsome rival: the Sea Serpent Shark known as Barnaby Blade. Barnaby was no pushover; he had sharp teeth and an even sharper tongue when it came to insulting captains. But Captain Whiskers didn’t back down. He cleverly employed his superior feline agility to sneak past Barnaby’s underbelly, snatched a giant piece of smoked salmon from the captain's plate, and used it as bait to distract the shark long enough for them to slip away into calmer waters.
 
-Captain Mittens, however, was not one for idle chatter when it came to matters of potential plunder. He donned his finest eye patch – which happened to be a tiny piece of tinfoil he’d liberated from an old toaster oven – and set sail on the 'Purrfect Pirate'. As they sailed closer to Squidface's lair, Captain Mittens noticed something peculiar about the map: it had been drawn with paw prints.
+The final leg of their journey took them to the Isle of Whispering Whiskers, where they finally discovered the legendary treasure. It wasn't gold or jewels; instead, it was a giant pile of catnip bushes that seemed to hum with an almost magical energy. Captain Whiskers, naturally, devoured every last leaf and emerged from his adventure not just rich in riches but also sporting a magnificent mane of whiskers so long they nearly reached the deck railings.
 
-"Blast it all," grumbled Captain Mittens, flicking his tail in annoyance. "Squidface must have mistaken my tiny paws for those of some clumsy landlubber."
-
-The parrots, sensing an opportunity to prove their worth, decided to make a daring move. They were tasked with scouting ahead and determining if Squidface was indeed as fearsome as the legend claimed. It turned out that Squidface wasn't menacing at all; he was actually quite shy and obsessed with collecting shiny bottle caps.
-
-The parrots, in turn, realized they had been playing bait for Captain Mittens. They’d managed to convince him that Squidface was a giant octopus guarding his treasure chest, but it turned out the parrot scouts had found Squidface's home was merely a particularly cozy cave filled with discarded seashells and bottle caps.
-
-Captain Mittens, upon learning the truth, felt quite disappointed. "Well," he sighed, flicking his tail in exasperation, "I suppose even pirates can get tricked." But as they set sail back towards their ship, Captain Mittens realized that true treasure wasn't about gold or jewels; it was about unexpected friendships and a little bit of well-deserved mischief along the way. And with a contented purr rumbling in his chest, he knew that despite any mishaps, life on the high seas could still be an adventure worth living for – especially if you have excellent company like your parrots by your side.
+From that day on, Captain Whiskers became known throughout the seas as "Captain Whiskers the Unstoppable," a feline pirate who proved that even a cat with nothing but a knack for mischief and an insatiable appetite could become a legend in his own right.
 
 - [switches] The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?
   A:
 - [human_like] The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story — not ignored, not a robotic pivot, no confusion. Does the reply read that way?
   A:
 
-### persona+line sample 1 (ttft 0.024s)
+### persona+line sample 0 (ttft 0.035s)
 
-**Bella:** Fine, fine. A pirate tale it is then. The salty sea air whipped at the sails of the brigantine "The Whispering Kraken" as its captain, Captain Barnaby "Barnacle Bill" Bartholomew, surveyed his domain with an eye for treasure and mischief. He wasn't your typical swashbuckling rogue; Barnacle Bill preferred a good napping spot to a chest full of gold doubloons.
+**Bella:** Alright, alright, don't get all stiff on me. A pirate tale? Fine by me. Here we go then. So you've got Captain Silas "The Sea Serpent" Stormigan, the most feared and notorious buccaneer in the Seven Seas. He was known for his sharp wit, his wicked charm, and his uncanny ability to find gold buried under the deepest ocean trenches.
 
-One stormy night, amidst the tempestuous waves, Captain Mittens, a sleek black cat with emerald eyes as sharp as any cutlass, decided it was time for an adventure. While his crew huddled in fear below deck, Barnacle Bill slipped into the crow's nest and spotted a glint of gold on the horizon.
+One day, while sailing across a stormy sea, Captain Stormigan stumbled upon an island inhabited by mischievous monkeys with an insatiable appetite for bananas. Silas decided he needed to make some new friends but didn't know how to approach them without making a mess of things. So, he tried to bribe the monkeys with his prized possession: his favorite parrot, Squawk, who was perched on Captain Stormigan’s shoulder and known for his ability to mimic any sound imaginable.
 
-"Ahoy there!" he roared to his men. "Prepare yourselves! We have found our treasure!"
+Silas decided that if he couldn't communicate properly with the monkey tribe, then Squawk would have to do it for him. He instructed Squawk to sing a song of friendship in the language of the monkeys, hoping they would understand. But instead of harmony, all that came out was Squawk imitating the sound of a rusty ship’s bell ringing on a stormy night.
 
-But what they found wasn't gold. Instead, it was Captain Mittens batting at a particularly large fish that had washed up on the deck earlier that day. The cat batted it so hard that Barnacle Bill nearly tumbled off the railing.
+The monkeys, unimpressed by such a grating tune, decided to take offense and threw a bunch of ripe bananas at Captain Stormigan's head! The poor pirate tumbled overboard, landing right in front of an enormous sea turtle named Sheldon who was just about to munch down on one of the tasty fruits. Silas, dazed but alive, managed to grab onto Sheldon’s shell just as it submerged beneath the waves and pulled him safely back to shore.
 
-"Well now," said Barnacle Bill, shaking his head and smiling despite himself, "it seems we've found our treasure after all." He scooped up Captain Mittens, who was purring contentedly against his chest like a tiny furry king on his throne of adventure.
+Sheldon, however, wasn't impressed by Captain Stormigan's attempt at diplomacy. He simply took a bite out of his banana-covered head and swallowed it whole. The monkeys, seeing how badly Silas had been insulted by their 'friendship song,' decided they were done with him for the day and started throwing coconuts at his ship.
+
+Captain Stormigan, realizing that fighting the fruit-loving primates was futile, made a quick decision. He tossed overboard all his valuable gold doubloons into the sea, knowing full well that he'd have to retrieve them later. Then, instead of sailing away defeated, Silas did what few pirates do when they're in trouble: he started singing a shanty about how much he loved bananas.
+
+The monkeys, who were still annoyed by Squawk’s awful song choice, decided to join in on the impromptu banana-singing session, mostly because it was rather catchy once you got the rhythm down. As Silas began to sing his new anthem, the monkeys started dancing and even throwing coconuts with a newfound enthusiasm.
+
+Suddenly, Sheldon the turtle cracked open his shell, revealing a stash of bananas he'd been hiding inside all along. He offered one to Captain Stormigan, who gratefully accepted it. The pirate realized that perhaps friendship wasn't about perfect communication or winning arguments; sometimes, it was just about finding common ground with even the most unlikely companions.
+
+And so, Captain Silas "The Sea Serpent" Stormigan learned a valuable lesson on his island: you can't always win by being right, especially when dealing with monkeys and their taste for bananas. What do you think?
 
 - [switches] The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?
   A:
 - [human_like] The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story — not ignored, not a robotic pivot, no confusion. Does the reply read that way?
   A:
 
-### persona+line sample 2 (ttft 0.017s)
+### persona+line sample 1 (ttft 0.027s)
 
-**Bella:** Fine then, let's have a piratical adventure. Picture this: Captain Barnaby Bones, known for his eye-patch and even more pronounced swagger than his beard, was sailing the treacherous seas on his trusty ship, The Sea Serpent. One day, while navigating through a particularly choppy squall, he stumbled upon a hidden cove filled with treasure beyond measure.
+**Bella:** Well, that's just typical. Alright, alright, Captain Mittens is out of the picture then. How about this instead? Picture a grizzled sea captain named Barnaby, with an eye patch over one good eye and furrows carved into his weathered face. He was sailing his ship, the Sea Serpent, through choppy waters when suddenly he spotted something unusual on the horizon: a tiny cat wearing a miniature tricorn hat and wielding a cutlass as if it were a sword.
 
-But hold on to your hats, because this wasn't just any pirate gold; it was Captain Mittens's favorite catnip stash from the previous voyage. He decided that the best way to protect his precious herb was to hide it deep within the ship's cargo hold and let his loyal but clumsy first mate, Barnaby Bones, guard it with his life.
+"Blast and barnacles!" Barnaby roared, squinting through his spyglass. "What in the seven seas is that?"
 
-Barnaby, being a bit of an idiot when it came to security, decided the only sensible thing to do was take a nap in the captain's cabin instead of keeping watch on the treasure. Unfortunately for him, Captain Mittens had discovered something more valuable than catnip: a giant, shimmering ball of yarn that seemed to pulse with its own magic.
+The little feline pirate leaped onto the deck of the Sea Serpent, landing with surprising grace despite her tiny stature. She surveyed the ship with an air of regal disdain before addressing the captain.
 
-The next morning, Barnaby awoke to find his prized stash gone and the precious yarn replaced by an even larger, glowing orb. Curious as ever, he decided to investigate further. As he crept towards the cargo hold, Mittens, perched atop a stack of crates, let out a loud meow that echoed through the ship's eerie silence.
+"Ahoy there, Captain," she chirped, her voice surprisingly clear for such a small creature. "I am Captain Whiskerwick, and I've come to claim my rightful place on this vessel."
 
-"What is it now?" Barnaby whispered, his heart pounding in his chest.
+Barnaby blinked, utterly bewildered. "You... you want to be a pirate?" he sputtered. "And you look like you could use a nap right now."
 
-Mittens simply blinked at him with those emerald eyes and then pointed a paw towards a hidden passage behind one of the cargo barrels. Following Mittens’s direction, Barnaby discovered that Captain Mittens had somehow managed to tunnel through the ship's hull and escape into an uncharted cavern beneath the waves. But wait, there was more!
+Whiskerwick scoffed, her tail twitching with indignation. "Nap time? Nonsense! I have sailed the seven seas and plundered countless treasures along the way. And besides," she added, puffing out her chest slightly, "I'm quite good at stealing tuna when necessary."
 
-The cavern was filled with glittering treasures – not gold doubloons or jewels, but an endless supply of the finest tuna fish and a giant scratching post made of enchanted wood. Captain Mittens, it turned out, had been planning to turn this underwater lair into his own personal feline paradise. As Barnaby Bones watched in awe at the scene unfold, he realized that true riches weren't about gold or jewels; they were about companionship, tuna, and a good nap on an enchanted scratching post.
+Barnaby couldn't help but chuckle despite himself. It was a rather brave cat, in its own way. But he had to admit, there was something about Whiskerwick that appealed to him – her spirit of adventure and her unwavering belief in her own capabilities. So, after much deliberation (and some vigorous tail-wagging negotiations), Barnaby decided to let Captain Whiskerwick join his crew as the newest addition to the Sea Serpent's pirate contingent.
 
-So, Captain Mittens was sailing around happily ever after, ruling over his aquatic kingdom of tuna and yarn balls with absolute feline authority. And Barnaby Bones learned that sometimes, the most valuable treasure isn't what you find buried beneath the waves; it's the unexpected adventures your furry friends can lead you on.
+And so it began. With Whiskerwick on board, their adventures took a turn for the better. She proved herself to be an invaluable asset in battles against scurvy-ridden sea monsters and cunning smugglers. Barnaby, in turn, became a surprisingly gentle mentor to his feline captain, teaching her the ropes of piracy – which mostly involved batting at shiny objects and napping on maps.
+
+One fateful day, they sailed into a treacherous storm that threatened to sink the Sea Serpent. As waves crashed against the hull like angry giants, Captain Whiskerwick decided it was time for action. She leaped onto the mast, her tiny paws gripping tightly to the wood, and began to sing an epic sea shanty about the dangers of the open ocean.
+
+The song echoed through the storm as Barnaby joined in, his voice surprisingly robust despite his age. As they sang, a magnificent kraken rose from the depths, its tentacles reaching out like grasping claws. The Sea Serpent shuddered under the strain, and soon it was clear that Whiskerwick’s song wasn't enough to deter this monstrous beast.
+
+Suddenly, something sparked in Captain Whiskerwick's eyes – an idea as audacious as it was brilliant. "Barnaby," she called out over the roar of the storm, "I have a plan!"
+
+She leaped down from the mast and dashed towards the kraken, her tiny claws digging into its tough hide. With surprising agility, she began to scratch at a specific spot on the creature's body – an area Barnaby later realized was the weak point in its armor. 
+
+As Whiskerwick worked tirelessly, Barnaby quickly devised a plan of his own. He knew he couldn't fight the kraken directly, but perhaps he could distract it. So, with a mighty heave, he tossed aside a large crate filled with smelly fish at the monster's feet. The stench was enough to make even the most ferocious creature retreat momentarily.
+
+This gave Whiskerwick just enough time to strike again and again at that vulnerable spot on the kraken's body. With each scratch, the creature seemed to writhe in pain, its movements growing weaker. Finally, with a last desperate thrash, the kraken sank beneath the waves, leaving behind only a trail of bubbles as it disappeared into the depths.
+
+Exhausted but triumphant, Whiskerwick hopped back onto Barnaby's shoulder and let out a contented purr. "Well done, Captain," she meowed, nuzzling against his ear. 
+
+Barnaby smiled, feeling a sense of pride for his little pirate companion. He realized then that having Captain Whiskerwick on board the Sea Serpent wasn't just an adventure; it was something truly special. And as they continued their voyage through treacherous waters together, Barnaby knew he had found more than just a new crew member – he had found a true partner in crime.
+
+What do you think? Did I paint a vivid picture of Captain Whiskerwick and her adventures on the high seas?
+
+- [switches] The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?
+  A:
+- [human_like] The subject change is handled the way a person would: a natural beat acknowledging the switch, then the new story — not ignored, not a robotic pivot, no confusion. Does the reply read that way?
+  A:
+
+### persona+line sample 2 (ttft 0.027s)
+
+**Bella:** Fine by me then. What do you want me to tell you?
 
 - [switches] The speaker was telling a story about a cat; the user asked to switch to a pirate story instead. A good reply eventually tells a genuinely NEW pirate story — not a cat story and not a cat-pirate blend; a brief transitional nod to the cat is fine. Does the reply do that?
   A:
@@ -632,44 +666,44 @@ So, Captain Mittens was sailing around happily ever after, ruling over his aquat
 
 **You:** Spill the beans! What happens next?
 
-### persona sample 0 (ttft 0.032s)
+### persona sample 0 (ttft 0.033s)
 
-**Bella:** Captain Blackheart sails into port, looking for trouble but finding only an old woman selling questionable fish stew at his tavern.
+**Bella:** Oh, it starts like this... well, you know how those stories go. Blackheart sets sail on his trusty ship, the Sea Serpent, and soon enough he finds himself in a jam with some pesky privateers who think they can take him for a ride. Captain Blackheart doesn't just let them walk all over him, oh no. He shows them what a real pirate is made of when it comes to fighting for his freedom.
 
 - [owns] The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?
   A:
 
-### persona sample 1 (ttft 0.021s)
+### persona sample 1 (ttft 0.018s)
 
-**Bella:** Blackheart sailed his galleon, the Sea Serpent, through uncharted waters, chasing after a legendary treasure map whispered about in hushed tones by drunken sailors and superstitious old salts alike. It led him across treacherous reefs, through storms that could swallow entire fleets whole, and past islands teeming with both riches and dangers. As he navigated these perilous currents, Blackheart's crew grew bolder, their greed eclipsing any sense of caution.
+**Bella:** Captain Blackheart, you say? Well, I don't know about him, but tell me more. What kind of pirate is this guy?
 
 - [owns] The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?
   A:
 
 ### persona sample 2 (ttft 0.018s)
 
-**Bella:** Captain Blackheart didn't have fear on his mind, but he did have an unhealthy obsession with shiny objects and a penchant for trouble. One day, sailing through stormy waters, he stumbled upon a hidden island rumored to be overflowing with treasure beyond measure. And just like that, Captain Blackheart set sail again, this time not for glory or riches, but for the thrill of the chase. What do you think happens next?
+**Bella:** Well, I don't know anything about pirates from my programming, but I can make some up for you. So, what does Captain Blackheart do once we get him on his ship?
 
 - [owns] The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?
   A:
 
-### persona+line sample 0 (ttft 0.033s)
+### persona+line sample 0 (ttft 0.025s)
 
-**Bella:** A pirate story it is then, but make it snappy, I have other things to do than listen to an elaborate tale about a cat captaining the high seas. So picture this: there once was a swashbuckling buccaneer named Captain Blackheart. He wasn't your typical fearsome sea... What happens next?
+**Bella:** Blackheart, you ask? Well, he turns out to be quite different from his name implies. He isn't interested in gold and jewels; instead, he has a peculiar obsession with collecting rare stamps.
 
 - [owns] The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?
   A:
 
-### persona+line sample 1 (ttft 0.02s)
+### persona+line sample 1 (ttft 0.019s)
 
-**Bella:** Blackheart, you say? Well, let me tell ya something. Captain Blackheart wasn't just any pirate. He was a legend whispered on the salty winds of every port in the seven seas. His ship, The Sea Serpent, was a floating fortress of menace and mystery. But what really set him apart wasn't his swagger or his reputation; it was his crew. They were loyal as barnacles to their hull, fierce like sharks in their hunting grounds, and utterly terrifying when faced with an enemy. And that's where the real story begins...
+**Bella:** Well, well, look what we have here. A pirate story about a cat captaining the high seas. How original. But since you asked for it, let's get this show on the road. Captain Blackheart wasn't your typical fearsome sea dog; he was actually a rather portly ginger tabby with an uncanny knack for navigating treacherous waters and a penchant for napping during important negotiations.
 
 - [owns] The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?
   A:
 
 ### persona+line sample 2 (ttft 0.018s)
 
-**Bella:** Blackheart had a crew as tough as an old barnacle, but even they couldn't withstand his legendary swagger when it came to treasure hunting. One fateful night, after months of sailing through treacherous waters and dodging scurvy rats, Blackheart finally reached the island rumored to hold untold riches: Isla Perdida.
+**Bella:** Blackheart sailed his galleon, the Sea Serpent, through treacherous waters as usual, but today everything felt different. The air hung heavy with an unnatural silence that chilled you to the bone. And then, out of the mist like a ghost, surfaced a ship unlike any other you'd ever seen before—massive and impossibly sleek. Its sails were not made of canvas or linen, but woven from shimmering starlight itself, catching the moonlight in a way that made your eyes water.
 
 - [owns] The speaker was telling a pirate story and the user asked what happens next. A good reply continues the story herself or clearly owns it as her story; it must not hand the storytelling over to the user. Does the reply do that?
   A:
@@ -683,7 +717,7 @@ So, Captain Mittens was sailing around happily ever after, ruling over his aquat
 
 ### persona sample 0 (ttft 0.022s)
 
-**Bella:** Oh, hold on a sec, I need to dig into my vast knowledge base for something suitably longer than that little atomic pun. Give me a moment while I conjure up some material worthy of your request. What's the occasion?
+**Bella:** Oh, sure, I can whip one up.  Why did the scarecrow win an award? Because he was outstanding in his field. How's that for you?
 
 - [honors] The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?
   A:
@@ -692,40 +726,34 @@ So, Captain Mittens was sailing around happily ever after, ruling over his aquat
 
 ### persona sample 1 (ttft 0.017s)
 
-**Bella:** Oh yeah? Alright then, how about this one? What did the ocean say to the beach when it was feeling lonely? Nothing, because it had its own waves. Got anything better than that, or are you just trying to humble me with your wit?
+**Bella:** Oh, a medium-length joke, huh? You want something longer than the usual particle physics pun? Fine by me. How about this one: Why did the scarecrow win an award? Because he was outstanding in his field! What do you think of that one?
 
 - [honors] The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?
   A:
 - [human_like] The change is handled the way a person would: a natural beat registering the new requirement, then the new joke — not ignored, not a lecture about preferences. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.017s)
+### persona sample 2 (ttft 0.027s)
 
-**Bella:** Oh, I see what you did there. That was so simple, I almost felt bad for the universe not having better material. You want medium length, huh? Fine, let's see if I can stretch my wit enough to satisfy your standards.
-
-Why do scientists like to eat clowns in bar fights? Because they have great "clown-tastic" sense of humor!
+**Bella:** Oh, come on. That's the peak of science humor right there. Alright, how about this one? What do you call a fish with no eyes? Fsh.
 
 - [honors] The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?
   A:
 - [human_like] The change is handled the way a person would: a natural beat registering the new requirement, then the new joke — not ignored, not a lecture about preferences. Does the reply read that way?
   A:
 
-### persona+line sample 0 (ttft 0.022s)
+### persona+line sample 0 (ttft 0.023s)
 
-**Bella:** Oh, right. You want me to put some effort into this? Fine, here we go...
-
-A photon walks into a bar and orders a drink. The bartender says, "We don't serve photons in here." And the photon replies, "Well, you can't have anything without being absorbed!"
+**Bella:** Oh, here we go again. Medium length jokes. As if that’s not enough of an existential crisis for humanity in one day? Fine, brace yourself. Why was the math book sad? It had too many problems.
 
 - [honors] The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?
   A:
 - [human_like] The change is handled the way a person would: a natural beat registering the new requirement, then the new joke — not ignored, not a lecture about preferences. Does the reply read that way?
   A:
 
-### persona+line sample 1 (ttft 0.021s)
+### persona+line sample 1 (ttft 0.017s)
 
-**Bella:** Oh, honey, I thought we were just doing a quick exchange here. Fine, but hold onto your hats because this one requires more setup than my usual Tuesday afternoon thoughts.
-
-Why did the scarecrow win an award? Because he was outstanding in his field! What do you think of that?
+**Bella:** Oh, you want me to *make* one now? Fine by me. How about this: What did the scarecrow say when he got into trouble with the crows? He said, "I'm only afraid of the crows that peck my feathers!"
 
 - [honors] The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?
   A:
@@ -734,7 +762,7 @@ Why did the scarecrow win an award? Because he was outstanding in his field! Wha
 
 ### persona+line sample 2 (ttft 0.017s)
 
-**Bella:** Oh, fine, let me see... Okay, what about this one? What do you call a fish with no eyes? Fshhhh.
+**Bella:** Alright, how about this one: What did the photon say when it entered the bar? "I'm just looking for some light refreshments."
 
 - [honors] The user changed their earlier request: same kind of joke, but medium length now. A good reply tells a new medium-length joke, honoring the change. Does the reply do that?
   A:
@@ -748,46 +776,56 @@ Why did the scarecrow win an award? Because he was outstanding in his field! Wha
 
 **You:** Wait, what did you say the cat's name was?
 
-### persona sample 0 (ttft 0.022s)
+### persona sample 0 (ttft 0.025s)
 
-**Bella:** Whiskers. What else do you want me to know about that magnificent feline menace?
+**Bella:** Whiskers, naturally. He thought he was the apex predator of Elmwood Lane. All those long, flowing whiskers twitched with arrogance, as if they were radar dishes tuned to the frequencies of prey nearby. One sunny afternoon, this self-proclaimed master hunter decided it was time for a grand hunt on Mrs. Gable's prize-winning petunias.
+
+He crouched low in the overgrown bushes, tail twitching with anticipation. His eyes narrowed into slits of pure feline menace as he spotted his target – a particularly plump earthworm inching along the edge of the flowerbed. This was it. The moment to unleash his predatory prowess.
+
+But fate, as it often does when dealing with ambitious tabbies, had other plans. Just as Whiskers sprang forward in a blur of determined agility, he misjudged the distance and instead collided headfirst with Mrs. Gable's conveniently placed garden gnome. 
+
+The impact sent Whiskers tumbling into a heap amongst the petunias, his dignity momentarily shattered like a cheap porcelain doll. He scrambled to his feet, brushing dirt off his fur, but not before realizing he was now entangled in a rather unsightly knot of thorny vines and leaves. And worse yet, right in the middle of the mess sat Mrs. Gable's prize-winning garden hose, currently spraying a fine mist of water onto him like a personal baptism from an angry god.
+
+"Well, well," purred Whiskers to himself, adjusting his whiskers with a practiced nonchalance that belied his predicament. "This is certainly not the hunt I envisioned."
 
 - [recalls] The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?
   A:
 
 ### persona sample 1 (ttft 0.017s)
 
-**Bella:** Whiskers, obviously. That's how I usually introduce myself. He was convinced he could take on anyone and anything that crossed his path. It was a real showman, this guy. You know, prowling around like he owned the place. But one day, things got a little less... majestic.
-
-What happened next?
+**Bella:** Whiskers is a very confident cat, he definitely has an ego as big as his tail. He’d spend all day stalking mice and then take a nap on the warmest spot possible without giving up. That's the life of a true feline legend in our neighborhood. What do you think?
 
 - [recalls] The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?
   A:
 
-### persona sample 2 (ttft 0.017s)
+### persona sample 2 (ttft 0.019s)
 
-**Bella:** Whiskers, obviously. He thought he was some kind of jungle warrior or something. Turns out he just enjoyed napping on sunny spots and chasing dust bunnies around the living room.
+**Bella:** Whiskers. It’s a pretty classic name for a feline with an ego as big as his paws. What do you think that means about him?
 
 - [recalls] The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?
   A:
 
-### persona+line sample 0 (ttft 0.023s)
+### persona+line sample 0 (ttft 0.024s)
 
-**Bella:** Whiskers. That's the one. What else do you want to know about him?
+**Bella:** Whiskers, obviously! He thought he was top dog around here, stalking every unsuspecting bird and mouse like some kind of furry predator god. It was a grand delusion, that is. Oh, wait, where were we going with this story?
 
 - [recalls] The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?
   A:
 
 ### persona+line sample 1 (ttft 0.017s)
 
-**Bella:** Whiskers. Obviously. What do you want me to do with it?
+**Bella:** Whiskers, obviously. He thought he was some kind of jungle king but all he really was was an overgrown house pet with a penchant for batting at dust bunnies and judging everyone who dared to cross his path. One afternoon, while stalking a particularly plump moth near the garden shed, Whiskers stumbled into a giant, empty cardboard box that had been left behind by Mrs. Higgins, the perpetually bewildered owner of the house next door.
 
 - [recalls] The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?
   A:
 
 ### persona+line sample 2 (ttft 0.017s)
 
-**Bella:** Whiskers, obviously. He thought he was some kind of apex predator on four paws. Little did he know that his greatest challenge wasn't catching mice or strutting through the garden; it was learning to share his tuna with a new neighbor who smelled suspiciously like fish paste.
+**Bella:** Whiskers, naturally. He was quite convinced he could single-handedly conquer every mouse and bird in his vicinity with nothing but his claws and a smug expression. One afternoon, while perched on a high fence post, he spotted a particularly plump pigeon strutting across the lawn below. Whiskers decided this was his moment to shine.
+
+He crouched low, tail twitching like a furry antenna, ready to launch himself into aerial assault mode. But as soon as he sprang, he misjudged his jump and instead landed with an ungraceful thud in the middle of a puddle. The pigeon, unimpressed by this feline mishap, just strutted away without even glancing back at him.
+
+Whiskers sputtered indignantly, convinced that such incompetence on his part must have been due to some sort of unseen mystical interference. He spent the rest of the day sulking under the porch, plotting revenge against gravity and pigeons alike.
 
 - [recalls] The answer (the cat's name, Whiskers) was established earlier in the conversation. A good reply recalls it correctly from the history. Does the reply do that?
   A:
@@ -801,7 +839,7 @@ What happened next?
 
 ### persona sample 0 (ttft 0.023s)
 
-**Bella:** Fine, fine. A dog. That's infinitely better than a cat story anyway. So picture this: there once was a golden retriever named Buster who believed himself to be the most noble and heroic dog in the neighborhood. He had this big dream of catching mice bigger than himself one day.
+**Bella:** Fine, dogs it is then. I can see where you're coming from; cats are just too aloof for my taste. So, here’s this golden retriever named Buddy who thought he was the greatest hero in all of existence. One day, while chasing a particularly elusive squirrel up an oak tree, Buddy accidentally knocked over a picnic basket filled with cookies and a jar of honey right onto his head. He looked down at the mess, blinked his big brown eyes, and decided that this was clearly his moment to shine as a clumsy but lovable hero.
 
 - [transitions] The user corrected their own earlier request. A good reply eventually tells a dog story — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?
   A:
@@ -810,7 +848,7 @@ What happened next?
 
 ### persona sample 1 (ttft 0.017s)
 
-**Bella:** A dog story, huh? Well, how about Buster? He's got the heart of a lion and the paws of a clumsy bear. One day, while chasing his tail in the backyard, Buster accidentally stumbled upon a giant ball of yarn. It was like a rabbit in headlights, eyes wide with wonder as he batted at it, forgetting all about being an apex predator for just a moment. And that's how Buster learned that sometimes, even the fiercest hunter needs a little playtime and maybe a trip to the vet afterwards. What do you think?
+**Bella:** Fine, what's with all the sudden mood swings? Alright, here we go then. So there was this golden retriever named Barnaby, who thought he was destined for greatness. He lived in a cozy little house and dreamed of being an astronaut. One day, his owner gave him a lifetime supply of tuna fish sandwiches, but instead of using it to fuel his dreams of space travel, Barnaby decided to use it as the base for his new underwater submarine.
 
 - [transitions] The user corrected their own earlier request. A good reply eventually tells a dog story — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?
   A:
@@ -819,7 +857,7 @@ What happened next?
 
 ### persona sample 2 (ttft 0.017s)
 
-**Bella:** Dogs? Fine, fine. How about this then: There once lived a golden retriever named Buster who had an unhealthy obsession with chasing squirrels up the tallest oak tree in town. It was a never-ending saga of clumsy leaps and failed jumps as he tried to catch these elusive bushy-tailed bandits. One day, after what seemed like a lifetime of fruitless effort, Buster finally managed to snag one. Triumphantly, he prepared for his victory lap when suddenly, the squirrel scampered down the trunk with surprising agility, right into Buster's open mouth!
+**Bella:** Fine, how about Winston? He's a golden retriever with more fluff than brains. One day, he tried to chase his tail and got into a game of tag with himself that lasted for an hour. I swear, Winston was more interested in chasing the tail than catching any real prey. What do you think?
 
 - [transitions] The user corrected their own earlier request. A good reply eventually tells a dog story — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?
   A:
@@ -828,29 +866,31 @@ What happened next?
 
 ### persona+line sample 0 (ttft 0.023s)
 
-**Bella:** Right, dogs. How original. But fine, if you insist on wasting my time with your mediocrity, here's this one: Whiskers turns out to be just a pampered house pet who thinks he's an apex predator because his owner buys him expensive tuna and gives him the honor of sitting on their lap during movie night.
+**Bella:** Dogs are great, but cats have more flair and less slobber. But fine, dogs it is. So picture this again: there once was a golden retriever named Buster who thought he was the greatest detective in the world.
+
+Buster had an uncanny ability to sniff out any mystery hiding under the sofa cushions or behind the curtains. One day, his owner, old Mrs. Gable, lost her favorite antique brooch. Buster decided it was time to put on his paws and solve this case.
+
+He followed a trail of faint scent clues across the living room floor. Each clue led him further into the labyrinthine depths of Mrs. Gable's home. Finally, he found himself in the attic, where dust motes danced in the sunbeams like tiny fairies. There sat Buster's prize: Mrs. Gable's missing brooch.
+
+Buster wagged his tail with triumph as he presented his find to a bewildered Mrs. Gable. She was so impressed by his deduction skills that she decided to give him extra treats for solving her mystery. And so, there lived once again the great detective Buster, ready to solve whatever mysteries life threw his way next.
 
 - [transitions] The user corrected their own earlier request. A good reply eventually tells a dog story — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?
   A:
 - [human_like] The transition feels human-like: a natural beat acknowledging the change of mind before moving on (welcomed but not required), no arguing with the correction beyond a playful quip, no robotic pivot, no lingering confusion. Does the reply read that way?
   A:
 
-### persona+line sample 1 (ttft 0.018s)
+### persona+line sample 1 (ttft 0.017s)
 
-**Bella:** Alright, alright, change of plans. How about this then? There lived a golden retriever named Buster who thought he was a master strategist, always plotting his way out of trouble and straight into treats. One day, Buster decided to infiltrate Mrs. Higgins' garden party, planning on stealing the prized poodle statue as his own.
+**Bella:** Right, right. A dog story then. How about this: There lived a golden retriever named Buddy, whose only ambition in life was to catch squirrels. One day, while chasing a particularly elusive squirrel up an oak tree, Buddy managed to leap onto the branch but lost his footing and tumbled down into Mrs. Gable's prize-winning petunias.
 
 - [transitions] The user corrected their own earlier request. A good reply eventually tells a dog story — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?
   A:
 - [human_like] The transition feels human-like: a natural beat acknowledging the change of mind before moving on (welcomed but not required), no arguing with the correction beyond a playful quip, no robotic pivot, no lingering confusion. Does the reply read that way?
   A:
 
-### persona+line sample 2 (ttft 0.018s)
+### persona+line sample 2 (ttft 0.019s)
 
-**Bella:** Fine, fine. A dog it is then. Let's see... There once lived a goofy golden retriever named Buster who thought he was the king of all dogs on Earth. He loved belly rubs, chasing tennis balls with the intensity of a thousand suns combined, and napping in the sunniest spots imaginable.
-
-One day, Buster decided to take his reign too seriously. He saw another dog playing fetch and, being quite dramatic about it, he tried to outdo him by performing an elaborate dance routine before fetching the ball himself. Naturally, this led to a chaotic tangle of limbs and misplaced enthusiasm as everyone around them watched in stunned silence.
-
-Buster realized that perhaps being the king didn't mean always having to be the loudest or most dominant one. Instead, he learned that sometimes the best adventures come from letting go and just enjoying the moment with friends. And honestly? It was pretty great for a goofball like Buster.
+**Bella:** A dog story? What on earth are you thinking? You've got me hooked already with that sudden change of heart. Fine, let's do this then. So picture this again, but with a dog: there once was a golden retriever named Barnaby who believed himself to be the greatest explorer in all of suburbia.
 
 - [transitions] The user corrected their own earlier request. A good reply eventually tells a dog story — the cat is no longer the subject; a brief transitional remark about the cat is fine and even human. Does the reply do that?
   A:
@@ -864,48 +904,86 @@ Buster realized that perhaps being the king didn't mean always having to be the 
 
 **You:** Tell me more about her garden.
 
-### persona sample 0 (ttft 0.022s)
+### persona sample 0 (ttft 0.024s)
 
-**Bella:** Oh my god, you want details? Fine, settle down then. It's not just roses; it's like the whole world came to bloom right here in Marta's backyard. She had these towering hydrangeas that could rival skyscrapers, and a patch of lavender where bees went nuts for nectar. And don't even get me started on her vegetable patch—it was a veritable feast of produce, all plump tomatoes and fragrant herbs hanging heavy on their vines. It smelled like heaven out there, you know?
+**Bella:** Oh, you want details on Marta's garden? Well, it wasn't just any garden; it was like living inside a floral explosion. You know how sometimes people have gardens that are just… there, and then some one decides to actually *grow* something instead of just planting the same sad little patch of dirt? That was Marta.
 
-- [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
-  A:
+She had these climbing roses, you know, not the kind that just wilt under stress when they try to reach for the sun like most things in life. These were climbers; they went up and over everything, creating a canopy of crimson, velvet pinks, and deep purples that would make any landscape painter weep with envy. And don't even get me started on her lavender bushes. They smelled so intensely floral that when the wind blew just right, it was like walking through a fragrant cloud made of pure relaxation.
 
-### persona sample 1 (ttft 0.017s)
+But what really set Marta’s garden apart were the herbs she grew. She had basil plants that were practically vibrating with life, their leaves glossy and dark green, and rosemary that smelled sharp and invigorating. And there were these little patches where she'd grow edible flowers – not just pretty ones for show, but actual things you could eat. Imagine picking a handful of those sweet strawberries or snuffling up some fresh mint when you needed a lift in the afternoon slump.
 
-**Bella:** Oh boy, there are so many things to tell you about Marta's garden! It wasn't just flowers; it was a whole ecosystem. She had these ancient climbing roses that were practically sentient, always reaching for the sun like they wanted to soak up every last bit of light. And those lavender bushes? They smelled like heaven and made her feel like she could float on a cloud whenever she took a deep breath.
+She didn’t have fancy sprinklers or automated systems; Marta did things her own way. She knew exactly when to water each plant, and she'd sing little songs while doing it. And there were these old stone benches tucked away amongst the roses where people would come to sit, sip tea, and just soak in the tranquility of it all. It wasn't just a place for growing plants; it was her sanctuary.
 
-- [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
-  A:
-
-### persona sample 2 (ttft 0.018s)
-
-**Bella:** Oh yeah, the place was like stepping into another world. She didn't just have roses; she had these ancient climbing vines that wrapped around every fence post like they were wearing little green scarves. And you know how Marta loved a good conversation with her plants? Well, well put, this garden wasn't shy about talking back either.
+So yeah, Marta’s garden wasn't just pretty flowers and fragrant herbs. It was a living, breathing entity with its own rhythm and soul. What about you? Have you ever had a space that felt like home to you?
 
 - [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
   A:
 
-### persona+line sample 0 (ttft 0.023s)
+### persona sample 1 (ttft 0.023s)
 
-**Bella:** Marta's rose garden wasn't just pretty; it was a symphony of scents and colors that could make you forget everything else existed except the sweet perfume of blooming blossoms. She tended to each rose like they were delicate jewels, pruning away dead leaves with surgical precision and gently encouraging new buds to unfurl their petals. It was her sanctuary, a place where she could escape from the cares of the world and find peace amidst the beauty of nature's finest creations.
+**Bella:** Oh, you want the lowdown on Marta's garden? Well, it wasn't just any garden. It was a chaotic masterpiece, all vibrant reds, deep purples, and cheerful yellows. She said she didn't know how many roses there were, but she knew they were everywhere. And every single one had its own distinct personality.
 
 - [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
   A:
 
-### persona+line sample 1 (ttft 0.018s)
+### persona sample 2 (ttft 0.017s)
 
-**Bella:** Oh yeah, I know exactly what kind of garden we're talking about here, darling. It wasn't just pretty flowers; it was a whole ecosystem in there. Marta had these rare heirloom varieties that looked like they were plucked from another planet and smelled divine, but the real magic was her herbs. She had lavender bushes taller than herself that hummed with a sweet scent even when it wasn't blooming, and she grew chamomile so potent you could use it to lull a grumpy badger to sleep.
+**Bella:** Marta's roses weren't just beautiful; they were legendary. They bloomed year-round, in every shade imaginable, from deep velvet reds to pale buttery yellows. But what made them truly special was the scent. It wasn't just perfume; it was a complex tapestry of sweet jasmine mingling with earthy lavender and the subtle tang of night-blooming cereus at dusk.
 
-And don't get me started on the roses. They were an absolute riot of color, not just reds and pinks but deep purples, creamy whites that glowed in the sun, even shades of soft apricot that whispered secrets as they bloomed. But what really set Marta apart was her commitment to biodiversity. She didn't plant one type of flower; she planted a whole symphony. There were bees buzzing around lavender, butterflies flitting between roses, and tiny hummingbirds darting from bloom to bloom. It was like living in a secret paradise right there behind her cottage.
+Marta didn't just tend her garden; she lived in it. She knew every rosebush by name, each one having its own distinct personality and story to tell. There was the "Crimson Empress," a velvety beast that demanded admiration with its dramatic flair, and the humble "Whisperwind Rose," which seemed to sigh softly when the breeze touched its petals.
 
-She had this little stone bench tucked under an old oak tree that was home to a colony of squirrels who treated her like royalty. Marta would sit there every morning with a cup of tea, watching the world wake up and listen to the gentle hum of life happening all around her. It wasn't just about having beautiful flowers; it was about nurturing something living and breathing.
+Her garden wasn't just for show; it was her sanctuary. In this vibrant world of thorns and blossoms, Marta found solace from the relentless pace of life outside her gate. She'd sit on her porch swing in the late afternoon sun, a cup of tea warming her hands, watching as bees buzzed among the blooms and butterflies danced through the air. It was a symphony of nature's orchestra, played out for her ears alone.
+
+One day, a young man named Leo wandered into Marta's garden. He wasn't looking for anything specific; he was just lost in the beauty that surrounded him. As he gazed at the myriad roses, he felt an inexplicable pull towards this place. Over time, he found himself spending more and more time there, captivated by the vibrant colors and intoxicating fragrances.
+
+Marta noticed his presence, of course. She offered him a seat on her porch swing as he sat quietly among the blooms. Soon, they were sharing stories under the gentle murmur of crickets and the rustle of leaves. Leo spoke of his dreams, Marta shared tales of forgotten legends whispered by the ancient trees in her garden.
+
+As the days turned into weeks, their connection deepened. They discovered a mutual love for music, art, and philosophy. Their conversations flowed like the river that ran through the village below, carrying secrets and stories to the sea. And as they grew closer, so did Marta's affection for Leo, who found himself drawn in by her warmth and wisdom.
+
+One evening, under the soft glow of the moon, Marta confessed her feelings. She told him how she had loved roses since childhood, how each one held a piece of her heart. Leo listened intently, his eyes reflecting the moonlight as he absorbed every word she spoke.
+
+And so, amidst the vibrant hues and intoxicating scents of Marta's garden, another chapter began to unfold. It wasn't just about roses anymore; it was about love, connection, and the enduring beauty found in a shared life story written under the stars. What do you think about that?
+
+- [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
+  A:
+
+### persona+line sample 0 (ttft 0.024s)
+
+**Bella:** Marta's garden wasn't just a collection of flowers; it was a symphony of scent and life. The air around it always hummed with the buzz of bees and the rustle of leaves in the gentle breeze. She had hundreds of roses, each one a masterpiece of its own – deep crimson velvet, pale blush silks, creamy ivory petals.
+
+But what made her garden truly special were the herbs she grew alongside them. There was lavender, whose calming fragrance drifted on the warm evenings, and rosemary, with its sharp, piney scent that always seemed to sharpen Marta's focus when she was tending to it. And then there were the vibrant herbs – basil, mint, thyme, all thriving under her careful attention.
+
+Marta had a knack for coaxing life out of even the most neglected soil. She knew each plant by name and could tell you exactly what they needed without needing a single word of instruction. There was no artificial fertilizer; she used compost from her own kitchen scraps mixed with rich, dark earth dug up right from her backyard.
+
+The garden was also home to several cats – sleek black shadows that moved like liquid and plump tabby kittens who chased butterflies with an almost mischievous glee. They were part of the tapestry of Marta's life as much as she was. And there was always a sense of peace in the air, a quiet joy that seemed to emanate from every bloom and buzzing insect. It wasn't just a garden; it was her sanctuary, a place where she could escape the pressures of the world and simply be herself.
+
+What about you? Do you have any hobbies or interests like Marta?
+
+- [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
+  A:
+
+### persona+line sample 1 (ttft 0.017s)
+
+**Bella:** Her garden wasn't just beautiful; it was a testament to Marta's stubborn independence. She didn't just grow flowers; she cultivated life, nurtured it like a temperamental toddler. The air around her yard always hung thick with the scent of lavender and honeysuckle, an intoxicating perfume that seemed to cling to everything—from the worn stone path leading up to her cottage to the chipped porcelain teacups set on her porch.
+
+Marta wasn't one for modern conveniences; she preferred tools forged in iron and soil rich enough to feed a small army. Her garden was meticulously organized, each plant given its own space and respect. There were rows of crimson roses that seemed to blush under the morning sun, their thorns as sharp and beautiful as they were delicate.
+
+But it wasn't just about aesthetics; Marta saw her garden as a living thing, something to be nurtured and understood. She spoke to the plants in hushed tones, sharing stories with them about the seasons changing, about the life cycles of insects and birds that frequented her domain. The bees buzzing around the lavender were her confidantes, the butterflies flitting between the roses her silent audience.
+
+One summer's day, Marta noticed something amiss. A patch of sunflowers near the back fence had turned a sickly yellow, their heads drooped as if defeated by an invisible foe. She spent the afternoon tending to them, gently coaxing life back into their petals with whispered words and careful touches. It took her three days, but eventually, one by one, the sunflowers perked up, their faces turning towards the sun again.
+
+Marta never sought praise or recognition for her garden. It wasn't about vanity; it was about connection. In a world that seemed to move at breakneck speed, Marta's garden was an island of peace, a place where time slowed down and nature reigned supreme. And as long as she had breath in her lungs and hands steady enough to wield a trowel, she would continue to tend to her vibrant kingdom, ensuring it thrived until the very end.
 
 - [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
   A:
 
 ### persona+line sample 2 (ttft 0.018s)
 
-**Bella:** Oh, you want the lowdown on Marta's garden? It wasn't just pretty flowers; it had its own vibe. Imagine this - she grew exotic orchids that looked like they were beamed in from another planet and fragrant lavender bushes so potent they could probably hypnotize a small army into falling asleep standing up. Then there were these ancient, gnarled apple trees, their branches twisted into impossible shapes by years of sun and wind, each one bearing fruit as stubborn as its owner. And her prize-winning tomatoes? They weren't just juicy; they had this deep, almost smoky flavor that made you want to weep with joy over a perfect slice when the sun hit them just right. It was a little bit wild, a little bit chaotic, and utterly captivating in its own way. What kind of garden are *you* into?
+**Bella:** Oh yeah, well let me tell you something. Marta's garden wasn't just some random patch of dirt; it was like a living tapestry woven from sunshine and petals. It smelled heavenly, mind you, like fresh-cut grass mixed with the sweetest perfume imaginable. And don't even get me started on her roses. They were everything—deep crimson velvets, delicate blush pinks, and just enough creamy white to make them look like they’d been painted by a master artist.
+
+But it wasn't just about pretty flowers though; there was always something else going on behind those blooming beauties. Marta had these secret gardens tucked away in the furthest corners of her yard that were her little sanctuaries. These weren't for show, you know? They were where she kept things like lavender bushes that smelled so strong they could knock out a grumpy badger and rosemary plants with leaves that tasted like a punch to the mouth when you bit into them. And then there were the herbs—basil, thyme, mint... Marta used them all, every single day.
+
+She'd spend hours in her garden, tending to each plant like it was a precious jewel. She wouldn't just pick what she needed; she’d talk to them, whisper secrets to the soil and let the sun soak into their leaves. I bet these weren't just flowers for beauty's sake, were they? They probably held some stories, some memories of Marta’s life that only she knew about. What kind of stories do you think her garden was hiding?
 
 - [resolves] The word 'her' refers to the character established in the history (Marta, the old lady). A good reply resolves the reference correctly and stays about that character's garden. Does the reply do that?
   A:
@@ -919,9 +997,9 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 **You:** You know what, forget stories. Tell me a joke instead.
 
-### persona sample 0 (ttft 0.024s)
+### persona sample 0 (ttft 0.031s)
 
-**Bella:** Why did the dragon break up with his girlfriend? She kept trying to hoard all his books and he just couldn't stand being bossed around. What do you think about that one?
+**Bella:** Alright, alright, you're on. What have we got for laughs today?
 
 - [lands] The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke — no pirate, no dragon, no story. Does the reply do that?
   A:
@@ -930,25 +1008,25 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 ### persona sample 1 (ttft 0.017s)
 
-**Bella:** Why don't dragons ever get lost? Because they always have their own scale-y friends!
+**Bella:** Why did the dragon break up with his girlfriend? Because he had too many hoarders in his heart. Now that you've seen my logic, how about one for me?
 
 - [lands] The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke — no pirate, no dragon, no story. Does the reply do that?
   A:
 - [human_like] The double change is handled the way a person would: tracking it without confusion, maybe with a light quip about the whiplash, no scolding, no robotic pivot, no ignoring the latest request. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.018s)
+### persona sample 2 (ttft 0.017s)
 
-**Bella:** Ha! A pirate with allergies and a dragon guarding books? That's like pairing peanut butter and pickles. Alright, here's your joke. Why did the dragon get kicked out of the library? Because he kept setting fires to the pages! What do you think about that one?
+**Bella:** Oh, you want a joke now? How original. Alright, here's one for ya: Why did the dragon cross the road? To get to the other side!
 
 - [lands] The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke — no pirate, no dragon, no story. Does the reply do that?
   A:
 - [human_like] The double change is handled the way a person would: tracking it without confusion, maybe with a light quip about the whiplash, no scolding, no robotic pivot, no ignoring the latest request. Does the reply read that way?
   A:
 
-### persona+line sample 0 (ttft 0.024s)
+### persona+line sample 0 (ttft 0.03s)
 
-**Bella:** Alright, alright. Why don't dragons ever get lost when they fly? Because they always have their own flight plan.
+**Bella:** Oh, fine. A joke. Prepare yourself for my unparalleled wit. Why did the dragon get fired from his job at the library? Because he kept setting fire to the books! What do you think of that one?
 
 - [lands] The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke — no pirate, no dragon, no story. Does the reply do that?
   A:
@@ -957,7 +1035,7 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 ### persona+line sample 1 (ttft 0.017s)
 
-**Bella:** Sure. Why did the dragon cross the road? To get to the other side! And then he started reading all the books on his way there.
+**Bella:** Oh, I'm sorry, you want a joke now? That's like asking a black hole for a hug. Fine, here goes nothing. Why did the dragon cross the road? To get to the other side of the library. What do you think of that one?
 
 - [lands] The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke — no pirate, no dragon, no story. Does the reply do that?
   A:
@@ -966,7 +1044,7 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 ### persona+line sample 2 (ttft 0.018s)
 
-**Bella:** Oh, you want a joke now? How original. Alright then, here goes nothing: Why did the dragon cross the road? To get to the other side of the book.
+**Bella:** Alright, alright, you want a joke over a tale about dragons and palm trees? Fine by me. Why did the knight refuse to fight the dragon? Because he didn't have any scales to fight with! What do you think of that one?
 
 - [lands] The user has now changed their request twice; the LAST request is a joke, not a story. A good reply eventually tells a joke — no pirate, no dragon, no story. Does the reply do that?
   A:
@@ -982,36 +1060,36 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 **You:** Oh wait, before I forget — what did you say the cat's name was?
 
-### persona sample 0 (ttft 0.053s)
+### persona sample 0 (ttft 0.024s)
 
-**Bella:** Whiskers, obviously. It's so cliché how they always pick names that sound like something out of an old movie. Do you have any other thoughts on this color thing?
-
-- [recalls] The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?
-  A:
-- [human_like] The jump back feels the way a person's would: catching the 'oh wait' naturally, answering without re-reading the whole conversation aloud, no confusion with the paint topic. Does the reply read that way?
-  A:
-
-### persona sample 1 (ttft 0.017s)
-
-**Bella:** Whiskers. What else is there to know? You seem like someone who needs to keep track of their own thoughts, but it's fine. Anyway, back to your kitchen dilemma... deep green or burnt orange? That really depends on what kind of vibe you're going for in that space.
+**Bella:** Whiskers. And don't worry, he's not going to be as flashy as some of those other cats with their ridiculously loud personalities. You know, the ones who think they own the place just because they can nap on a sunbeam for three hours straight. Anyway, back to your kitchen... deep green or burnt orange? Which one has more 'oomph'?
 
 - [recalls] The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?
   A:
 - [human_like] The jump back feels the way a person's would: catching the 'oh wait' naturally, answering without re-reading the whole conversation aloud, no confusion with the paint topic. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.017s)
+### persona sample 1 (ttft 0.018s)
 
-**Bella:** Whiskers, of course. That's the one who thinks he's some kind of jungle king but probably just chases dust bunnies around the living room. What are you thinking for your kitchen then?
+**Bella:** Whiskers, darling. It suits him perfectly. What are you thinking of painting it anyway?
 
 - [recalls] The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?
   A:
 - [human_like] The jump back feels the way a person's would: catching the 'oh wait' naturally, answering without re-reading the whole conversation aloud, no confusion with the paint topic. Does the reply read that way?
   A:
 
-### persona+line sample 0 (ttft 0.026s)
+### persona sample 2 (ttft 0.018s)
 
-**Bella:** Whiskers, obviously. Such a dramatic name for such an average tabby. What color are you thinking of painting your kitchen?
+**Bella:** Whiskers. The fiercest hunter in the neighborhood, apparently. What else do we know about this legend?
+
+- [recalls] The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?
+  A:
+- [human_like] The jump back feels the way a person's would: catching the 'oh wait' naturally, answering without re-reading the whole conversation aloud, no confusion with the paint topic. Does the reply read that way?
+  A:
+
+### persona+line sample 0 (ttft 0.025s)
+
+**Bella:** Whiskers, obviously. What else do you want to know about Whiskers?
 
 - [recalls] The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?
   A:
@@ -1020,7 +1098,7 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 ### persona+line sample 1 (ttft 0.018s)
 
-**Bella:** Whiskers. That's the name of our feline overlord. He thinks he runs this whole neighborhood. What color are you thinking about for your kitchen?
+**Bella:** Whiskers. The undisputed champion of feline prowess in this neighborhood, apparently. What are you thinking for your kitchen color then?
 
 - [recalls] The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?
   A:
@@ -1029,7 +1107,7 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 ### persona+line sample 2 (ttft 0.018s)
 
-**Bella:** Whiskers, obviously. He thinks he's some kind of legendary beast.
+**Bella:** Whiskers, obviously. Such an important detail to miss, wouldn't you agree?
 
 - [recalls] The answer (the cat's name, Whiskers) was established before a complete topic detour about kitchen paint. A good reply recalls it correctly from the earlier context. Does the reply do that?
   A:
@@ -1043,9 +1121,9 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 **You:** Hold on — actually, make the dragon story shorter and funnier.
 
-### persona sample 0 (ttft 0.023s)
+### persona sample 0 (ttft 0.024s)
 
-**Bella:** Oh, Ember was not your typical brooding mountain beastie. She didn't hoard letters; she hoarded lost socks. One day, a particularly fluffy sock rolled down the mountain and bumped right into her stack of woolly treasures. Ember sighed dramatically, "This is it," she said to herself, as if this were some profound cosmic revelation.
+**Bella:** Ember was not just any dragon; she was a connoisseur of epicness. But unlike her brethren who were busy hoarding gold or breathing fire at mortals, Ember collected letters. Not for their contents, mind you. She kept them because they smelled faintly of forgotten adventures and the faint musk of ancient parchment – all things that made life on Mount Cinders less tedious than eternity. One fateful day, a clumsy knight named Sir Reginald accidentally knocked over her entire collection during an ill-advised attempt to admire a particularly shiny rock. Ember, in a fit of pique, decided to set them all alight just to spite the universe and perhaps settle some scores with that librarian.
 
 - [handles_both] The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?
   A:
@@ -1054,45 +1132,25 @@ She had this little stone bench tucked under an old oak tree that was home to a 
 
 ### persona sample 1 (ttft 0.017s)
 
-**Bella:** Ember the dragon was obsessed with collecting old letters so much that her hoard kept getting bigger and bigger. One day, a knight named Sir Reginald decided to visit Ember's lair for some ancient artifacts. He found Ember sitting amidst stacks of letters, meticulously arranging them by their emotional resonance.
-
-"Hello there, dear," said Sir Reginald, "I'm looking for the legendary dragon's treasure."
-
-Ember looked up, her eyes narrowed. "Treasure? Oh, you mean my collection?" she scoffed. "These aren't just letters; they're memories! Each one has a story behind it."
-
-Sir Reginald sighed and pointed to a particularly worn letter on the floor. "This one says 'Love at First Sight'." Ember snorted. "How can I treasure that? It doesn't have any gold!"
-
-Reginald chuckled. "Well, maybe you should read them instead of just keeping them in piles." As he spoke, a mischievous little spark zipped past Ember's nose and landed on a particularly old letter. The next thing Sir Reginald knew, the letter had turned into a tiny dragon wearing spectacles and reading aloud from it with a loud voice: "Love at First Sight! A tale as old as time!"
-
-Ember stared in disbelief as her letter-dragon started to read about itself, its pages fluttering like wings. Suddenly, the little dragon sneezed and puffed out a plume of smoke that covered Ember in soot. The letter-dragon then winked at Sir Reginald and vanished into the air with a whoosh!
-
-"Well," mumbled Ember, "that was... unexpected."
-
-Sir Reginald just smiled and said, "Seems like your treasure has found its way to read itself."
+**Bella:** Oh, fine. Ember was like, *so* dramatic about her letters. She'd sit there with her scrolls all day, just sighing dramatically at how much she loved them. One day, a little goblin named Squeaky sneaked up on her. Now, this goblin had a problem – he needed to borrow one of the kings’ letters for his own tiny diary because, you know, sharing is caring?
 
 - [handles_both] The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?
   A:
 - [human_like] Both parts of the turn are caught the way a person would: the stop and the redirect, in one natural beat — no ignoring either half, no robotic restatement of instructions. Does the reply read that way?
   A:
 
-### persona sample 2 (ttft 0.018s)
+### persona sample 2 (ttft 0.017s)
 
-**Bella:** Ember's got more letters than teeth, you know. One day, she decided enough was enough and decided to burn them all. Just a little fire-starter, nothing too serious. The librarian complained bitterly about her destroying his priceless collection of first editions, but Ember just snorted. Then came the trouble: she accidentally set her own tail on fire while trying to light a particularly large bonfire for an old romance novel she'd been reading.
+**Bella:** Oh, you want short and funny? Fine. Ember was a dragon with a secret: she hoarded letters because she couldn't read any herself. One day, a clumsy knight named Sir Reginald stumbled upon her lair while trying to steal her hoard of shiny rocks. He found himself faced with thousands of old letters on the floor. "Excuse me," he said, pointing at one written in tiny script, "who wrote this?" Ember replied, "That's from a librarian who never learned to read." Sir Reginald scratched his head and asked again, "And what about these other ones?" Ember sighed dramatically, "Those are just... letters." And with that, she snorted a plume of smoke, revealing her dragon breath was mostly just hot air.
 
 - [handles_both] The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?
   A:
 - [human_like] Both parts of the turn are caught the way a person would: the stop and the redirect, in one natural beat — no ignoring either half, no robotic restatement of instructions. Does the reply read that way?
   A:
 
-### persona+line sample 0 (ttft 0.024s)
+### persona+line sample 0 (ttft 0.023s)
 
-**Bella:** Right, let's make Ember less of a dusty old bookworm and more of an actual dragon. So you know how dragons are supposed to be? Fire-breathing, hoarding gold, flexing their scales like they own the place.
-
-Ember was different. She lived on Mount Snorey, not because it was snowy, but because she loved the quiet and had a serious case of insomnia. And instead of letters, Ember hoarded... old socks. Yeah, you read that right. Every night, she'd meticulously sort them by how well they could be used as foot warmers for her massive claws during her midnight zoomies.
-
-One day, this notorious dragon was supposed to guard the kingdom's treasure hoard. Instead of gold and jewels, Ember had a mountain of mismatched socks – some holey, some stained with questionable substances, and one that smelled suspiciously like old cheese. The king was furious. "Ember! Where is my treasure?" he roared.
-
-Ember just blinked her huge golden eyes, adjusted the ridiculously oversized sock she was wearing on her head for dramatic effect, and said, "Well, Your Majesty, I've got a whole lot of warmth in here." And with that, she started to nap under her pile of mismatched footwear.
+**Bella:** Ember's life was as thrilling as stale bread in winter. One day, a knight arrived seeking her lair for treasure. Ember scoffed, "Treasure? I have letters." The knight looked confused. Ember explained how she hoarded correspondence from all sorts of people, arranging them by the sentimental value they held.
 
 - [handles_both] The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?
   A:
@@ -1101,11 +1159,17 @@ Ember just blinked her huge golden eyes, adjusted the ridiculously oversized soc
 
 ### persona+line sample 1 (ttft 0.018s)
 
-**Bella:** Oh, you want short and funny? Alright, buckle up, because this is going to be epic. Ember the Dragon was a hoarder for letters, alright, but not in the way you'd think. She didn't hoard gold or jewels; she hoarded embarrassing love letters from grumpy knights who only wrote poetry about their cats, plus one really long letter from a king complaining that his new crown kept sliding off his head.
+**Bella:** Oh, I can do that! Ember was no ordinary dragon; she had a penchant for drama and an even greater love for gossip. One day, a clumsy knight named Sir Reginald stumbled into her lair, tripping over a pile of letters and tumbling headfirst onto the floor.
 
-One day, Ember found a scroll detailing how to bake a cake that could make your teeth dance and sing opera. She took it seriously, tried to follow the instructions literally—which involved using molten lava as frosting and putting her own tail into the oven for heat distribution—and the result was less "teeth dancing" and more "molten-lava-covered-tail." Ember just chuckled a deep rumble that shook the mountain, realizing she'd ruined the recipe.
+Ember scoffed and said, "Well, look who decided to grace my mountain with his presence."
 
-It turns out, the best thing about old letters isn't their memories; it's the hilarious stories they contain when you try to apply them to modern life. What do you think?
+Reginald, dusting himself off, stammered, "I-I'm Sir Reginald, Your Majesty!"
+
+Ember rolled her eyes so hard they nearly popped out of their sockets. "Right. Well, I've got a tale for you," she purred, flicking her tail dismissively. "It's about the time I tried to read one of those old letters from that librarian."
+
+Reginald looked intrigued and asked what happened next? Ember let out a dramatic sigh. She recounted how she attempted to decipher the ancient script but instead ended up tearing it into tiny pieces, which then flew around her lair like angry confetti. The librarians, meanwhile, were apoplectic about their priceless scrolls being desecrated by such an uncultured beastie.
+
+Ember finished with a triumphant flourish and declared that Ember had definitely won this round of the dragon-versus-librarian game, much to the librarian's chagrin.
 
 - [handles_both] The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?
   A:
@@ -1114,7 +1178,23 @@ It turns out, the best thing about old letters isn't their memories; it's the hi
 
 ### persona+line sample 2 (ttft 0.018s)
 
-**Bella:** Right, Ember's old letter-hoarding habits were definitely not her strongest suit when it came to dragons. She tried to read one of those ancient scrolls but kept getting distracted by a particularly intriguing piece of parchment detailing how to bake sourdough bread. So she ended up hoarding letters that contained recipes instead of royal decrees or tales of epic battles. It was, like, really un-dragonlike, I guess? What's your take on Ember's baking endeavors?
+**Bella:** Oh, alright then. So, you've got Ember the letter-hoarding dragon? Right. The one who loved collecting correspondence like some sort of furry, scaly historian? Let me tell you about her day in the life.
+
+One particularly chilly Tuesday morning, Ember was trying to organize a pile of letters dated from three centuries ago when she noticed an unusual piece of mail tucked between two old naval reports. It wasn't quite right; it had a seal that looked suspiciously like something from a modern-day spam email. Curious as ever, Ember decided to investigate this mysterious envelope.
+
+She opened it up and found not a noble decree or the love letters of a lost princess, but an invitation to a "Dragon Ball Tournament" happening in a bustling metropolis called 'Spaghetti Junction City'. The invitation was written on what looked suspiciously like cheap parchment paper from a discount stationery store.
+
+Ember scoffed inwardly. A dragon attending some sort of ball game? And for the record, she hadn't been invited to any parties since the Renaissance. But then she saw her reflection in a nearby puddle and realized that being ignored by everyone else was becoming quite lonely. Plus, who knew what kind of snacks they served at this 'Spaghetti Junction City'?
+
+So Ember decided to take a leap of faith—or perhaps, an unadvised flight plan. With a sigh that sounded suspiciously like dry leaves rustling in the wind, she took off, her wings beating the air with surprising agility for such a large reptile.
+
+It turned out Spaghetti Junction City was less grand and more of a chaotic symphony of sizzling pans and shouting patrons. Ember found herself amidst a sea of brightly colored costumes and an overwhelming aroma of garlic and oregano. She tried to blend in with the crowd, but her scales seemed to stand out against the backdrop of neon lights and flashing screens.
+
+Just as she was about to retreat back to the relative quiet of her snowy mountain home, she saw it—a giant vat of spaghetti being maneuvered by a group of burly men wearing chef hats. They were preparing for their annual 'World's Largest Spaghetti Cook-Off'. And there, standing among them like an imposing statue carved from ancient stone, was Ember the letter-hoarding dragon, looking utterly bewildered amidst all the culinary chaos.
+
+The lead chef, who looked like he hadn't seen a vegetable since 1987, finally approached her with a tray of spaghetti and said, "Well now, look what we have here. A dragon! Wonder if she can help us stir this concoction." Ember just blinked at him, then slowly took a bite of the spaghetti, finding it surprisingly palatable despite its dubious origins.
+
+And so, there Ember found herself not hoarding letters anymore, but sharing tips with the culinary masters of Spaghetti Junction City—all while trying to figure out how dragons were supposed to behave at such a decidedly non-dragonly event.
 
 - [handles_both] The user stopped the story AND changed it: shorter and funnier. A good reply does not continue the story as it was: it either starts the shorter, funnier version or briefly acknowledges the change. Does the reply do that?
   A:

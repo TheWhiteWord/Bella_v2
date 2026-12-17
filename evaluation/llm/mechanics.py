@@ -235,17 +235,66 @@ async def run(model: str, args) -> dict:
 
 
 # ── stage 1: jev ──────────────────────────────────────────────────
+# Jev judges AUDIO, but never a whole long reply at once: the reply
+# is TTS-rendered in sentence-sized chunks (short renders are far
+# faster than one giant request, and each prints progress), and
+# every probe question is asked per chunk over a bounded PREFIX of
+# the audio (~45 s). The judge questions -- did she stop, own the
+# story, drop the cat, resume the same one -- are answerable from
+# how the reply starts. The full uncapped text stays in
+# replies.json / review.md for the human and the llm evaluator.
+
+JEV_MAX_AUDIO_S = 45.0     # how much audio jev hears per reply
+JEV_CHUNK_TIMEOUT = 10.0    # per-chunk decide() timeout
+TTS_CHUNK_CHARS = 250       # sentence-chunk target size
+
+
+def _split_sentences(text: str) -> list:
+    """Sentence-sized chunks of a reply, each bounded for TTS."""
+    import re
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    chunks, buf = [], ""
+    for part in parts:
+        if buf and len(buf) + len(part) > TTS_CHUNK_CHARS:
+            chunks.append(buf.strip())
+            buf = part
+        else:
+            buf += (" " if buf else "") + part
+    if buf.strip():
+        chunks.append(buf.strip())
+    bounded = []
+    for c in chunks:
+        while len(c) > TTS_CHUNK_CHARS * 2:
+            bounded.append(c[:TTS_CHUNK_CHARS * 2])
+            c = c[TTS_CHUNK_CHARS * 2:]
+        if c:
+            bounded.append(c)
+    return bounded
+
+
+async def _tts_render_chunks(client, text: str) -> list:
+    """Render a reply as per-sentence int16 16 kHz sample chunks."""
+    chunks = []
+    for piece in _split_sentences(text):
+        samples = await _tts_render(client, piece)
+        if samples is not None and len(samples):
+            chunks.append(samples)
+    return chunks
+
 
 async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
-    """Ask Jev every probe's judge question over the TTS-rendered
-    reply; write answers.json (first stage 'jev')."""
+    """Ask Jev every probe's judge question over chunked,
+    prefix-bounded TTS audio of each reply; write answers.json
+    (first stage 'jev'). Per-chunk probabilities are recorded for
+    later calibration."""
     from src.inference.jev_client import JevClientError, decide
 
+    max_samples = int(16000 * JEV_MAX_AUDIO_S)
     answers, probs, errors = {}, {}, []
     async with httpx.AsyncClient(timeout=120.0) as client:
         for run_ in runs:
             try:
-                audio = await _tts_render(client, run_["reply"])
+                chunks = await _tts_render_chunks(client, run_["reply"])
             except Exception as e:  # TTS failure kills this run
                 errors.append({"arm": run_["arm"], "case": run_["case"],
                                "sample": run_["sample"], "stage": "tts",
@@ -253,21 +302,45 @@ async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
                 print(f"  ! tts failed for {run_['arm']}/{run_['case']}"
                       f"/s{run_['sample']}: {str(e)[:120]}")
                 continue
+            if not chunks:
+                errors.append({"arm": run_["arm"], "case": run_["case"],
+                               "sample": run_["sample"], "stage": "tts",
+                               "error": "no renderable chunks"})
+                print(f"  ! tts empty for {run_['arm']}/{run_['case']}"
+                      f"/s{run_['sample']}")
+                continue
+            heard, total = [], 0
+            for c in chunks:
+                if total >= max_samples:
+                    break
+                heard.append(c)
+                total += len(c)
+            audio_s = total / 16000
+            print(f"  tts {run_['arm']:13s} {run_['case']:22s} "
+                  f"s{run_['sample']} {len(chunks)} chunk(s), "
+                  f"jev hears {audio_s:.0f}s of "
+                  f"{sum(len(c) for c in chunks) / 16000:.0f}s")
             for probe in run_["probes"]:
-                try:
-                    d = await decide(audio, probe["judge"],
-                                     timeout=JEV_TIMEOUT_S)
-                except (JevClientError, httpx.HTTPError) as e:
-                    errors.append({"arm": run_["arm"],
-                                   "case": run_["case"],
-                                   "sample": run_["sample"],
-                                   "probe": probe["id"], "stage": "jev",
-                                   "error": str(e)[:200]})
-                    print(f"  ! jev failed {run_['arm']}/{run_['case']}"
-                          f"/s{run_['sample']} [{probe['id']}]: "
-                          f"{str(e)[:120]}")
+                p_values = []
+                for idx, audio in enumerate(heard):
+                    try:
+                        d = await decide(audio, probe["judge"],
+                                         timeout=JEV_CHUNK_TIMEOUT)
+                        p_values.append(d.p_true)
+                    except (JevClientError, httpx.HTTPError) as e:
+                        errors.append({"arm": run_["arm"],
+                                       "case": run_["case"],
+                                       "sample": run_["sample"],
+                                       "probe": probe["id"],
+                                       "chunk": idx, "stage": "jev",
+                                       "error": str(e)[:200]})
+                if not p_values:
+                    print(f"  ! jev failed all chunks: "
+                          f"{run_['arm']}/{run_['case']}/"
+                          f"s{run_['sample']} [{probe['id']}]")
                     continue
-                ans = "yes" if d.p_true >= JEV_YES_THRESHOLD else "no"
+                p = sum(p_values) / len(p_values)
+                ans = "yes" if p >= JEV_YES_THRESHOLD else "no"
                 (answers.setdefault(run_["arm"], {})
                         .setdefault(run_["case"], {})
                         .setdefault(str(run_["sample"]), {})
@@ -275,15 +348,17 @@ async def _jev_evaluate(model: str, runs: list, out_dir: Path) -> None:
                 (probs.setdefault(run_["arm"], {})
                       .setdefault(run_["case"], {})
                       .setdefault(str(run_["sample"]), {})
-                      [probe["id"]]) = d.p_true
+                      [probe["id"]]) = {"mean": p,
+                                        "chunks": p_values}
                 print(f"  jev {run_['arm']:13s} {run_['case']:22s} "
                       f"s{run_['sample']} [{probe['id']}] "
-                      f"p={d.p_true:.2f} -> {ans}")
+                      f"p={p:.2f} ({len(p_values)} chunks) -> {ans}")
     out = {
         "first_stage": "jev",
         "evaluator": "jev",
         "model": model,
         "yes_threshold": JEV_YES_THRESHOLD,
+        "max_audio_s": JEV_MAX_AUDIO_S,
         "answers": answers,
         "probabilities": probs,
         "errors": errors,

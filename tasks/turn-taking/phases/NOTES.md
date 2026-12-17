@@ -977,3 +977,19 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - Behavioral reply-note density dropped with batching (15-24 per
   model vs 39-41 in the per-reply design) -- the batched reviewer
   flags fewer items; recorded, not analyzed.
+
+### PH5 (mechanics jev stage chunked + bounded, 2026-12-18)
+
+- The whole-reply-at-once jev stage was the hang the user spotted:
+  one giant TTS render per reply (2396-char story stuck 15+ min;
+  a 46-char test sentence took 14 s) plus the full audio in every
+  decide() call -- far outside Jev's live-utterance regime.
+- Now: replies are TTS-rendered in sentence chunks (~250 chars;
+  ~4 s per chunk render vs minutes for the single giant request)
+  and every probe question is asked per chunk over a bounded
+  PREFIX of the audio (first ~45 s), mean p_true -> yes/no.
+  Per-chunk probabilities recorded in answers.json for
+  calibration. The full uncapped reply text stays in
+  replies.json / review.md for the human and llm evaluator.
+- Validated against the stored Gemma replies before relaunching:
+  12 chunks from the 2396-char reply, jev decide 0.0 s per chunk.
