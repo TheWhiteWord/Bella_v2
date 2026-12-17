@@ -128,7 +128,8 @@ async def generate_stream(
     model: str = None,
     system_prompt: str = "",
     verbose: bool = False,
-    timeout: float = 60.0
+    timeout: float = 60.0,
+    history_messages: List[dict] = None
 ) -> AsyncGenerator[str, None]:
     """Stream visible text deltas from the chat endpoint.
 
@@ -149,6 +150,8 @@ async def generate_stream(
         system_prompt: System instructions for the model
         verbose: Whether to print debug information
         timeout: Maximum time to wait for the whole stream in seconds
+        history_messages: Prior conversation turns as role-labeled chat
+            messages, inserted between the system prompt and the prompt
 
     Yields:
         str: Clean visible text deltas
@@ -165,6 +168,7 @@ async def generate_stream(
     messages = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
+    messages += history_messages or []
     messages.append({"role": "user", "content": prompt})
 
     # Optional thinking control: "none" turns the model's reasoning
@@ -214,7 +218,8 @@ async def generate(
     model: str = None,
     system_prompt: str = "",
     verbose: bool = False,
-    timeout: float = 60.0
+    timeout: float = 60.0,
+    history_messages: List[dict] = None
 ) -> str:
     """Generate text using Llama.cpp server.
     
@@ -244,6 +249,7 @@ async def generate(
         messages = []
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
+        messages += history_messages or []
         messages.append({"role": "user", "content": prompt})
 
         try:

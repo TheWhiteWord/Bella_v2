@@ -196,7 +196,7 @@ async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
                          tts_engine.generate_speech("TTS system initialized.")),
             timed_warmup("chat", model or endpoint_config.chat_model(),
                          generate_chat_response(
-                             user_input="Hi", history_context="", model=model,
+                             user_input="Hi", history=[], model=model,
                              timeout=120.0
                          )),
             timed_warmup("stt", stt_model,
@@ -631,12 +631,6 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     await audio_manager.pause_session()
                     await asyncio.sleep(0.3)  # Give more time to ensure stop
 
-                # Format conversation history for context
-                formatted_history = []
-                for i, entry in enumerate(conversation_history):
-                    role = "user" if i % 2 == 0 else "assistant"
-                    formatted_history.append({"role": role, "content": entry})
-
                 # Generate response via the chat endpoint
                 print(f"\nThinking... (using {model or endpoint_config.chat_model()})")
                 tracer.event("state", state="THINKING")
@@ -650,7 +644,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     turn_committed = time.perf_counter()
                     deltas = stream_chat_response(
                         user_input=transcribed_text,
-                        history_context="\n".join(conversation_history[-10:]),
+                        history=conversation_history[-10:],
                         model=model,
                         timeout=120.0
                     )
@@ -712,7 +706,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                 # Simple generation
                 response = await generate_chat_response(
                     user_input=transcribed_text,
-                    history_context="\n".join(conversation_history[-10:]), # Pass recent history string
+                    history=conversation_history[-10:], # Recent turns as role-labeled messages
                     model=model,
                     timeout=120.0
                 )

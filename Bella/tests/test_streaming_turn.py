@@ -249,7 +249,7 @@ async def test_e2e_streaming_turn_on(mock_chat, monkeypatch, trace_file):
     history = []
     response, completed = await speak_streaming_response(
         tts,
-        stream_chat_response(user_input="hello there", history_context="", timeout=10.0),
+        stream_chat_response(user_input="hello there", history=[], timeout=10.0),
         turn_started=123.0,
         history=history,
         user_input="hello there",
@@ -269,6 +269,6 @@ async def test_e2e_non_streaming_chat_off_path(mock_chat):
     # The flag-OFF loop path runs on generate_chat_response: verify the
     # non-streaming chat layer still returns the full response intact.
     response = await generate_chat_response(
-        user_input="hello there", history_context="", timeout=10.0)
+        user_input="hello there", history=[], timeout=10.0)
     from mock_endpoint import CHAT_RESPONSE_TEXT
     assert response == CHAT_RESPONSE_TEXT

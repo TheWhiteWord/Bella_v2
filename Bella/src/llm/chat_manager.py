@@ -4,22 +4,40 @@ This module provides the main interface for chat interactions,
 handling conversation context and model management.
 """
 
+from typing import List
+
 from .config_manager import PromptConfig
 from .llama_client import generate, generate_stream
 from ..inference import config as endpoint_config
 
 
+def history_messages(history: List[str]) -> List[dict]:
+    """Alternating history entries as role-labeled chat turns.
+
+    The conversation history is a flat list where even indices are the
+    user's turns and odd indices are Bella's — the format the model
+    was trained on, delivered as real chat messages instead of an
+    unlabeled transcript blob. Empty assistant entries (an interrupt
+    before first audio) are passed through unchanged to keep the
+    alternation intact.
+    """
+    return [
+        {"role": "user" if i % 2 == 0 else "assistant", "content": entry}
+        for i, entry in enumerate(history or [])
+    ]
+
+
 async def stream_chat_response(
     user_input: str,
-    history_context: str,
+    history: List[str] = None,
     model: str = None,
     timeout: float = 20.0
 ):
     """Stream a chat response as clean text deltas.
 
-    Thin streaming twin of generate_chat_response(): same prompt
-    construction (history + system prompt), but yields the visible
-    deltas as they arrive via generate_stream.
+    Thin streaming twin of generate_chat_response(): same request
+    construction (role-labeled history turns + system prompt), but
+    yields the visible deltas as they arrive via generate_stream.
 
     Errors pass through unconverted — unlike the non-streaming sibling,
     which returns friendly strings. The streaming consumer must
@@ -27,7 +45,8 @@ async def stream_chat_response(
 
     Args:
         user_input (str): User's input text
-        history_context (str): Previous conversation history
+        history (List[str], optional): Alternating conversation history
+            (even index = user turn, odd = Bella's reply)
         model (str, optional): Model to use for generation. If None, uses BELLA_CHAT_MODEL from config
         timeout (float): Maximum time to wait for the stream
 
@@ -39,17 +58,18 @@ async def stream_chat_response(
     prompt_config = PromptConfig()
     system_prompt = prompt_config.get_system_prompt()
     async for delta in generate_stream(
-        prompt=f"Given this conversation history:\n{history_context}\n\nRespond to: {user_input}",
+        prompt=user_input,
         model=model,
         system_prompt=system_prompt,
-        timeout=timeout
+        timeout=timeout,
+        history_messages=history_messages(history),
     ):
         yield delta
 
 
 async def generate_chat_response(
     user_input: str,
-    history_context: str,
+    history: List[str] = None,
     model: str = None,
     timeout: float = 20.0
 ) -> str:
@@ -57,7 +77,8 @@ async def generate_chat_response(
 
     Args:
         user_input (str): User's input text
-        history_context (str): Previous conversation history
+        history (List[str], optional): Alternating conversation history
+            (even index = user turn, odd = Bella's reply)
         model (str, optional): Model to use for generation. If None, uses BELLA_CHAT_MODEL from config
         timeout (float): Maximum time to wait for response
 
@@ -72,11 +93,12 @@ async def generate_chat_response(
         system_prompt = prompt_config.get_system_prompt()
         print(f"Attempting to use model: {model}")  # Debug line
         response = await generate(
-            prompt=f"Given this conversation history:\n{history_context}\n\nRespond to: {user_input}",
+            prompt=user_input,
             model=model,
             system_prompt=system_prompt,
             verbose=True,
-            timeout=timeout
+            timeout=timeout,
+            history_messages=history_messages(history),
         )
 
         if not response:

@@ -48,11 +48,11 @@ def load_cases() -> dict:
     return yaml.safe_load((HERE / "behavioral_cases.yaml").read_text())
 
 
-async def one_generation(client, model, system_prompt, prompt, params):
+async def one_generation(client, model, system_prompt, turn_messages, params):
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": system_prompt},
-                     {"role": "user", "content": prompt}],
+                     *turn_messages],
         "stream": True,
         "max_tokens": 700,
         # App parity: the app sends reasoning_effort none (llama_client.py)
@@ -80,11 +80,22 @@ async def one_generation(client, model, system_prompt, prompt, params):
     return "".join(chunks), ttft
 
 
-def build_prompt(test: dict) -> str:
-    """App-exact prompt construction (src/llm/chat_manager.py)."""
-    history = "\n".join(test.get("history") or [])
-    return (f"Given this conversation history:\n{history}\n\n"
-            f"Respond to: {test['input']}")
+def build_messages(test: dict) -> list:
+    """App-exact request construction (src/llm/chat_manager.py):
+    role-labeled history turns + the live input, no wrapper text.
+    Case histories embed 'You: '/'Bella: ' labels — stripped here so
+    the roles come from the message structure, as in the app."""
+    turns = []
+    for i, entry in enumerate(test.get("history") or []):
+        if entry.startswith("You: "):
+            turns.append({"role": "user", "content": entry[len("You: "):]})
+        elif entry.startswith("Bella: "):
+            turns.append({"role": "assistant", "content": entry[len("Bella: "):]})
+        else:
+            turns.append({"role": "user" if i % 2 == 0 else "assistant",
+                          "content": entry})
+    turns.append({"role": "user", "content": test["input"]})
+    return turns
 
 
 async def run(model: str, args) -> dict:
@@ -102,12 +113,13 @@ async def run(model: str, args) -> dict:
     runs = []
     async with httpx.AsyncClient() as client:
         # warm-up: first request pays the model load
-        await one_generation(client, model, persona, "Hello.", params)
+        await one_generation(client, model, persona,
+                             [{"role": "user", "content": "Hello."}], params)
         for test in tests:
-            prompt = build_prompt(test)
+            turn_messages = build_messages(test)
             for s in range(args.samples):
                 reply, ttft = await one_generation(
-                    client, model, persona, prompt, params)
+                    client, model, persona, turn_messages, params)
                 runs.append({
                     "test": test["id"], "sample": s,
                     "input": test["input"], "history": test.get("history") or [],

@@ -96,18 +96,21 @@ def clean(text: str) -> str:
     return text.strip()
 
 
-def build_prompt(case: dict) -> str:
-    """App-exact prompt construction (src/llm/chat_manager.py)."""
-    history = "\n".join(case["history"])
-    return (f"Given this conversation history:\n{history}\n\n"
-            f"Respond to: {case['input']}")
+def build_messages(case: dict) -> list:
+    """App-exact request construction (src/llm/chat_manager.py):
+    role-labeled history turns (entries alternate user/assistant) plus
+    the live input, no wrapper text."""
+    turns = [{"role": "user" if i % 2 == 0 else "assistant", "content": text}
+             for i, text in enumerate(case["history"])]
+    turns.append({"role": "user", "content": case["input"]})
+    return turns
 
 
-async def one_generation(client, model, system_prompt, prompt, params):
+async def one_generation(client, model, system_prompt, turn_messages, params):
     payload = {
         "model": model,
         "messages": [{"role": "system", "content": system_prompt},
-                     {"role": "user", "content": prompt}],
+                     *turn_messages],
         "stream": True,
         # App parity: no max_tokens cap (llama_client.py sends None,
         # the model decides) and reasoning_effort none
@@ -159,14 +162,15 @@ async def run(model: str, args) -> dict:
     runs = []
     async with httpx.AsyncClient() as client:
         # warm-up: first request pays the model load
-        await one_generation(client, model, arms["persona"], "Hello.",
+        await one_generation(client, model, arms["persona"],
+                             [{"role": "user", "content": "Hello."}],
                              params)
         for arm in ARMS:
             for case in cases:
-                prompt = build_prompt(case)
+                turn_messages = build_messages(case)
                 for s in range(args.samples):
                     reply, ttft = await one_generation(
-                        client, model, arms[arm], prompt, params)
+                        client, model, arms[arm], turn_messages, params)
                     runs.append({
                         "arm": arm, "case": case["id"],
                         "group": case["group"], "sample": s,
