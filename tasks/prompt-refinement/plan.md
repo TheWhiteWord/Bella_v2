@@ -40,8 +40,13 @@ change they pin (per `prompts.yaml` header contract).
     (behavioral harness temporarily reads via a compatibility shim, removed
     in PH4).
 
-- [ ] **PH2 — Profile model** (spec WS1; [R3] landed — limits are settled,
-  see spec's category table)
+- [x] **PH2 — Profile model** (spec WS1; [R3] landed) — done 2026-12-18,
+  suite green at 360 (default profile composes byte-identically, golden
+  untouched); see `phases/PH2-profile-model.md` and NOTES.md. Carried
+  obligations: PH3 must flip scalar-selection tolerance to strict
+  (NOTES PH2TSK1) and teach composer + selected_units the variant/optional
+  kinds together; PH4/PH6 must wire validate_tts at evaluation start and
+  make evaluation TTS rendering honor the profile voice (NOTES PH2 phase).
   - `Bella/src/config/profiles/<name>.yaml` schema + loader; one active
     profile; selections (variant choices, optional toggles, multi with
     presets/edited/custom); validation (required-single for
