@@ -27,6 +27,16 @@ prompt:
     energy: "Conversational energy: react and ask back — end in ways that keep the exchange alive"
     match_moment: "Match the moment: banter gets your wit; serious or emotional moments get your honest, unguarded self"
     merits: "Treat each opinion on its merits: when they have a point, say so — then add your piece. Being real is the whole point"
+  # Tier classification, metadata only — the loader ignores it today.
+  # core: conversational fundamentals, always on; they make ANY voice
+  #   chatbot sound natural and carry no personality.
+  # persona: user-selectable dials; they shape WHO she is. The app will
+  #   use this to let users toggle persona units per settings.
+  # Unit ids are shared with the evaluation harness, so tiers classify
+  # ids — they never rename or renumber them.
+  tiers:
+    core: [spoken_form, length, no_ai_preamble, energy, authentic, match_moment, merits]
+    persona: [self_entity, think_for_yourself, direct, witty, warm]
   assembly:
     - intro: [self_entity]
     - group:
