@@ -718,3 +718,20 @@ unwrapped per the PH4 obligation).
   on a variant repeating the canonical input. Same generation and
   judging cost; the samples now measure robustness across phrasings.
   Suite 452 green.
+
+- SECOND EVALUATION RUN (Lexi_8B, kev first stage, 3 samples, old run
+  data deleted first at user request): all fixes verified live — the
+  nine sets bypassed on the migrated v2 hashes (no regeneration),
+  the run's question snapshot carries the corrected ids
+  (energy-1/2/3) and plain_speech-3 no_good, and each test's three
+  samples used three DIFFERENT inputs (variant cycling works). 39
+  generations, 189 Kev answers (one more than run 1 — the duplicate
+  energy-4 question is no longer silently dropped), 0 errors. Kev
+  rollup: 66/189 (35%); borderline again 36% (68 answers, heaviest
+  stance/qualities/length) — the borderline share reproducing across
+  runs says Kev-vs-these-questions coin-flips are structural, not a
+  run artifact. NOT comparable to run 1's 45%: different inputs
+  (variants can be harder than the canonical) and the polarity fix
+  now correctly counts list-usage against plain_speech. Still not a
+  compliance number — the human ground-truth pass on the fresh
+  review.md is the calibration step.
