@@ -283,7 +283,6 @@ def test_probed_persona_category_absent_from_catalog_errors(tmp_path):
         "persona": {"qualities": real["persona"]["qualities"]},
         "assembly": [block for block in real["assembly"]
                      if "identity" not in (block.get("intro") or [])],
-        "legacy_ids": real["legacy_ids"],
     }}
     catalog_path = tmp_path / "prompts.yaml"
     catalog_path.write_text(yaml.safe_dump(catalog), encoding="utf-8")

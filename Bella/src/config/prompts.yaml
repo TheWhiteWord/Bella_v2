@@ -115,26 +115,3 @@ prompt:
     - group:
         title: Boundaries
         bullets: [self_narration]
-  legacy_ids:
-    # Old flat unit id -> [category, preset-or-null]. The harness speaks
-    # categories since PH4; this map exists for anything still resolving
-    # old ids (archived results, tooling). match_moment is gone with no
-    # successor; the rest map to their merged successors.
-    self_entity: [identity, bella_self]
-    think_for_yourself: [stance, null]
-    direct: [stance, null]
-    merits: [stance, null]
-    witty: [qualities, witty]
-    guarded: [qualities, guarded]
-    warm: [qualities, warm]
-    spoken_form: [plain_speech, null]
-    plain_speech: [plain_speech, null]
-    length: [length, null]
-    no_ai_preamble: [no_ai_preamble, null]
-    energy: [energy, null]
-    trust_listener: [energy, null]
-    variation: [variation, null]
-    human_signals: [human_signals, null]
-    show_dont_tell: [self_narration, null]
-    authentic: [authentic, null]
-    no_meta_ai: [self_narration, null]

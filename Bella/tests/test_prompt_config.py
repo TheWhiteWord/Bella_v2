@@ -128,55 +128,12 @@ def test_effective_texts_unknown_category_raises():
     assert "no_such_category" in str(excinfo.value)
 
 
-def test_legacy_ids_cover_the_old_unit_ids_with_successors():
-    """PH3 redesign: every old id still in the map points at its merged
-    successor; match_moment was deleted outright and is absent."""
-    config = PromptConfig()
-    legacy = config.config["prompt"]["legacy_ids"]
-    old_ids = [
-        "spoken_form", "plain_speech", "length", "no_ai_preamble", "energy",
-        "trust_listener", "variation", "human_signals", "show_dont_tell",
-        "authentic", "merits", "no_meta_ai",
-        "self_entity", "think_for_yourself", "direct", "witty", "guarded",
-        "warm",
-    ]
-    assert set(legacy) == set(old_ids)
-    assert "match_moment" not in legacy
-
-
-def test_get_unit_resolves_every_legacy_id():
-    config = PromptConfig()
-    prompt = config.config["prompt"]
-    for unit_id, (category_id, preset_id) in prompt["legacy_ids"].items():
-        text = config.get_unit(unit_id)
-        if preset_id is None:  # core: fixed category text
-            assert text == prompt["core"][category_id]["text"], unit_id
-        else:  # persona: the named preset of the mapped category
-            assert text == prompt["persona"][category_id]["presets"][preset_id], unit_id
-
-
-def test_get_unit_resolves_core_category_ids_directly():
-    config = PromptConfig()
-    prompt = config.config["prompt"]
-    for category_id, category in prompt["core"].items():
-        assert config.get_unit(category_id) == category["text"]
-
-
-def test_get_unit_unknown_id_raises():
-    config = PromptConfig()
-    with pytest.raises(KeyError) as excinfo:
-        config.get_unit("no_such_unit")
-    assert "no_such_unit" in str(excinfo.value)
-    assert config.config_path in str(excinfo.value)
-
-
 def test_composed_categories_unknown_reference_raises(tmp_path):
     catalog = {
         "prompt": {
             "core": {"one": {"kind": "fixed", "text": "One"}},
             "persona": {},
             "assembly": [{"group": {"title": "T", "bullets": ["one", "missing"]}}],
-            "legacy_ids": {},
         }
     }
     path = tmp_path / "prompts.yaml"

@@ -76,7 +76,6 @@ SYNTHETIC_CATALOG = {
         {"group": {"title": "Traits", "bullets": ["qualities"]}},
         {"group": {"title": "Style", "bullets": ["tone"]}},
     ],
-    "legacy_ids": {},
 }
 
 
@@ -315,7 +314,6 @@ def test_opposing_presets_raises(tmp_path):
         "assembly": [
             {"group": {"title": "Traits", "bullets": ["qualities"]}},
         ],
-        "legacy_ids": {},
     })
     pdir = write_profiles(tmp_path, {
         "p.yaml": profile_data("p", {
@@ -350,7 +348,6 @@ def test_core_persona_id_collision_raises(tmp_path):
             },
         },
         "assembly": [],
-        "legacy_ids": {},
     })
     pdir = write_profiles(tmp_path, {"p.yaml": profile_data("p")})
     with pytest.raises(ProfileConfigError) as excinfo:
@@ -431,7 +428,6 @@ def test_over_budget_warns_but_composes(tmp_path):
         "assembly": [
             {"group": {"title": "Traits", "bullets": ["qualities"]}},
         ],
-        "legacy_ids": {},
     })
     pdir = write_profiles(tmp_path, {
         "p.yaml": profile_data("p", {"qualities": [{"custom": long_text}]}),
@@ -464,7 +460,6 @@ def test_under_advise_multi_warns(tmp_path):
         "assembly": [
             {"group": {"title": "Traits", "bullets": ["qualities"]}},
         ],
-        "legacy_ids": {},
     })
     pdir = write_profiles(tmp_path, {
         "p.yaml": profile_data("p", {"qualities": [{"preset": "bold"}]}),

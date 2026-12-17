@@ -16,10 +16,7 @@ categories -> the ACTIVE PROFILE's selected units, per
 profile_manager.ProfileConfig — required-single -> its selected
 preset/edited/custom text, multi -> the selected units in profile
 order; absent selections default per the catalog). Core `fixed`
-categories ignore the profile. `legacy_ids:` maps the old flat unit
-ids to [category, preset-or-null] so the evaluation harness
-(evaluation/llm/behavioral.py) keeps resolving the exact instruction
-text the model actually received until it is re-coupled to categories.
+categories ignore the profile.
 The assembled text is byte-pinned by Bella/tests/test_prompt_config.py.
 """
 
@@ -144,36 +141,3 @@ class PromptConfig:
                              for text in self.effective_texts(ref))
                 blocks.append('\n'.join(lines))
         return '\n\n'.join(blocks) + '\n'
-
-    def get_unit(self, unit_id: str) -> str:
-        """Get one OLD unit id's instruction text via the legacy map.
-
-        The evaluation harness still references the pre-catalog flat
-        unit ids; `legacy_ids:` maps each to [category, preset-or-null].
-        A core category id also resolves directly to its text.
-
-        Args:
-            unit_id (str): An old unit id (or a core category id).
-
-        Returns:
-            str: The unit's instruction text.
-
-        Raises:
-            KeyError: The id is neither a legacy id nor a core category
-                id (the id and the catalog path are named in the error).
-        """
-        prompt = self.config["prompt"]
-        legacy = prompt.get("legacy_ids") or {}
-        if unit_id in legacy:
-            category_id, preset_id = legacy[unit_id]
-            if preset_id is None:
-                return self.effective_texts(category_id)[0]
-            preset = self._categories()[category_id]["presets"][preset_id]
-            # presets may be mappings carrying text + opposes metadata
-            return preset["text"] if isinstance(preset, dict) else preset
-        if unit_id in (prompt.get("core") or {}):
-            return self.effective_texts(unit_id)[0]
-        raise KeyError(
-            f"unknown unit id {unit_id!r}: not in legacy_ids and not a "
-            f"core category id of the prompt catalog {self.config_path}"
-        )
