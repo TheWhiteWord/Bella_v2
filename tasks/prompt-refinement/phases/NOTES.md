@@ -95,3 +95,77 @@ From TSK1, for the PH2 task author (profile model) and PH4 task author
   `think_for_yourself`/`direct`/`witty`/`guarded`/`warm` are PRESETS of the
   single `qualities` category — a probe on any of them becomes a
   `qualities` probe with the preset's text interpolated, not a 1:1 id map.
+
+### PH2TSK1 — profile model + composer wiring (implemented 2026-12-18)
+
+- Executed per the pinned decisions; suite green at **350 passed, 3
+  deselected** (324 baseline + 26 new). Byte-identity: the golden test
+  passes with the literal untouched; the default composition now runs
+  through the profile path (`PromptConfig()` -> active `bella.yaml` ->
+  catalog defaults).
+- Interpretation calls (reasoning in the task file's final brief; all
+  pinned by tests): scalar-shaped selections tolerated on core/unknown
+  categories, errors on persona categories and for dict/list shapes on
+  core/unknown; only the ACTIVE profile is validated; under-advise multi
+  selection warns (spec invariant 3); duplicate preset in multi errors;
+  only identity's 600-char upper budget is declared/enforced.
+- Beyond the directives, in scope: `get_unit()` now normalizes
+  mapping-form presets (`{text, opposes}` -> text) so future `opposes:`
+  metadata on real presets cannot leak dicts to the harness;
+  `ProfileConfig.tts()` accessor added for PH2TSK2; budgets/advise are
+  checked over EFFECTIVE units (defaults materialized), so an
+  over-limit/over-budget default composition fails at load too.
+
+### PH2 (phase-level, forward-looking)
+
+For PH2TSK2 (TTS plumbing), PH3 (content rework), and PH4 (eval
+re-coupling):
+
+- **For PH2TSK2:** `ProfileConfig.tts()` returns the profile's
+  `tts` mapping (`{model, voice}`, None values = keep .env defaults);
+  `PromptConfig.profile` is the live `ProfileConfig`. The async
+  `validate_tts()` helper is NOT implemented in TSK1 (it needs the
+  endpoint's voice list) — TSK2 adds it on ProfileConfig or alongside.
+  The wired seam: `main.py::init_tts_engine` should pass
+  `profile.tts()` model/voice when set; `RemoteTTS` already falls back
+  to .env.
+- **For PH3:** scalar (variant/optional-shaped) selections are stored
+  raw and ignored; when PH3 adds `variant`/`optional` kinds to the
+  catalog, BOTH the composer's `effective_texts()` (still raises
+  loudly on those kinds) AND `ProfileConfig.selected_units()` (also
+  raises for non-persona kinds) must learn their expansion, and the
+  validation tolerance rule must narrow (a scalar against a
+  variant/optional category becomes meaningful instead of ignored).
+  Mapping-form presets (`{text, opposes}`) are already supported
+  everywhere texts are read (`_preset_data`, `get_unit`). `TENSIONS`
+  ships empty — populate it and wire it into `warnings()` when the
+  category set is final.
+- **For PH4 (important):** `get_unit()` is CATALOG-backed, not
+  profile-backed — once a profile edits persona text, the harness
+  judges replies against the catalog's preset text, NOT the text the
+  model actually heard. The PH1 safety net
+  (tests/llm/test_eval_unit_resolution.py) pins catalog text, so it
+  still passes — but the drift it guards is now reachable in the app
+  path (it was impossible pre-PH2). This is exactly the PH4
+  re-coupling; nothing to fix in PH2.
+- **Only the active profile is validated at load.** A broken draft
+  profile in the directory is inert; activating it (or fixing the
+  active one) fails at the next `PromptConfig()` construction. PH3's
+  profile consumers (UI, eval) should construct eagerly to surface
+  errors where they belong.
+
+### PH2TSK1 — orchestrator verification (2026-12-18)
+
+- Suite re-run by orchestrator: 350 passed, 3 deselected; golden literal
+  byte-identical (verified against HEAD programmatically).
+- Accepted interpretation call (1) — scalar selections tolerated on
+  categories absent from the catalog, errors on persona categories: it
+  reconciles the spec's own WS1 profile example (which references PH3
+  categories) with fail-loud validation.
+- **PH3 obligation (from this acceptance):** when variant/optional core
+  categories are added, scalar-selection tolerance must be REVERSED to a
+  strict rule — a scalar selection naming an unknown category id becomes an
+  error (today a typo like `lengthh: balanced` is silently tolerated; once
+  `length` exists, that must fail). The PH3 task file must include flipping
+  `test_scalar_selections_for_absent_kinds_are_tolerated` to the strict
+  behavior and updating the spec's profile example accordingly.

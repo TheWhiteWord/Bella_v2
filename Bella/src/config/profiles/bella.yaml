@@ -1,0 +1,41 @@
+# Bella's default persona profile.
+#
+# SCHEMA — one file per profile in this directory; exactly ONE profile
+# across all files must be `active: true` (0 or >1 is a load error).
+#
+#   name:       display name
+#   active:     true/false — the composer loads the single active one
+#   tts:        model/voice overrides; null keeps the .env default
+#               (never bundled with a persona, independently changeable)
+#   selections: per-category persona choices, ALL OPTIONAL — an absent
+#               category uses the catalog's declared default (identity
+#               -> its only preset; qualities -> all presets in declared
+#               order). Entry forms per kind:
+#
+#     <required-single category>:
+#       {preset: <id>}                    # selected as-is
+#       {preset: <id>, text: "..."}       # edited preset (same identity)
+#       {custom: "..."}                   # fully custom unit
+#     <multi category>: ordered list of the same three entry forms,
+#       composed in list order (the limit and advised count live on the
+#       category in prompts.yaml; over-limit fails, under-advise warns)
+#     <variant core category>: <preset id>   # PH3 kinds — scalar-shaped
+#     <optional core category>: in | out     # selections are tolerated
+#                                            # even for kinds/ids the
+#                                            # catalog does not declare
+#                                            # yet, and ignored until
+#                                            # the kinds exist
+#
+# Custom/edited persona text is spoken aloud, so it must pass
+# spoken-form normalization (no markdown, lists, emoji, URLs, or
+# SSML-ish tags) and the category's char budgets (advisory warnings).
+#
+# This default profile ships with NO selections: the catalog defaults
+# then reproduce the pre-PH2 composition byte-identically (pinned by
+# the golden in Bella/tests/test_prompt_config.py).
+name: bella
+active: true
+tts:
+  model: null    # null = keep .env default
+  voice: null    # null = keep .env default
+# selections: absent -> catalog defaults (see above)

@@ -5,14 +5,18 @@ endpoint's /v1/models listing via src/inference/config.py (.env). This module
 only owns the assistant's prompt configuration.
 
 prompts.yaml is a CATEGORY CATALOG: the `core:` and `persona:` sections
-declare categories (membership kind, text or presets, limits), and
-`assembly:` is a group skeleton referencing category ids ONLY. The
+declare categories (membership kind, text or presets, limits, budgets),
+and `assembly:` is a group skeleton referencing category ids ONLY. The
 category id is the stable identity — the assembled prompt and the
 evaluation harness reference categories, never the variant chosen.
 get_system_prompt() composes the assembly in order: an `intro:` entry
-resolves a required-single category to its preset text; a `bullets:`
-entry expands a category (fixed core -> its one text, multi persona ->
-all presets in declared order). `legacy_ids:` maps the old flat unit
+resolves a required-single category to its selected text; a `bullets:`
+entry expands a category (fixed core -> its one text; persona
+categories -> the ACTIVE PROFILE's selected units, per
+profile_manager.ProfileConfig — required-single -> its selected
+preset/edited/custom text, multi -> the selected units in profile
+order; absent selections default per the catalog). Core `fixed`
+categories ignore the profile. `legacy_ids:` maps the old flat unit
 ids to [category, preset-or-null] so the evaluation harness
 (evaluation/llm/behavioral.py) keeps resolving the exact instruction
 text the model actually received until it is re-coupled to categories.
@@ -22,13 +26,19 @@ The assembled text is byte-pinned by Bella/tests/test_prompt_config.py.
 import os
 import yaml
 
+from .profile_manager import ProfileConfig
+
 class PromptConfig:
-    def __init__(self, config_path: str = None):
+    def __init__(self, config_path: str = None, profile: ProfileConfig = None):
         """Initialize prompt configuration manager.
 
         Args:
             config_path (str, optional): Path to prompts.yaml config file.
                 If None, uses default path in config directory.
+            profile (ProfileConfig, optional): The persona profile driving
+                persona-category expansion. If None, the active profile is
+                loaded from the default profiles directory (validated
+                against this catalog).
         """
         if config_path is None:
             config_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), "config", "prompts.yaml")
@@ -36,6 +46,10 @@ class PromptConfig:
         self.config_path = config_path
         with open(config_path, 'r') as f:
             self.config = yaml.safe_load(f)
+
+        if profile is None:
+            profile = ProfileConfig(catalog_path=config_path)
+        self.profile = profile
 
     def _categories(self) -> dict:
         """All declared categories (core + persona), keyed by id."""
@@ -49,9 +63,10 @@ class PromptConfig:
     def effective_texts(self, category_id: str) -> list:
         """The instruction texts a category currently contributes, in order.
 
-        fixed -> its one text; required-single -> its first/only preset
-        (profile selections arrive in PH2); multi -> ALL preset texts
-        in declared order.
+        fixed -> its one text (the profile is ignored); required-single
+        and multi -> the active profile's selected units (preset /
+        edited-preset / custom texts in profile order; absent selection =
+        the catalog's declared default). Unknown kinds raise loudly.
 
         Args:
             category_id (str): A category id declared under core or persona.
@@ -71,10 +86,10 @@ class PromptConfig:
         kind = category["kind"]
         if kind == "fixed":
             return [category["text"]]
-        if kind == "required-single":
-            return [next(iter(category["presets"].values()))]
-        if kind == "multi":
-            return list(category["presets"].values())
+        if kind in ("required-single", "multi"):
+            # the two profile-sensitive branches: persona expansion
+            # consults the active profile's selections
+            return self.profile.selected_units(category_id)
         raise ValueError(
             f"unsupported category kind {kind!r} for category {category_id!r}"
         )
@@ -153,7 +168,9 @@ class PromptConfig:
             category_id, preset_id = legacy[unit_id]
             if preset_id is None:
                 return self.effective_texts(category_id)[0]
-            return self._categories()[category_id]["presets"][preset_id]
+            preset = self._categories()[category_id]["presets"][preset_id]
+            # presets may be mappings carrying text + opposes metadata
+            return preset["text"] if isinstance(preset, dict) else preset
         if unit_id in (prompt.get("core") or {}):
             return self.effective_texts(unit_id)[0]
         raise KeyError(

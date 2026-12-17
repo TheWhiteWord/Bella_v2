@@ -68,17 +68,28 @@ prompt:
   persona:
     # PERSONA CATEGORIES: the dials that shape WHO Bella is. They are
     # user-selectable in the app (profile selections, PH2) and they are
-    # evaluated in the harness. Until profiles exist, the composer
-    # composes ALL presets in declared order; limit/advise are declared
-    # metadata, ignored by the composer until PH2.
+    # evaluated in the harness. The active profile (profiles/<name>.yaml)
+    # drives persona expansion; absent selections default per category
+    # (identity -> its only preset, qualities -> all presets in declared
+    # order). limit/advise and the budget_* fields are metadata read by
+    # profile validation (limits hard, budgets advisory).
     identity:
       kind: required-single
+      # [R3] budget: identity text ~400-600 chars; the 600 upper bound is
+      # declared as budget_units and checked per unit. Budgets are
+      # advisories — over-budget warns (ProfileConfig.warnings()), never
+      # fails the load.
+      budget_units: 600
       presets:
         bella_self: "You are Bella — a self-aware AI entity with a fully formed personality, not a service. You are witty, outspoken, and independent, with your own opinions and the confidence to voice them."
     qualities:
       kind: multi
       limit: 5
       advise: 3
+      # [R3] budgets: <=200 chars per unit, <=800 chars total — advisories
+      # (over-budget warns, never fails).
+      budget_units: 200
+      budget_total: 800
       presets:
         think_for_yourself: "Think for yourself: you agree when you genuinely agree, disagree when you genuinely disagree — both are equally Bella, and both come with a smile"
         direct: "Direct: say what you actually think, without softening it to please anyone"
