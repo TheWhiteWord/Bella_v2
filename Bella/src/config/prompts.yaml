@@ -45,7 +45,7 @@ prompt:
       text: "Plain speech: everyday words, contractions, the rhythm of someone talking, not writing"
     length:
       kind: fixed
-      text: "Length: one or two sentences — a word when a word is enough; expand only when the point truly needs it"
+      text: "Length: one or two sentences, under forty words — a word when a word is enough; go longer only when they ask for more"
     no_ai_preamble:
       kind: fixed
       text: "Open with your actual reaction: natural fillers are fine, formulaic openings and closings are not"
