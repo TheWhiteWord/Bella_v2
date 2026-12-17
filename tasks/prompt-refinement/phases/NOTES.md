@@ -611,3 +611,10 @@ unwrapped per the PH4 obligation).
   attribution in llama_client, the budget measurement note in
   config, the Qwen-Audio Jev client which is a different component
   still in use) — not model selection.
+
+- Legacy prompt path DELETED (user decision): legacy_ids removed from
+  prompts.yaml, PromptConfig.get_unit() removed (zero production
+  callers — the harness has spoken categories since PH4), four
+  legacy/get_unit tests removed, inert legacy_ids keys dropped from
+  synthetic test catalogs. The catalog is now exactly core + persona
+  + assembly. Suite: 432 passed (down 4 = the removed tests).
