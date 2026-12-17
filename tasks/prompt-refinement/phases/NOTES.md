@@ -531,3 +531,13 @@ unwrapped per the PH4 obligation).
   default trace path /tmp/bella_trace.jsonl mid-session (fixture
   text, chat.first_token ms:0); never reached the model (no
   turn.heard carries it).
+
+- PH3 refinement log: reasoning experiment enabled for the chat model
+  (user request) — thinking ON with a 64-token budget via
+  BELLA_CHAT_REASONING_BUDGET (llama.cpp reasoning_budget_tokens;
+  .env created, gitignored). First probes with the new prompt + a
+  64-token think show clean output, no reasoning leakage (the server
+  routes thinking to reasoning_content; ThinkStripFilter stays as the
+  inline-tag safety net), ~+0.3s TTFT. Watch in the live run whether
+  capped thinking reduces the small-model failure modes or shifts
+  them. Revert: BELLA_CHAT_EFFORT=none.
