@@ -58,19 +58,23 @@ def _items(category, n=3):
 
 
 def _seed_store(tmp_path, monkeypatch, categories=None):
-    """Fixture store: one entry per primary category whose input_hash
-    matches its CURRENT composed texts (and the real calibration
-    bank) — so the REAL ensure path bypasses with zero model calls."""
+    """Fixture store: one entry per set-probed category whose
+    input_hash matches its CURRENT composed texts, scoring KIND and
+    the real calibration bank — so the REAL ensure path bypasses
+    with zero model calls."""
     store = tmp_path / "question_sets"
     monkeypatch.setattr(qb, "QUESTION_SETS_DIR", store)
     composed = _composed()
     model = behavioral.builder_model_id()
+    kinds_of = behavioral.kinds_by_category(
+        behavioral.kinds_by_test(behavioral.load_cases()))
     sets = {}
     for category in categories or _primaries():
         ihash = qb.input_hash(
             category, composed[category], qb.BUILDER_PROMPT_VERSION,
             model, qb.BUILDER_PARAMS,
-            qb.examples_hash(qb.load_examples(category)))
+            qb.examples_hash(qb.load_examples(category)),
+            kind=kinds_of.get(category, "primary"))
         items = _items(category)
         qb.store_entry(category, {
             "input_hash": ihash, "items": items,
@@ -136,9 +140,10 @@ async def test_ensure_runs_before_any_generation(tmp_path, monkeypatch):
     _mock_results(tmp_path, monkeypatch)
     real_ensure = behavioral.ensure_question_sets
 
-    async def spy(primary_composed, client, args):
+    async def spy(primary_composed, client, args, kinds=None):
         events.append("ensure")
-        return await real_ensure(primary_composed, client, args)
+        return await real_ensure(primary_composed, client, args,
+                                  kinds=kinds)
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", spy)
     await behavioral.run("Lexi_8B", _RunArgs())
@@ -191,7 +196,7 @@ async def test_build_questions_mode_reports_quarantine_without_raising(
                           "n_candidates": 2,
                           "generation_failed": True}
 
-    async def fake_ensure(primary_composed, client, args):
+    async def fake_ensure(primary_composed, client, args, kinds=None):
         return {c: statuses[c] for c in primary_composed}
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)
@@ -214,7 +219,7 @@ async def test_run_raises_when_offline_without_a_set(tmp_path,
                            "n_candidates": 0,
                            "generation_failed": True}
 
-    async def fake_ensure(primary_composed, client, args):
+    async def fake_ensure(primary_composed, client, args, kinds=None):
         return {c: statuses[c] for c in primary_composed}
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)
@@ -240,7 +245,7 @@ async def test_online_quarantine_marks_thinly_covered_and_continues(
     statuses["energy"] = {"status": "quarantined", "n_valid": 1,
                           "n_candidates": 2, "generation_failed": False}
 
-    async def fake_ensure(primary_composed, client, args):
+    async def fake_ensure(primary_composed, client, args, kinds=None):
         return {c: statuses[c] for c in primary_composed}
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)

@@ -111,6 +111,7 @@ def test_input_hash_stable_under_normalization():
     {"params": {"temperature": 0.3}},
     {"ex_hash": "different"},
     {"category": "tone"},
+    {"kind": "presence"},
 ])
 def test_input_hash_changes_when_inputs_change(kwargs):
     base = {"category": "qualities", "texts": TEXTS, "prompt_version": "v1",
@@ -121,6 +122,10 @@ def test_input_hash_changes_when_inputs_change(kwargs):
     same = qb.input_hash("qualities", TEXTS, "v1", MODEL,
                          {"temperature": 0.1}, "exhash")
     assert other != same
+    # the default kind is primary: an explicit primary hash matches
+    assert qb.input_hash("qualities", TEXTS, "v1", MODEL,
+                         {"temperature": 0.1}, "exhash",
+                         kind="primary") == same
 
 
 def test_examples_hash_normalizes_formatting_not_content():
@@ -498,7 +503,8 @@ def _entry(ihash, items=("stored",)):
             "schema_version": qb.ITEM_SCHEMA_VERSION}
 
 
-async def _fake_build(category, texts, examples, client, model, params=None):
+async def _fake_build(category, texts, examples, client, model,
+                         params=None, kind="primary"):
     return {"status": "ok", "items": [_item()], "n_candidates": 1,
             "n_valid": 1, "generator": model, "validator": "Lexi_8B",
             "model_snapshot": model, "prompt_version": qb.BUILDER_PROMPT}
@@ -596,6 +602,54 @@ async def test_ensure_skips_empty_texts(tmp_path, monkeypatch):
         results = await qb.ensure_questions({"qualities": []}, client, MODEL)
     assert results["qualities"]["status"] == "skipped"
     assert qb.load_store("qualities") == []
+
+
+@pytest.mark.asyncio
+async def test_presence_build_asks_for_any_of_element_lists():
+    # presence mode: the builder prompt carries the PRESENCE MODE
+    # block (one any-of element-list question per instruction text);
+    # a primary build does not
+    prompts = {}
+
+    async def handler(request):
+        body = json.loads(request.read())
+        if "question validator" in body["messages"][0]["content"]:
+            candidates = json.loads(body["messages"][1]["content"].split(
+                "Candidates to screen:\n", 1)[1])
+            return httpx.Response(200, json=_accept_all(candidates))
+        prompts.setdefault("builder", []).append(body["messages"][1]["content"])
+        return httpx.Response(200, json=_builder_payload(
+            _distinct_items(*DISTINCT_POOL[:3])))
+
+    async with mock_client(handler) as client:
+        await qb.build_category_questions("qualities", TEXTS, [],
+                                          client, MODEL, kind="presence")
+        await qb.build_category_questions("qualities", TEXTS, [],
+                                          client, MODEL, kind="primary")
+    presence_prompt, primary_prompt = prompts["builder"]
+    assert "PRESENCE MODE" in presence_prompt
+    assert "any-of" in presence_prompt
+    assert "PRESENCE MODE" not in primary_prompt
+
+
+@pytest.mark.asyncio
+async def test_ensure_passes_the_kind_per_category(tmp_path, monkeypatch):
+    monkeypatch.setattr(qb, "QUESTION_SETS_DIR", tmp_path)
+    monkeypatch.setattr(qb, "CALIBRATION_BANK_PATH", tmp_path / "nope.yaml")
+    seen = {}
+
+    async def spy_build(category, texts, examples, client, model,
+                        params=None, kind="primary"):
+        seen[category] = kind
+        return await _fake_build(category, texts, examples, client, model,
+                                 params=params, kind=kind)
+
+    monkeypatch.setattr(qb, "build_category_questions", spy_build)
+    async with mock_client(route_handler([])) as client:
+        await qb.ensure_questions(
+            {"qualities": TEXTS, "identity": TEXTS}, client, MODEL,
+            kinds={"qualities": "presence"})
+    assert seen == {"qualities": "presence", "identity": "primary"}
 
 
 def test_builder_prompt_pins_k_and_id_format():

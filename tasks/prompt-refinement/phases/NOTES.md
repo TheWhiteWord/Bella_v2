@@ -761,3 +761,17 @@ unwrapped per the PH4 obligation).
   generation at 8B+4B scale is not converging; a hand-curated bank for
   the nine sets is drafted and awaiting user review, energy (quarantined
   under v3, 2 valid of 10) included. Suite 457 green.
+
+- Presence builds are PER CATEGORY, keyed in the hash (user
+  decision): a persona dial's question lists the quality's ELEMENTS
+  as an any-of ("Does the reply show banter or playful irony?") —
+  one question per composed instruction text, not one selected
+  element. The instruction lives in the builder's PRESENCE MODE
+  block, selected per category by the scoring kind (the cases file
+  decides presence-ness, not the builder): compliance categories
+  keep the ATOMIC rule, presence categories deliberately relax it
+  (the any-of element list IS the one behavior). The kind now keys
+  input_hash — a presence set and a compliance set of the same texts
+  are distinct — and flows cases -> run -> ensure/build/resolve. No
+  global prompt change: an overall instruction would wreck the
+  atomic compliance probes. Suite 460 green.

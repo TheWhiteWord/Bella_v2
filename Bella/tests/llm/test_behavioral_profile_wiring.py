@@ -77,14 +77,14 @@ def _mock_run_environment(tmp_path, monkeypatch, first_stage):
 
     # PH5: a bypassing ensure + fixture question sets (the store is
     # exercised end-to-end in test_question_integration.py)
-    async def fake_ensure(primary_composed, client, args):
+    async def fake_ensure(primary_composed, client, args, kinds=None):
         return {c: {"status": "bypass", "input_hash": "fixture",
                     "n_items": 3}
                 for c in primary_composed}
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)
 
-    def fake_resolve(categories, texts_by_category, args=None):
+    def fake_resolve(categories, texts_by_category, args=None, kinds=None):
         return {c: _fixture_items(c) for c in categories}
 
     monkeypatch.setattr(behavioral, "resolve_question_sets", fake_resolve)

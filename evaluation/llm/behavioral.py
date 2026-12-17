@@ -216,27 +216,35 @@ def builder_model_id(args=None) -> str:
     return model
 
 
-async def ensure_question_sets(primary_composed: dict, client, args):
+async def ensure_question_sets(primary_composed: dict, client, args,
+                               kinds: dict = None):
     """Check-before-eval (PH5 decision 5): {category: ensure result}
-    for the primary-probed composed categories — hash match -> bypass,
+    for the set-probed composed categories — hash match -> bypass,
     missing -> create, differs -> regenerate ONLY that category.
-    Called at run() start, before any generation."""
+    Called at run() start, before any generation.  kinds carries the
+    scoring mode per category (primary/presence) — it selects the
+    build mode and keys the hash."""
     return await qb.ensure_questions(primary_composed, client,
-                                     builder_model_id(args), args)
+                                     builder_model_id(args), args,
+                                     kinds=kinds)
 
 
-def resolve_question_sets(categories, texts_by_category, args=None) -> dict:
+def resolve_question_sets(categories, texts_by_category, args=None,
+                          kinds: dict = None) -> dict:
     """{category: [items]} — the store entry matching each category's
     CURRENT inputs (call after ensure_question_sets; bypass/create/
     regenerated all guarantee a matching entry). Raises the loud
-    primary error for a category with no valid set."""
+    set-probed error for a category with no valid set.  kinds carries
+    the scoring mode per category (primary/presence); it keys the
+    hash like in ensure_question_sets."""
     model = builder_model_id(args)
     sets = {}
     for category in categories:
         texts = texts_by_category.get(category) or []
         ihash = qb.input_hash(category, texts, qb.BUILDER_PROMPT_VERSION,
                               model, qb.BUILDER_PARAMS,
-                              qb.examples_hash(qb.load_examples(category)))
+                              qb.examples_hash(qb.load_examples(category)),
+                              kind=(kinds or {}).get(category, "primary"))
         entry = qb.find_entry(category, ihash)
         if entry is None or not entry.get("items"):
             raise RuntimeError(_PRIMARY_NOT_BUILT.format(
@@ -389,7 +397,8 @@ async def run(model: str, args) -> dict:
         # category marked thinly covered.
         primary_composed = {c: texts_by_category[c] for c in set_probed}
         builder_model = builder_model_id(args)
-        ensure = await ensure_question_sets(primary_composed, client, args)
+        ensure = await ensure_question_sets(primary_composed, client, args,
+                                            kinds=kinds_of)
         if getattr(args, "build_questions", False):
             # ensure-only mode: no reply generation, no probe judged —
             # quarantines are reported, never raised here
@@ -408,7 +417,7 @@ async def run(model: str, args) -> dict:
             [c for c in set_probed
              if (ensure.get(c) or {}).get("status")
              in ("bypass", "created", "regenerated")],
-            texts_by_category, args)
+            texts_by_category, args, kinds=kinds_of)
 
         # warm-up: first request pays the model load
         await one_generation(client, model, persona,

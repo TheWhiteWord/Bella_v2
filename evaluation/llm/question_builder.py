@@ -126,7 +126,7 @@ miss.  Every candidate must follow these rules strictly:
    "none", "last_user_turn", "last_n_turns" or "full_dialogue" when the
    question needs prior turns.
 7. DISTINCT: no two candidates may target the same behavior.
-
+{presence_block}
 Answer ONLY with a JSON object:
 {{"items": [
   {{"question_id": "{category}-1", "behavior": "<short behavior label>",
@@ -134,6 +134,19 @@ Answer ONLY with a JSON object:
     "context": "none", "polarity": "yes_good", "hard": false}}
 ]}}
 with question_id "{category}-<n>" numbered from 1.
+"""
+
+# Presence mode (persona dials): the any-of element list IS the one
+# behavior; the ATOMIC rule is deliberately relaxed for these builds.
+PRESENCE_BLOCK = """\
+PRESENCE MODE: this category's questions probe PRESENCE -- whether
+the persona shows at all in the reply.  Write exactly ONE question
+per instruction text above, listing that text's observable elements
+as an any-of (e.g. "Does the reply show banter or playful
+irony?").  A yes means any listed element appears; a no means
+absence, never failure.  Every presence question carries
+"polarity": "yes_good".  The ATOMIC single-behavior rule does not
+apply here -- the any-of element list IS the one behavior.
 """
 
 VALIDATOR_PROMPT = """\
@@ -205,11 +218,16 @@ def examples_hash(examples):
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def input_hash(category, texts, prompt_version, model, params, ex_hash):
+def input_hash(category, texts, prompt_version, model, params, ex_hash,
+               kind="primary"):
     """sha256 over the normalized build inputs: category id, composed
-    texts, builder prompt version, model, params, examples hash.  Keys
-    on composed TEXTS, not a profile name, so renamed profiles do not
-    invalidate sets ([R5] 2.2, NOTES PH4 obligation)."""
+    texts, builder prompt version, model, params, examples hash, and
+    the SCORING KIND (primary = atomic compliance items, presence =
+    one any-of element-list question per text).  Keys on composed
+    TEXTS, not a profile name, so renamed profiles do not invalidate
+    sets ([R5] 2.2, NOTES PH4 obligation).  The kind keys too: a
+    presence build and a compliance build of the same texts are
+    different question sets."""
     payload = json.dumps({
         "category": category,
         "texts": [_normalize_text(text) for text in texts],
@@ -217,6 +235,7 @@ def input_hash(category, texts, prompt_version, model, params, ex_hash):
         "model": model,
         "params": dict(sorted((params or {}).items())),
         "examples_hash": ex_hash,
+        "kind": kind,
     }, sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -512,8 +531,14 @@ def _texts_block(texts):
 # Build: generation -> validation -> selection, one retry ([R5] G1-G3)
 # ---------------------------------------------------------------------------
 async def build_category_questions(category, texts, examples, client,
-                                   model, params=None):
+                                   model, params=None, kind="primary"):
     """Build a validated question set for one category.
+
+    kind='primary': atomic compliance items (the default).
+    kind='presence': persona dials -- the prompt's PRESENCE MODE
+    block asks for one any-of element-list question per instruction
+    text; the kind also keys the input hash, so a presence set and a
+    compliance set of the same texts never collide.
 
     At most two generation rounds (initial + ONE retry with fresh
     candidates) when fewer than MIN_ITEMS survive validation.  Valid
@@ -523,6 +548,7 @@ async def build_category_questions(category, texts, examples, client,
     """
     params = params or BUILDER_PARAMS
     validator = _validator_model(model)
+    presence_block = PRESENCE_BLOCK if kind == "presence" else ""
     messages = [
         {"role": "system",
          "content": "You are a strict question builder.  You answer "
@@ -532,7 +558,8 @@ async def build_category_questions(category, texts, examples, client,
              category=category,
              texts_block=_texts_block(texts),
              examples_block=_format_examples(examples),
-             k=K_CANDIDATES)},
+             k=K_CANDIDATES,
+             presence_block=presence_block)},
     ]
 
     accepted = []           # completed schema-v1 items
@@ -638,9 +665,15 @@ def _now_iso():
 # ---------------------------------------------------------------------------
 # ensure_questions: bypass / create / regenerate-only-affected (decision 5)
 # ---------------------------------------------------------------------------
-async def ensure_questions(composed, client, model=None, args=None):
+async def ensure_questions(composed, client, model=None, args=None,
+                           kinds=None):
     """Make sure every category in `composed` ({category: [texts]}) has a
     stored question set matching its current inputs.
+
+    kinds ({category: 'primary'|'presence'}) selects the build mode
+    per category (default primary); the kind keys the input hash, so
+    a presence set and a compliance set of the same texts are
+    distinct.
 
     Per category: hash match -> bypass (no build, no write); no entry at
     all -> create; entries exist but none matches -> regenerate ONLY this
@@ -663,10 +696,11 @@ async def ensure_questions(composed, client, model=None, args=None):
             results[category] = {"status": "skipped",
                                  "reason": "no composed texts"}
             continue
+        kind = (kinds or {}).get(category, "primary")
         examples = load_examples(category)
         ihash = input_hash(category, texts, BUILDER_PROMPT_VERSION,
                            builder_model, BUILDER_PARAMS,
-                           examples_hash(examples))
+                           examples_hash(examples), kind=kind)
         entry = find_entry(category, ihash)
         if entry is not None:
             results[category] = {"status": "bypass", "input_hash": ihash,
@@ -675,7 +709,8 @@ async def ensure_questions(composed, client, model=None, args=None):
             continue
 
         built = await build_category_questions(category, texts, examples,
-                                               client, builder_model)
+                                               client, builder_model,
+                                               kind=kind)
         status = "created" if not load_store(category) else "regenerated"
         if built["status"] == "ok":
             store_entry(category, {
