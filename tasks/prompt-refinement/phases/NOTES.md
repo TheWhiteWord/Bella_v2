@@ -27,10 +27,46 @@ No entries yet.
   spoken_form, think_for_yourself, warm, witty) all resolve through the new
   `get_unit()` — the harness is green on the shim before TSK2 pins it.
 
+### PH1TSK2 — evaluation harness safety net (implemented 2026-12-18)
+
+- Executed per directives; `evaluation/llm/behavioral.py` needed NO
+  changes — it imports cleanly under pytest (the test repeats its two
+  sys.path inserts before `import behavioral`); module import makes no
+  network calls. `make test`: 324 passed, 3 deselected (PH1TSK1 baseline
+  320 + 4 new tests).
+- In-scope additions beyond the literal checklist (reasoning in the test
+  docstrings): `test_every_test_declares_probes` (behavioral.py reads
+  `test["probes"]` directly — KeyError at runtime if absent) and
+  `test_probed_units_are_declared_in_the_profile_map` (collect() rolls
+  up per category via the profile map — a probed unit missing from it
+  silently falls out of every rollup). Both hold today; both are real
+  drift hazards the safety net now catches.
+
 ### PH1 (phase-level, forward-looking)
 
-For the PH2 task author (profile model) and PH4 task author (eval
-re-coupling):
+Additional findings from TSK2 (complement the entries above):
+
+- **For PH4: `Bella/tests/llm/test_eval_unit_resolution.py` is the file to
+  REWRITE, not preserve.** It pins OLD unit ids and the hand-maintained
+  `profile:` map — both of which PH4 deletes. When probes re-key to
+  category ids and the profile map goes away, these four tests must
+  become: probes resolve through `composed_categories()`/`effective_texts()`
+  (category-level), plus the same two harness-structure guards
+  (every test declares probes; probed CATEGORIES all exist in the
+  composed set). The import pattern (two sys.path inserts +
+  `import behavioral`) carries over unchanged.
+- **behavioral.py has no import guard for cases shape** — it indexes
+  `test["probes"]` and iterates `cases["profile"].values()` bare. PH4's
+  re-coupling should either keep that bare style (fail loudly) or add
+  explicit validation; the offline safety net currently substitutes for
+  it at test time.
+- **PH1 exit criteria are now all met** (golden byte-identical;
+  `effective_texts`/`composed_categories` tested; probes resolve through
+  the legacy map; suite green at 324). PH1 is ready for the phase-level
+  final brief and the PH2 task files.
+
+From TSK1, for the PH2 task author (profile model) and PH4 task author
+(eval re-coupling):
 
 - **PH2 must replace exactly two expansion points in the composer.**
   `effective_texts()` currently expands `multi` to ALL presets in declared

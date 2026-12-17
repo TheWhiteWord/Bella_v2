@@ -25,7 +25,9 @@ change they pin (per `prompts.yaml` header contract).
   decisions are carried into spec.md §Prior work; the `tiers:` metadata is
   removed by PH1's catalog structure.
 
-- [ ] **PH1 — Catalog restructure** (spec WS2, research-independent)
+- [x] **PH1 — Catalog restructure** (spec WS2, research-independent) — done
+  2026-12-18, suite green at 324 (golden byte-identical, untouched literal);
+  see `phases/PH1-catalog-restructure.md` and NOTES.md.
   - `Bella/src/config/prompts.yaml`: flat `units:`/`tiers:` → `core:` /
     `persona:` category sections (kind, texts/presets, limits) + `assembly:`
     skeleton referencing category ids.
@@ -82,14 +84,24 @@ change they pin (per `prompts.yaml` header contract).
     category rollups; no question generation yet (all probes resolve via
     template or fail loudly on `primary`).
 
-- [ ] **PH5 — Question builder role** (spec WS4, [R5] gates rules)
-  - New role in `evaluation/llm/`: generates judge questions for `primary`
-    probes from the category's effective texts; builder rules module
-    (length caps, history handling, single-judgment, output format).
-  - Question store with per-entry `source_hash`; check-before-eval:
-    bypass / create / single-entry regenerate.
+- [ ] **PH5 — Question builder role** (spec WS4; [R5] landed — rules G1–G15
+  and the storage design are settled, see spec WS4)
+  - New role in `evaluation/llm/`: generates 3-5 ATOMIC binary questions per
+    category (not one bundled template question) from the category's
+    effective texts; per-item context contract (reply-only default,
+    declared history when the behavior needs it); machine-readable item
+    schema with provenance; K-candidate generation + structural validation
+    (reject/retry/quarantine, fail closed); N-sample consensus.
+  - Question store: hybrid category+per-question input hashing; immutable
+    versioned artifacts committed under `evaluation/llm/`; check-before-eval
+    bypass / create / single-entry regenerate; shadow comparison before
+    swap; builder/judge coupling recorded per run.
+  - Item verdicts aggregate to category rollups (PH4's layer); hard
+    constraints gated separately from soft qualities; N/A marked, never
+    scored as failure.
   - Exit: changing one unit in the active profile regenerates only the
-    affected category's questions; unchanged entries untouched (tested).
+    affected category's questions; unchanged entries untouched (tested);
+    validation rejects a deliberately bundled/vague question (tested).
 
 - [ ] **PH6 — Reports, docs, wiring** (spec WS4 rollups + repo docs)
   - Reports render user-created categories with generic lines; stage-2

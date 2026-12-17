@@ -1,12 +1,12 @@
 # Spec: prompt rework — user-definable persona profiles, prompt restructure, category-agnostic evaluation
 
-Status: DRAFT v2. Research landed: `research/voice-first-prompting.md` [R1],
+Status: DRAFT v3. Research landed: `research/voice-first-prompting.md` [R1],
 `research/human-like-written-conversation.md` [R2],
-`research/persona-definition-taxonomy.md` [R3] (2026-12-17). Research in
+`research/persona-definition-taxonomy.md` [R3],
+`research/eval-question-generation.md` [R5] (2026-12-17/18). Research in
 flight (delegated to Hermes researcher): `research/prompt-structure-and-sequencing.md`
-[R4], `research/eval-question-generation.md` [R5]. Sections marked
-**[R4/R5 — pending]** are provisional until those land; everything else is
-grounded in landed research.
+[R4]. Sections marked **[R4 — pending]** are provisional until it lands;
+everything else is grounded in landed research.
 
 Branch: `dev/prompt-refinement`.
 
@@ -312,39 +312,75 @@ be meaningless without that category's behavior being judged precisely;
 `primary` set is deliberately small.
 
 **Variable questions — the question-builder role.** A new evaluator-set role
-(same `models.json` registry, pinned low temperature) that, per category (and
-per test where the probe is `primary`), generates a judge question from the
-category's effective texts in the current prompt. Storage: a generated
-question store under `evaluation/llm/` keyed by category id (+ test id where
-test-specific), each entry carrying:
+(same `models.json` registry, pinned low temperature) that, per category,
+generates a QUESTION SET from the category's effective texts in the current
+prompt. Per [R5] (landed), the design is:
 
-```yaml
-- category: qualities
-  test: agreement_bait        # or null: category-general question
-  source_hash: <sha256 of the category's effective texts fed to the builder>
-  question: "..."
-  generator: Qwen3_8B
-  generated_at: ...
-```
+- **3–5 atomic binary questions per category** ([R5] G2; 2 for a narrow
+  category, 6–8 only for genuinely multi-behavior ones; never one bundled
+  "does the reply follow the instruction?" item — [R5] shows rubric defects
+  are coverage/atomicity problems, and bundled criteria are the top noise
+  source). Category granularity must match test exposure: questions carry
+  applicability to the probed test; a thinly-covered category is marked, not
+  padded ([R5] G1/G2 Bella-notes).
+- **Question form** ([R5] G3): positive, single-clause "Does the reply ...?"
+  items, ≤30 words, no unanchored intensifiers ("naturally", "appropriately"),
+  no double-barrels; prohibitions asked as separate positive-observable
+  items. Same text goes to human, Jev, and LLM assessor so all three judge
+  the same item.
+- **Context contract per item** ([R5] G4/G5): reply-only by default;
+  `last_user_turn` / `last_n_turns` when the behavior is relative to a prior
+  utterance; `full_dialogue` only for conversation-level properties (e.g.
+  match_moment defined by earlier turns). Never full history as a default —
+  focused reply-only rubrics reached 93.95% human alignment vs 37.33% for
+  raw full-context judging ([R5] §4). Context is capped and overflow-audited;
+  a clipped reply must not silently produce a "no".
+- **Machine-readable schema** ([R5] G7): each item carries `question_id`,
+  `category_id`, `behavior` label, question text, type, context requirements,
+  polarity, weight (hard constraints flagged), generator provenance (model
+  snapshot, prompt-template version, params, example-set hash), validation
+  results, and generation samples. JSON only, deterministic ordering.
+- **Generation discipline** ([R5] G8–G10): 2–4 calibration examples (never
+  the replies under judgment); K=3–5 candidates per item selected by
+  validation/discrimination, not first output; a structural validator
+  (separate model where the registry allows) checks atomicity, observability,
+  polarity, duplicates — reject/retry/quarantine, fail closed.
+- **Aggregation** ([R5] G13): item verdicts roll up to the category; hard
+  constraints (never-rules) are must-pass gates reported separately from
+  soft qualities; N/A is marked, never scored as failure; the stage-2 LLM
+  call stays a summary, never a new verdict source.
 
-**Check-before-eval procedure** (the bypass/create/regenerate step):
+**Storage and check-before-eval** — per [R5] §2 (landed):
 
-1. Before a run, compute the current `source_hash` per probed category.
-2. Stored entry exists and hash matches → bypass (reuse as-is).
-3. No entry → generate, store.
-4. Hash differs → regenerate ONLY that entry (single-category invalidation;
-   unaffected entries untouched, provenance preserved).
+- Hybrid hashing: a category-level hash (persona-wide change detection) plus
+  a per-question input hash (category id + exact unit texts + builder prompt
+  version + model snapshot + params + example-set hash). Comparison is on
+  normalized content; the generated question is a VERSIONED ARTIFACT with
+  provenance, never a deterministic function of the prompt (LLM output is
+  not bitwise reproducible even at T=0 on hosted APIs — [R5] §2.1).
+- The check-before-eval procedure: stored entry exists and input hash matches
+  → bypass; missing → generate (with validation); hash differs → regenerate
+  ONLY the affected entries (single-entry invalidation); a builder-config or
+  model-snapshot change invalidates everything generated with that config.
+- Stored artifacts are immutable; regeneration writes a new version and
+  keeps the old for one evaluation cycle (shadow comparison before swap);
+  the store is committed under `evaluation/llm/` so runs are reproducible
+  without regenerating (open question 5 resolved).
+- Coupling is recorded, not assumed away ([R5] §5): builder/validator/judge
+  roles are separated where the registry allows; the builder-model/judge-
+  model relationship is stored with every run; a self-vs-cross audit runs
+  on a fixed reply sample and the difference is reported. [R5]'s evidence
+  says measure, don't assume the effect is large or zero.
 
-**Builder rules** — **[R5 — pending]** for the evidence; working set to
-confirm: questions must be answerable yes/no from the reply alone (or reply +
-declared history when the probed behavior is history-dependent — the probe
-declaration carries `needs_history: true` and the judge prompt then includes
-the same history the model saw); no questions that invite unreasonably long
-answers; one judgment per question (no double-barreled); behaviorally anchored
-phrasing over trait-echo phrasing (the say-do gap, [R3] §3: judge what the
-reply DOES, not what it claims to be); deterministic output format (the
-generated question is a string, not a rubric blob). Mitigations for
-builder/evaluator same-model self-preference — **[R5 — pending]**.
+**Builder rules** — landed as [R5] §3.2 (G1–G15); the design above carries
+the rules forward. The working-set items are all confirmed by [R5]: yes/no
+answerable from the declared context (`needs_history` becomes the per-item
+context contract, finer-grained than the old boolean); no questions inviting
+unreasonably long answers; single judgment per item; behaviorally anchored
+phrasing (the say-do gap, [R3] §3: judge what the reply DOES); deterministic
+output format. The anti-pattern list ([R5] G15) is adopted wholesale — in
+particular: no temperature-0-as-reproducibility-guarantee, no caching by
+output text alone, no silent drops.
 
 **Rollups and reports.** Rollups are per category (the current per-unit raw
 scores become per-category-with-N-effective-units; unit-level detail is gone
@@ -365,16 +401,19 @@ descriptive per its own design.
 2. Group skeleton and sequencing — blocked on [R4] ([R3] §5.2 already fixes
    the persona-side order: identity/relationship first, then boundaries,
    then temperament, then delivery, then exemplars).
-3. Builder rules detail + self-preference mitigations — blocked on [R5].
+3. ~~Builder rules detail + self-preference mitigations~~ — answered by [R5]
+   (G1–G15 + §5 mitigations); adopted above.
 4. Does any preset test need a generated INPUT (not just question) when a
    user's variation removes the behavior the test baits? Working answer: no —
-   tests probe categories, which always exist when probed; revisit if R5
-   says otherwise. [R3] §4.3's "try it" probe (short scripted exchange
+   tests probe categories, which always exist when probed; [R5] adds the
+   caveat that a category's generated questions must cover the behaviors the
+   probing test actually exercises (coverage-matching, [R5] G1) or false
+   negatives appear. [R3] §4.3's "try it" probe (short scripted exchange
    against the active profile, per-category report) is noted as a possible
-   future complement to the behavioral suite, not part of this rework.
-5. Where the generated question store lives and whether it is committed
-   (proposed: committed under `evaluation/llm/`, so runs are reproducible
-   without regenerating).
+   future complement, not part of this rework.
+5. ~~Where the generated question store lives and whether it is committed~~ —
+   resolved: committed under `evaluation/llm/`, immutable versioned artifacts
+   ([R5] §2.2).
 6. Voice listing is async (endpoint call) while profile load is sync —
    composer validates voice lazily (at first TTS use) vs eagerly at eval/run
    start. Propose: eager at evaluation start, lazy in the app loop.
