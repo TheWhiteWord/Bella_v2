@@ -62,14 +62,33 @@ change they pin (per `prompts.yaml` header contract).
   - Exit: tests green; a second test profile (custom + edited units)
     composes and validates; app runs on the active profile.
 
-- [ ] **PH3 — Prompt content + group skeleton rework** (spec WS3, [R2]+[R3]
-  now, [R4] gates sequencing; unit gap table from spec WS1). REORDERED
-  after PH4 (2026-12-18): PH3 is [R4]-gated and deliberately changes the
-  prompt; landing the category-agnostic evaluation first makes PH3's
-  changes measurable by the suite. Carried obligations from PH2/PH4:
-  flip scalar-selection tolerance to strict when variant/optional
-  categories exist (NOTES PH2TSK1); composer + selected_units learn
-  variant/optional together (NOTES PH2).
+- [ ] **PH3 — Prompt content + group skeleton rework** (spec WS3 + WS1 gap
+  table; all research landed). UNBLOCKED after PH4/PH5 by design.
+  - **Consolidation first ([R4] strongest finding):** target ~12-14
+    distinct load-bearing instructions (ceiling ~16); the gap table is an
+    EXCHANGE — merge overlapping units (spoken_form+data-for-the-ear;
+    no_ai_preamble/show_dont_tell overlap; energy split then re-merged as
+    react-then-inform + one-question) before adding new ones.
+  - New/merged core categories per the spec gap table (fillers `optional`,
+    one-question, react-then-inform, barge-in, dead-ends, stance policy,
+    register structure, exemplars core block); reworded abstract negatives
+    as positive observables; persona `relationship`, `delivery`,
+    `boundaries`, `context` categories with preset texts per [R2]/[R3].
+  - Six-block skeleton per spec WS3 (Identity / Stance & temperament /
+    Voice & delivery / Engagement & length / Boundaries / 0-1-line
+    calibration); hard-to-easy ordering within groups; groups split over
+    ~6 rules; core/persona de-interleaved.
+  - Stance-floor decision (spec open question 7) applied — default Option B
+    (fixed one-line stance floor, preset dials intensity).
+  - Carried obligations: flip scalar-selection tolerance to strict when
+    variant/optional categories exist (NOTES PH2TSK1); composer +
+    selected_units learn variant/optional kinds together (NOTES PH2).
+  - Golden updated deliberately, in the same commit; a behavioral-suite run
+    on the reworked prompt validates it (suite is category-agnostic since
+    PH4).
+  - Exit: tests green; the always-on prompt is within the 12-14 target or
+    each excess rule is individually justified; suite probes the new
+    categories.
   - Apply the unit gap table: new core categories (fillers, one-question,
     react-then-inform, barge-in, dead-ends, data-for-the-ear, stance policy,
     register structure), reworded abstract negatives, curated exemplar core

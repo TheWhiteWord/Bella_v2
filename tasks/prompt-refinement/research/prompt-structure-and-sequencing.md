@@ -8,6 +8,21 @@
 
 **Scale check — the most important caveat.** Bella's current assembly is 19 units (1 identity + 5 persona quality presets + 13 core), roughly 400 words by hand count, in four titled groups plus an intro. That is *small in tokens* and *large in independent instructions*. Most ordering/density studies do not measure prose style guidance; they measure programmatic, independent, mechanically verifiable rules (word counts, required/forbidden words, exact openings/closings) at N = 5–500. So the absolute thresholds in this literature (N ≈ 20–80) do not transfer directly to 19 overlapping style bullets. What transfers is the *shape*: compliance is not linear, the middle is weak, and the model's size/quantization changes where the knee sits. A spec writer should count **distinct checkable behaviours**, not lines, and should expect the effective number to be lower than 19 because some bullets overlap (e.g. `spoken_form` and `plain_speech` both constrain register; `no_ai_preamble` and `show_dont_tell` both constrain openings).
 
+### Actionable findings at a glance
+
+1. **Treat 19 units as an upper bound; consolidate to ~12–14 distinct, load-bearing behaviours.** Effective N is lower than line count because bullets overlap; all-rules compliance is multiplicative and collapses. [Measured: S15, S22, S23, S24; the 12–14 count is synthesis]
+2. **Do not put load-bearing rules in the middle; keep identity and non-negotiable stance/boundaries early.** [Measured: S4, S5; synthesis for the exact placement]
+3. **Do not rely on position alone.** Direction is model-specific; test Bella's actual model and quant, and enforce cost-critical rules in code. [Measured: S2, S3, S15, S19; R1 §12]
+4. **Keep one delimiter style; use headers for human navigation, not as a compliance lever.** No measured format advantage; real token cost. [Measured null: S15, S16, S17]
+5. **Group by function:** identity → stance/temperament → voice/delivery → engagement/length → boundaries → one closing calibration. [Synthesis; production practice in S7–S14]
+6. **Order within a group hard-to-easy** (most likely to be violated first), not by valence. [Measured: S29, S24, S3]
+7. **Use one closing sentence for the single most critical rule; do not stack reminders.** A trailing reminder helps one constraint under load and can hurt when constraints are stacked. [Measured: S24, S28]
+8. **Prefer positive, observable, checkable rules over abstract negations.** Keep concrete formatting bans; rewrite "don't be formulaic" as a behaviour. [R2 §3; S26]
+9. **Merge overlapping bullets and count distinct behaviours, not lines.** [Synthesis; S15, S22, S23]
+10. **Test at the actual quant, and test whether the system role is weighted at all.** Quantization can degrade instruction following while accuracy looks fine; a distinctive system-prompt-only instruction is a cheap probe. [Measured + field: S32–S37]
+11. **Keep persona/style units short.** Style should not crowd out stance or task rules; the persona/instruction-following trade-off is real. [R2 §6; S5, S22]
+12. **Re-test after any model, quant, or format change; change one thing at a time.** [R1 §12; S2, S15]
+
 ---
 
 ## 1. Section ordering effects
@@ -246,46 +261,46 @@ This is the liftable section. It is **[Synthesis]**, built from the evidence abo
 
 ## 9. Sources
 
-1. Liu et al., *Lost in the Middle: How Language Models Use Long Contexts*, TACL 2023. https://doi.org/10.1162/tacl_a_00638 (also https://arxiv.org/abs/2307.03172)
-2. *Do Prompt Positions Really Matter?* NAACL 2024 Findings. https://aclanthology.org/2024.findings-naacl.258/
-3. Zhong et al., *VeriCode: Aligning Code Evaluation with Human Preference* / SWE-IF, arXiv 2510.07315 (Oct 2025). https://arxiv.org/abs/2510.07315
-4. *Positional Failures in Long-Context LLMs: A Blind Spot in Reasoning Benchmarks*, arXiv 2605.23170 (2026). https://arxiv.org/abs/2605.23170
-5. Purpura et al., *Deconstructing Instruction-Following* (MOSAIC), EACL 2026, pp. 1334–1349. https://aclanthology.org/2026.eacl-long.62/
-6. Eliav, *Prompt Design at Scale: How Format, Instruction Count, and Context Length Shape Instruction Adherence and Hallucination*, arXiv 2607.19257 (Jul 2026, preprint). https://arxiv.org/abs/2607.19257
-7. OpenAI, leaked/published GPT-5.x and GPT-6 Astra system prompts, `asgeirtj/system_prompts_leaks` (e.g. `gpt-5-thinking.md`, `gpt-5.2-thinking.md`, `gpt-5.4-thinking.md`, `gpt-5.6-sol-extra-high.md`); Codex GPT-6 Astra personality/writing-style block. https://github.com/asgeirtj/system_prompts_leaks
-8. Walid Riachy, *Five hidden rulebooks, two already public* (23 Sep 2026), with verbatim Codex, Gemini 3.8, Claude Opus 5.5, ChatGPT 5.6 Sol and Grok 4.7 excerpts and source provenance. https://www.walidriachy.com/lab/leaked-system-prompts
-9. Google, leaked Gemini 3.8 Flash system prompt (via `asgeirtj/system_prompts_leaks`), `I. Response Guiding Principles` / `II. Your Formatting Toolkit`. https://github.com/asgeirtj/system_prompts_leaks
-10. Google, leaked Gemini 3.7 Flash system prompt (via `asgeirtj/system_prompts_leaks`), response-guiding principles and formatting toolkit. https://github.com/asgeirtj/system_prompts_leaks
-11. Anthropic, published Claude Opus 5.5 system prompt (quoted verbatim in [S8]); Claude Platform, *Prompting best practices* (XML tags, 3–5 examples, explain why, give a role). https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices
-12. Amazon Alexa, *Fundamentals of designing a voice experience* and *The Alexa Personality* (IS/IS NOT trait pairs). https://developer.amazon.com/en-US/alexa/alexa-haus/voice-fundamentals ; https://developer.amazon.com/en-US/alexa/branding/alexa-guidelines/communication-guidelines/brand-voice
-13. Amazon Alexa, *4 Principles of Conversational Voice Design* / voice design best practices (write for the ear, be direct, one question). https://developer.amazon.com/blogs/alexa/post/57d0bb9c-19a6-4c51-bfa2-fc6753d14b68/4-principles-of-conversational-voice-design
-14. Wallace et al., *The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions*, arXiv 2404.13208. https://arxiv.org/abs/2404.13208
-15. Jaroslawicz et al., *How Many Instructions Can LLMs Follow at Once?* (IFScale), arXiv 2507.11538 (Jul 2025). https://arxiv.org/abs/2507.11538
-16. Arize, *IFScale replication* / instruction-budget notes (frontier inflection moved from ~200–300 to ~2,000). https://github.com/Arize-ai/instruction-budget/blob/main/IFSCALE_REPLICATION.md
-17. *Constraint Saturation Evaluation: Phase Transitions in Compositional Constraint Satisfaction*, arXiv 2608.12426 (2026, preprint). https://arxiv.org/abs/2608.12426
-18. *ManyIFEval / "The Curse of Instructions"* (prompt-level accuracy ≈ per-instruction accuracy^n). https://shivam.dev/papers/curse-of-instructions.pdf
-19. *Boosting Instruction Following at Scale* (ScaledIF; tension/conflict drives degradation), arXiv 2510.14842. https://arxiv.org/html/2510.14842
-20. *Did You Forget What I Asked? Prospective Memory Failures in Large Language Models*, TrustNLP 2026. https://doi.org/10.18653/v1/2026.trustnlp-main.33
-21. *Task Competence Is Not Instruction Following: Evaluating Instruction-Conflicting Behavior in Small Language Models*, LUHME 2026, pp. 109–120. https://aclanthology.org/2026.luhme-1.9.pdf
-22. *LIFBench: Evaluating Instruction Following and Stability in Long-Context Scenarios*, arXiv 2411.07037. https://arxiv.org/html/2411.07037v2
-23. *We Are What We Repeatedly Do: Improving Long Context Instruction Following*, EACL 2026 Findings. https://doi.org/10.18653/v1/2026.findings-eacl.254
-24. *Accuracy is Not All You Need: Quantization, Fidelity, and Intrinsic Behavior*, arXiv 2407.09141. https://arxiv.org/html/2407.09141
-25. *Exploring the Trade-Offs: Quantization Methods, Task Difficulty, and Model Size* (IJCAI 2025). https://doi.org/10.24963/ijcai.2025/902
-26. *Preservation-First Quantization: A Cross-Architecture Study of Behavioral Stability under 4-bit Quantization*, TechRxiv preprint (Jan 2026). https://doi.org/10.36227/techrxiv.176948214.48929559/v1
-27. Qwen3.5-4B/9B 4-bit vs 8-bit benchmark (single-machine field test, IFEval/GSM8K/MMLU-Pro/BFCL). https://lalitvijay.com/blog/llm-quantization-4-bit-vs-8-bit-benchmarks
-28. *The System Prompt Illusion: How Instruction Preambles Modify Computation in Language Models*, arXiv 2609.38205 (2026, preprint). https://arxiv.org/html/2609.38205
-29. *Stop Drawing Scientific Claims from LLM Social Simulations Without Robustness Audits* (butterfly effect: persona format, 76 pp), NeurIPS 2026 Workshop, arXiv 2605.18890. https://arxiv.org/abs/2605.18890
-30. *Does Prompt Formatting Have Any Impact on LLM Performance?*, arXiv 2411.10541. https://arxiv.org/abs/2411.10541
-31. *Effect of Selection Format on LLM Performance*, arXiv 2503.06926. https://arxiv.org/html/2503.06926v2
-32. Rewire, *Should you write your prompts in XML? We measured it* (six formats, ~6,300 requests, no correctness gain, ~16% token overhead). https://rewirenow.com/en/resources/blog/should-you-write-your-prompts-in-xml-we-measured-it/
-33. Systima, *The Delimiter Hypothesis* (format rarely matters; Markdown is the weak link). https://systima.ai/blog/delimiter-hypothesis
-34. Google Cloud, *Overview of prompting strategies* / prompt health checklist (conflicting, redundant, irrelevant instructions; objective over vague constraints; too many tasks). https://docs.cloud.google.com/gemini/platform/models/prompts/prompt-design-strategies
-35. Addaly, *Prompting a small model is a different craft* (field guide: 3–5 instructions, numbered steps, system-role probe, 600-word warning). https://addaly.com/learn/running-models-yourself/prompting-a-small-model
-36. RTX 3090 system-prompt length/position test (Qwen 125B, Inkling 2 Mini; one rule per prompt; no consistent middle dip). https://almostanengineer.substack.com/p/rtx-3090-system-prompt-length-at
-37. Anthropic Academy, *Working memory* (U-shaped curve; "state it early and restate it near the end" for a constraint that absolutely must be followed). https://academy.claude.com/courses/ai-capabilities-and-limitations/try-it-out-q7hdjm9twcbt
-38. *Order Matters: Investigate the Position Bias in Multi-constraint Instruction Following*, ACL Findings 2025. https://aclanthology.org/2025.findings-acl.646/
-39. Character.AI template / persona guidance, as cited in [R3] (Identity → Personality → Dialogue examples → Behavioral rules). Referenced via `persona-definition-taxonomy.md`.
-40. [R1] `voice-first-prompting.md`; [R2] `human-like-written-conversation.md`; [R3] `persona-definition-taxonomy.md`.
+1. Liu et al., *Lost in the Middle: How Language Models Use Long Contexts*, TACL 2023. https://doi.org/10.1162/tacl_a_00638 (also https://arxiv.org/abs/2307.03172) [S1]
+2. *Do Prompt Positions Really Matter?* NAACL 2024 Findings. https://aclanthology.org/2024.findings-naacl.258/ [S2]
+3. Zhong et al., *VeriCode: Aligning Code Evaluation with Human Preference* / SWE-IF, arXiv 2510.07315 (Oct 2025). https://arxiv.org/abs/2510.07315 [S3]
+4. *Positional Failures in Long-Context LLMs: A Blind Spot in Reasoning Benchmarks*, arXiv 2605.23170 (2026). https://arxiv.org/abs/2605.23170 [S4]
+5. Purpura et al., *Deconstructing Instruction-Following* (MOSAIC), EACL 2026, pp. 1334–1349. https://aclanthology.org/2026.eacl-long.62/ [S5]
+6. RTX 3090 system-prompt length/position test (Qwen 125B, Inkling 2 Mini; one rule per prompt; no consistent middle dip). https://almostanengineer.substack.com/p/rtx-3090-system-prompt-length-at [S6]
+7. OpenAI, leaked/published GPT-5.x and GPT-6 Astra system prompts, `asgeirtj/system_prompts_leaks` (e.g. `gpt-5-thinking.md`, `gpt-5.2-thinking.md`, `gpt-5.4-thinking.md`, `gpt-5.6-sol-extra-high.md`); Codex GPT-6 Astra personality/writing-style block. https://github.com/asgeirtj/system_prompts_leaks [S7]
+8. Walid Riachy, *Five hidden rulebooks, two already public* (23 Sep 2026), with verbatim Codex, Gemini 3.8, Claude Opus 5.5, ChatGPT 5.6 Sol and Grok 4.7 excerpts and source provenance. https://www.walidriachy.com/lab/leaked-system-prompts [S8]
+9. Google, leaked Gemini 3.8 Flash system prompt (via `asgeirtj/system_prompts_leaks`), `I. Response Guiding Principles` / `II. Your Formatting Toolkit`. https://github.com/asgeirtj/system_prompts_leaks [S9]
+10. Google, leaked Gemini 3.7 Flash system prompt (via `asgeirtj/system_prompts_leaks`), response-guiding principles and formatting toolkit. https://github.com/asgeirtj/system_prompts_leaks [S10]
+11. Anthropic, published Claude Opus 5.5 system prompt (quoted verbatim in [S8]); Claude Platform, *Prompting best practices* (XML tags, 3–5 examples, explain why, give a role). https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices [S11]
+12. Anthropic, *Prompting best practices* — the general techniques section (XML tags, examples, role, why-explanations). https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices [S12]
+13. Amazon Alexa, *Fundamentals of designing a voice experience* and *The Alexa Personality* (IS/IS NOT trait pairs). https://developer.amazon.com/en-US/alexa/alexa-haus/voice-fundamentals ; https://developer.amazon.com/en-US/alexa/branding/alexa-guidelines/communication-guidelines/brand-voice [S13]
+14. Amazon Alexa, *4 Principles of Conversational Voice Design* / voice design best practices (write for the ear, be direct, one question). https://developer.amazon.com/blogs/alexa/post/57d0bb9c-19a6-4c51-bfa2-fc6753d14b68/4-principles-of-conversational-voice-design [S14]
+15. Eliav, *Prompt Design at Scale: How Format, Instruction Count, and Context Length Shape Instruction Adherence and Hallucination*, arXiv 2607.19257 (Jul 2026, preprint). https://arxiv.org/abs/2607.19257 [S15]
+16. Rewire, *Should you write your prompts in XML? We measured it* (six formats, ~6,300 requests, no correctness gain, ~16% token overhead). https://rewirenow.com/en/resources/blog/should-you-write-your-prompts-in-xml-we-measured-it/ [S16]
+17. Systima, *The Delimiter Hypothesis* (format rarely matters; Markdown is the weak link). https://systima.ai/blog/delimiter-hypothesis [S17]
+18. *Effect of Selection Format on LLM Performance*, arXiv 2503.06926. https://arxiv.org/html/2503.06926v2 [S18]
+19. Wallace et al., *The Instruction Hierarchy: Training LLMs to Prioritize Privileged Instructions*, arXiv 2404.13208. https://arxiv.org/abs/2404.13208 [S19]
+20. Jaroslawicz et al., *How Many Instructions Can LLMs Follow at Once?* (IFScale), arXiv 2507.11538 (Jul 2025). https://arxiv.org/abs/2507.11538 [S20]
+21. Arize, *IFScale replication* / instruction-budget notes (frontier inflection moved from ~200–300 to ~2,000). https://github.com/Arize-ai/instruction-budget/blob/main/IFSCALE_REPLICATION.md [S21]
+22. *Constraint Saturation Evaluation: Phase Transitions in Compositional Constraint Satisfaction*, arXiv 2608.12426 (2026, preprint). https://arxiv.org/abs/2608.12426 [S22]
+23. *ManyIFEval / "The Curse of Instructions"* (prompt-level accuracy ≈ per-instruction accuracy^n). https://shivam.dev/papers/curse-of-instructions.pdf [S23]
+24. *Did You Forget What I Asked? Prospective Memory Failures in Large Language Models*, TrustNLP 2026. https://doi.org/10.18653/v1/2026.trustnlp-main.33 [S24]
+25. *Stop Drawing Scientific Claims from LLM Social Simulations Without Robustness Audits* (butterfly effect: persona format, 76 pp), NeurIPS 2026 Workshop, arXiv 2605.18890. https://arxiv.org/abs/2605.18890 [S25]
+26. Google Cloud, *Overview of prompting strategies* / prompt health checklist (conflicting, redundant, irrelevant instructions; objective over vague constraints; too many tasks). https://docs.cloud.google.com/gemini/platform/models/prompts/prompt-design-strategies [S26]
+27. *Boosting Instruction Following at Scale* (ScaledIF; tension/conflict drives degradation), arXiv 2510.14842. https://arxiv.org/html/2510.14842 [S27]
+28. Anthropic Academy, *Working memory* (U-shaped curve; "state it early and restate it near the end" for a constraint that absolutely must be followed). https://academy.claude.com/courses/ai-capabilities-and-limitations/try-it-out-q7hdjm9twcbt [S28]
+29. *Order Matters: Investigate the Position Bias in Multi-constraint Instruction Following*, ACL Findings 2025. https://aclanthology.org/2025.findings-acl.646/ [S29]
+30. *Task Competence Is Not Instruction Following: Evaluating Instruction-Conflicting Behavior in Small Language Models*, LUHME 2026, pp. 109–120. https://aclanthology.org/2026.luhme-1.9.pdf [S30]
+31. *LIFBench: Evaluating Instruction Following and Stability in Long-Context Scenarios*, arXiv 2411.07037. https://arxiv.org/html/2411.07037v2 [S31]
+32. Addaly, *Prompting a small model is a different craft* (field guide: 3–5 instructions, numbered steps, system-role probe, 600-word warning). https://addaly.com/learn/running-models-yourself/prompting-a-small-model [S32]
+33. *Exploring the Trade-Offs: Quantization Methods, Task Difficulty, and Model Size* (IJCAI 2025). https://doi.org/10.24963/ijcai.2025/902 [S33]
+34. *Accuracy is Not All You Need: Quantization, Fidelity, and Intrinsic Behavior*, arXiv 2407.09141. https://arxiv.org/html/2407.09141 [S34]
+35. *Preservation-First Quantization: A Cross-Architecture Study of Behavioral Stability under 4-bit Quantization*, TechRxiv preprint (Jan 2026). https://doi.org/10.36227/techrxiv.176948214.48929559/v1 [S35]
+36. Qwen3.5-4B/9B 4-bit vs 8-bit benchmark (single-machine field test, IFEval/GSM8K/MMLU-Pro/BFCL). https://lalitvijay.com/blog/llm-quantization-4-bit-vs-8-bit-benchmarks [S36]
+37. *The System Prompt Illusion: How Instruction Preambles Modify Computation in Language Models*, arXiv 2609.38205 (2026, preprint). https://arxiv.org/html/2609.38205 [S37]
+38. *We Are What We Repeatedly Do: Improving Long Context Instruction Following*, EACL 2026 Findings. https://doi.org/10.18653/v1/2026.findings-eacl.254 [S38] — further reading; not cited inline above.
+39. Character.AI template / persona guidance, as cited in [R3] (Identity → Personality → Dialogue examples → Behavioral rules). Referenced via `persona-definition-taxonomy.md`. [S39] — further reading.
+40. [R1] `voice-first-prompting.md`; [R2] `human-like-written-conversation.md`; [R3] `persona-definition-taxonomy.md`. [S40]
 
 **Confidence note.** High confidence for the direction of the density finding (compliance is non-linear and collapses with independent constraints), the existence of position effects, and the quantization/instruction-following sensitivity. Moderate confidence for the exact ordering recommendation, because the direction of position effects is model-specific and the effects in short lists are small (1–3 points in several studies). Low confidence / not found: a universal primacy-or-recency rule; a specific small-model bullet threshold; evidence that headers improve compliance; evidence that valence-based ordering helps; evidence that a closing reminder works for stacked constraints. The 12–14 target and the six-block partition are synthesis. Several sources are preprints or workshop papers (2607.19257, 2608.12426, 2605.18890, 2605.23170, 2609.38205); they are recent and useful, but they have not been peer-reviewed, and their model pools are narrow.
 

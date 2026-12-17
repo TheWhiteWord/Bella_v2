@@ -1,12 +1,9 @@
 # Spec: prompt rework — user-definable persona profiles, prompt restructure, category-agnostic evaluation
 
-Status: DRAFT v3. Research landed: `research/voice-first-prompting.md` [R1],
-`research/human-like-written-conversation.md` [R2],
-`research/persona-definition-taxonomy.md` [R3],
-`research/eval-question-generation.md` [R5] (2026-12-17/18). Research in
-flight (delegated to Hermes researcher): `research/prompt-structure-and-sequencing.md`
-[R4]. Sections marked **[R4 — pending]** are provisional until it lands;
-everything else is grounded in landed research.
+Status: DRAFT v4 — all five research streams landed ([R1] voice-first,
+[R2] human-like written, [R3] persona taxonomy, [R4] structure/sequencing,
+[R5] eval question generation; see `research/`). No section is
+research-pending anymore; open question 7 (stance floor) awaits the user.
 
 Branch: `dev/prompt-refinement`.
 
@@ -278,15 +275,46 @@ prompt:
 
 ### WS3 — Group design and sequencing
 
-**[R4 — pending]** supplies the skeleton evidence (section ordering, header
-effects, density limits for small models, in-group ordering). Working
-hypotheses to confirm or overturn:
+Per [R4] (landed), adopted wholesale:
 
-- identity/relationship intro first; hard output constraints early and
-  re-anchored near the end (R2 already: reminder near end in long prompts);
-- groups organized so core and persona do not interleave (fixes problem 3);
-- every group is a category or an explicit set of categories — no anonymous
-  bullet soup; sequencing is data (the skeleton), not code.
+**The consolidation mandate (the strongest finding).** Instruction density is
+the most replicated effect: all-rules compliance falls non-linearly and
+collapses (a 27B-class Qwen is at ~0.35 perfect-response at N=20 independent
+programmatic rules), effective N is lower than line count because bullets
+overlap, and each added independent rule has multiplicative cost. PH3
+targets **~12–14 distinct, load-bearing instructions** in the always-on
+prompt, hard ceiling ~16. The unit-gap table in WS1 is therefore an
+*exchange*, not an addition: every new unit must be offset by merging
+overlapping ones (e.g. `spoken_form` + data-for-the-ear are one rule with
+clauses; `no_ai_preamble`/`show_dont_tell` overlap on openings; `energy`
+splits into react-then-inform + one-question). A rule is one line only if
+its parts would never be violated independently.
+
+**Group skeleton** (six blocks, [R4] §6 — the current four groups
+regrouped by function, not content):
+
+| order | block | contents |
+|---|---|---|
+| 1 | Identity | who she is + the relationship/self-claim boundary (one required unit) |
+| 2 | Stance & temperament | the persona dials + the disagreement/stance policy (`match_moment`, `merits` move here) |
+| 3 | Voice & delivery | plain speech, register structure, spoken form (incl. data-for-the-ear), variation, human texture, show-don't-tell |
+| 4 | Engagement & length | length default + escape hatch, react-then-inform, one question at the end, acknowledgment policy, no formulaic openings |
+| 5 | Boundaries | the never-rules (no AI meta-talk, no human claims, scope/dead-ends) |
+| 6 | Calibration (optional, 0–1 line) | effort-match line; at most ONE closing reminder of the single most-lost rule — never a restatement of the prompt (trailing reminders help one constraint, backfire under stacking) |
+
+**Ordering within a group:** hard-to-easy — most-likely-violated first
+([R4] §4.1, includes Qwen2.5-7B); never by valence. A group over ~6 rules
+splits rather than relying on position. Headers are a navigation device,
+not a compliance lever ([R4] §2.2 null result): one delimiter style,
+groups short. Position effects are model-specific (Qwen-family leans
+primacy); identity/stance early is a default, not a law — no load-bearing
+rule in the middle, nothing critical depends on position alone.
+
+**Deployment specifics:** test at the ACTUAL quant (instruction-following
+erodes under weight-only 4-bit even when benchmarks hold); the 4–9B range
+is the most wording-sensitive; run the system-role weight probe ([R4] §5.3:
+one distinctive system-prompt-only instruction) before trusting any
+placement decision.
 
 ### WS4 — Category-agnostic behavioral evaluation
 
@@ -398,9 +426,18 @@ descriptive per its own design.
    (see the WS1 table); the shipped preset texts for the new categories
    (`relationship`, `delivery`, `boundaries`, `exemplars`, `context`) are
    written in PH3, grounded in [R2]/[R3].
-2. Group skeleton and sequencing — blocked on [R4] ([R3] §5.2 already fixes
-   the persona-side order: identity/relationship first, then boundaries,
-   then temperament, then delivery, then exemplars).
+2. ~~Group skeleton and sequencing~~ — answered by [R4] (adopted in WS3;
+   persona-side order confirmed: identity/relationship, boundaries,
+   temperament, delivery, exemplars).
+7. **Stance floor ([R4] §2.3 structural warning, product decision — open
+   for the user):** if "think for yourself / disagree when you disagree" is
+   a user-selectable quality preset, a user selecting only `warm`/`guarded`
+   silently dilutes the highest-leverage behavior ([R2] §1: opinion
+   alignment moves preference and trust more than personality). Option A:
+   keep it a preset (user freedom; risk of dilution). Option B: make a
+   stance FLOOR fixed core (a one-line "concede the kernel, then part ways
+   once, plainly" rule) with the preset dialing intensity, not existence.
+   Working recommendation: Option B, in PH3.
 3. ~~Builder rules detail + self-preference mitigations~~ — answered by [R5]
    (G1–G15 + §5 mitigations); adopted above.
 4. Does any preset test need a generated INPUT (not just question) when a
