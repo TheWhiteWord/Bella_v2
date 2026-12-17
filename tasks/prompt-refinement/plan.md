@@ -122,8 +122,17 @@ change they pin (per `prompts.yaml` header contract).
     category rollups; no question generation yet (all probes resolve via
     template or fail loudly on `primary`).
 
-- [ ] **PH5 — Question builder role** (spec WS4; [R5] landed — rules G1–G15
-  and the storage design are settled, see spec WS4)
+- [x] **PH5 — Question builder role** — done 2026-12-18, suite green at 420.
+  Builder + validator prompts (v1), K=5 candidates with retry-merge and
+  quarantine, deterministic+model validation, versioned append-only store
+  keyed on composed texts, ensure_questions bypass/create/regenerate-only-
+  affected, `--build-questions`, per-item judging with hard gates and N/A
+  handling, 9-category calibration bank. Remaining non-test evidence: one
+  LIVE `--build-questions` pass (store ships empty; commit the built sets
+  as versioned artifacts) + borderline-item sanity skim of
+  `question_examples.yaml`. Carried for PH6: validator-prompt-version gap
+  (fold VALIDATOR_PROMPT_VERSION into input_hash or store field);
+  thinly-covered category visibility in scores/HTML (NOTES).
   - New role in `evaluation/llm/`: generates 3-5 ATOMIC binary questions per
     category (not one bundled template question) from the category's
     effective texts; per-item context contract (reply-only default,
