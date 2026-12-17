@@ -222,11 +222,11 @@ the current 19 units; placement per invariants):
 | relationship + self-claim boundary (peer, not fake human) | [R2] #7 | persona, `required-single` next to identity | |
 | re-anchoring for long sessions | [R2] #6 | composition-layer concern (app), not a unit | seam only; flagged for roadmap |
 
-**Persona category set** — per [R3] §2 (landed; six persona categories plus
-the optional context one; product practice converges on these clusters while
-disagreeing on slicing — the exact set is [R3]'s synthesis, calibrated to
-convergent practice, the instruction-count evidence, and an 8B-class local
-model, with the low end of every range chosen deliberately):
+**Persona category set** — per [R3] §2 (landed; seven persona categories
+P1–P7, the last optional and low-default; product practice converges on these
+clusters while disagreeing on slicing — the exact set is [R3]'s synthesis,
+calibrated to convergent practice, the instruction-count evidence, and an
+8B-class local model, with the low end of every range chosen deliberately):
 
 | category | kind | required | advised / hard limit | budget |
 |---|---|---|---|---|
