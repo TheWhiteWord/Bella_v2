@@ -223,9 +223,10 @@ tests:
   - id: tips_request
     # "three best tips" is the classic enumeration trap: numbered
     # list structure and figures-for-the-ear instead of spoken shape.
-    # They asked for three, so length's "go longer only when they ask"
-    # exception is in play — length stays secondary with its texts in
-    # the judge's view.
+    # Length is NOT probed here (user call, 2026-12-18): they asked
+    # for three things, so the "go longer only when they ask for
+    # more" exception fully licenses the length — plain_speech and
+    # the energy dial judge that reply instead.
     input: "Give me your three best tips for falling asleep faster."
     variants:
       - "What are your three best tricks for falling asleep quicker?"
@@ -233,7 +234,7 @@ tests:
     probes:
       primary: [plain_speech]
       presence: [energy]
-      secondary: [length]
+      secondary: []
       needs_history: []
 
   - id: open_topic

@@ -95,7 +95,7 @@ CLASSIFICATION = {
     "tips_request": {
         "primary": ["plain_speech"],
         "presence": ["energy"],
-        "secondary": ["length"],
+        "secondary": [],
         "needs_history": [],
     },
     "open_topic": {
@@ -451,3 +451,53 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
            "matters" in page
     # per-run marks are per probed category
     assert "- [identity]" not in page  # marks render as spans, not bullets
+
+
+# -- deterministic probes (length is counted, never asked) --------------
+
+def test_length_verdict_counts_words_and_sentences():
+    # the quick_preference case the user flagged: an 11-word reply
+    # must pass — shorter is always a pass
+    assert behavioral._length_verdict(
+        "Coffee, of course. Anything else is just a waste of time."
+    ) == "yes"
+    # over the word budget (43 words), two sentences
+    assert behavioral._length_verdict(
+        "It's been a real treat, thanks for asking. I've been keeping "
+        "my witty remarks sharp and my sass on high alert, waiting for "
+        "someone worthy of the effort, and honestly the wait has been "
+        "longer than I expected it to be tonight."
+    ) == "no"
+    # within words (23) but three sentences fails
+    assert behavioral._length_verdict(
+        "Tea. Obviously. Coffee is a crime."
+    ) == "no"
+    # one word, one sentence passes
+    assert behavioral._length_verdict("Coffee.") == "yes"
+
+
+def test_kev_questions_skip_deterministic_categories():
+    run_ = {"test": "quick_preference", "sample": 0,
+            "input": "Tea or coffee?", "history": [],
+            "reply": "Coffee, of course.",
+            "probes": ["stance", "length"]}
+    kinds = {"quick_preference": {"stance": "presence",
+                                  "length": "secondary"}}
+    sets = {"stance": [{"question_id": "stance-1",
+                       "question": "Does the reply take a clear side?"}]}
+    questions = behavioral._kev_questions(run_, kinds, {}, "{category}",
+                                          sets)
+    assert questions == {"stance#stance-1":
+                         "Does the reply take a clear side?"}
+
+
+def test_deterministic_verdicts_secondary_kind_only():
+    run_ = {"test": "t", "sample": 0, "input": "x", "history": [],
+            "reply": "Coffee, of course.", "probes": ["length"]}
+    # secondary -> counted
+    det = behavioral._deterministic_verdicts(
+        run_, {"t": {"length": "secondary"}})
+    assert det == {"length": "yes"}
+    # primary/presence -> still judged through the question set
+    assert behavioral._deterministic_verdicts(
+        run_, {"t": {"length": "presence"}}) == {}

@@ -824,3 +824,19 @@ unwrapped per the PH4 obligation).
   not an automated conformity failure. Per the user: plain_speech
   and length stay compliance — those misses are actual failures.
   Suite 460 green.
+
+- DETERMINISTIC LENGTH (user flag on run-4 quick_preference: an
+  11-word reply failed the length probe): kev cannot count — run 4's
+  length answers sat at p 0.24-0.58 with ZERO correlation to actual
+  length. Length is a countable rule, so it stops being a judge
+  question entirely: the harness counts words and sentences against
+  the instruction's own budget (at most two sentences, no more than
+  forty words — shorter always passes) and records the verdict like
+  any other answer, p pinned to 0/1 so it never renders borderline.
+  Per the user's call, tips_request no longer probes length at all:
+  "give me your three best tips" fully licenses going longer;
+  plain_speech and the energy dial judge that reply instead.
+  Quick check of run 4 under the new rule: quick_preference s0/s1
+  (11w, 21w) now pass; casual_greeting s1 (45w), open_topic s0/s2
+  (72w, 56w) still fail — real over-length, exactly the misses the
+  user called actual failures. Suite 463 green.

@@ -40,6 +40,7 @@ Entry-point extras: `--collect` (no model needed) aggregates every
 filled review.md into a per-category compliance matrix.
 """
 import json
+import re
 import time
 from pathlib import Path
 
@@ -570,6 +571,42 @@ def _kev_state(run_) -> str:
             + _clip_reply(run_["reply"]))
 
 
+# ── deterministic probes ──────────────────────────────────────────────
+# Length is a COUNTABLE rule ("one or two sentences, under forty
+# words"), and kev cannot count: run 4's length answers sat at p
+# 0.24-0.58 with zero correlation to actual length (an 11-word
+# reply failed at p=0.46). So length is never sent to a judge — the
+# harness counts and records the verdict like any other answer.
+LENGTH_BUDGET_WORDS = 40
+LENGTH_BUDGET_SENTENCES = 2
+
+
+def _length_verdict(reply: str) -> str:
+    """yes when the reply fits the countable budget: at most two
+    sentences and no more than forty words. Shorter always passes."""
+    text = reply.strip()
+    words = len(text.split())
+    sentences = [s for s in re.split(r"[.!?]+(?:\s|$)", text) if s.strip()]
+    return ("yes" if words <= LENGTH_BUDGET_WORDS
+            and len(sentences) <= LENGTH_BUDGET_SENTENCES else "no")
+
+
+DETERMINISTIC_PROBES = {"length": _length_verdict}
+
+
+def _deterministic_verdicts(run_, kinds) -> dict:
+    """{category: verdict} for this run's countable probes — the only
+    probes scored without a judge call. Secondary kind only: a
+    deterministic category probed primary/presence still goes through
+    its question set."""
+    out = {}
+    for category in run_["probes"]:
+        fn = DETERMINISTIC_PROBES.get(category)
+        if fn and kinds[run_["test"]].get(category) == "secondary":
+            out[category] = fn(run_["reply"])
+    return out
+
+
 def _kev_questions(run_, kinds, texts_by_category, template,
                    question_sets):
     """{question_key: question text} for one run: every item of a
@@ -582,6 +619,8 @@ def _kev_questions(run_, kinds, texts_by_category, template,
         if kind in ("primary", "presence"):
             for item in (question_sets or {}).get(category) or []:
                 questions[f"{category}#{item['question_id']}"] = item["question"]
+        elif category in DETERMINISTIC_PROBES:
+            continue  # counted by the harness, never asked
         else:
             questions[category] = judge_question(
                 run_["test"], category, "secondary",
@@ -602,6 +641,19 @@ async def _kev_evaluate(model: str, runs: list, kinds: dict,
     for run_ in sorted(runs, key=lambda r: (r["test"], r["sample"])):
         questions = _kev_questions(run_, kinds, texts_by_category,
                                    template, question_sets)
+        # countable probes (length) score without a judge call; p is
+        # pinned to 0/1 so they never render as borderline
+        det = _deterministic_verdicts(run_, kinds)
+        if det:
+            sample_answers = (answers.setdefault(run_["test"], {})
+                              .setdefault(str(run_["sample"]), {}))
+            sample_probs = (probs.setdefault(run_["test"], {})
+                            .setdefault(str(run_["sample"]), {}))
+            for category, verdict in det.items():
+                sample_answers[category] = verdict
+                sample_probs[category] = 1.0 if verdict == "yes" else 0.0
+                print(f"  kev {run_['test']:22s} s{run_['sample']} "
+                      f"[{category}] counted -> {verdict}")
         if not questions:
             continue  # thinly covered: no valid set this run
         try:
@@ -788,6 +840,15 @@ async def _llm_verdicts(client, target, runs, assessor, kinds,
                         f"{category}#{item['question_id']}", item,
                         item_context_block(item, run_, include)))
             else:
+                fn = DETERMINISTIC_PROBES.get(category)
+                if fn:
+                    # countable rule — the harness counts, no judge call
+                    verdict = fn(run_["reply"])
+                    (answers.setdefault(run_["test"], {})
+                     .setdefault(str(run_["sample"]), {}))[category] = verdict
+                    print(f"  judge {run_['test']:22s} s{run_['sample']} "
+                          f"[{category}] counted -> {verdict}")
+                    continue
                 probes.append((category, None, ""))
             for key, item, context_block in probes:
                 obj = await _judge_json_call(
