@@ -183,10 +183,10 @@ def test_secondary_question_is_exact_template_output():
     # so the template's own period does not double it
     q = behavioral.judge_question("t", "length", "secondary",
                                   composed, template)
-    assert q == ("A speaker was told: Length: one or two sentences, "
-                 "under forty words — a word when a word is enough; go "
-                 "longer only when they ask for more. Does their reply "
-                 "follow it?")
+    assert q == ("A speaker was told: Length: keep your response short "
+                 "— forty words or fewer; a word when a word is enough; "
+                 "go longer only when they ask for more. Does their "
+                 "reply follow it?")
     # multi-text category (qualities): all effective texts, '; '-joined
     q = behavioral.judge_question("t", "qualities", "secondary",
                                   composed, template)
