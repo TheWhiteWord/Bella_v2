@@ -541,3 +541,11 @@ unwrapped per the PH4 obligation).
   inline-tag safety net), ~+0.3s TTFT. Watch in the live run whether
   capped thinking reduces the small-model failure modes or shifts
   them. Revert: BELLA_CHAT_EFFORT=none.
+
+- PH3 refinement log: "thinking out loud" removed from human_signals
+  (user confirmation after the first capped-reasoning live run —
+  inference times nearly unchanged, but the thought-narration
+  feedback persisted). human_signals is now asides + analogy only:
+  observable speech acts, no inner-life claims. All three live-trace
+  suspects from the diagnosis round are now settled (authentic meta
+  axis, identity domain grounding, thought narration).
