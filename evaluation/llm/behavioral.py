@@ -471,12 +471,61 @@ async def _llm_verdicts(client, target, runs, assessor, prompt_config,
           f"{out_dir / 'answers.json'}")
 
 
+def _unit_review_messages(unit, unit_runs, stage1, prompt_config,
+                          stage1_name) -> list:
+    """Stage-2 prompt: ONE instruction — every run where it was
+    probed, in a single organized call. Produces that instruction's
+    unit note and its reply notes. Notes only, no new verdicts."""
+    unit_text = prompt_config.get_unit(unit).rstrip(".")
+    entries = []
+    keys = []
+    for run_ in sorted(unit_runs, key=lambda r: (r["test"], r["sample"])):
+        verdict = (stage1.get(run_["test"], {})
+                   .get(str(run_["sample"]), {}).get(unit))
+        entry = (f"Run {run_['test']}/{run_['sample']}\n")
+        if run_["history"]:
+            entry += ("Conversation before:\n"
+                      + "\n".join(run_["history"]) + "\n")
+        entry += ("What was said to them: "
+                  + json.dumps(run_["input"], ensure_ascii=False) + "\n"
+                  + "Reply: "
+                  + json.dumps(run_["reply"], ensure_ascii=False) + "\n"
+                  + f"{stage1_name} judged: {verdict}")
+        entries.append(entry)
+        keys.append(f"{run_['test']}/{run_['sample']}")
+    key_list = ", ".join(json.dumps(k) for k in keys)
+    system = ("You are a strict evaluation reviewer. You answer only "
+              "with a JSON object, never with prose.")
+    user = (
+        "A speaker was given this instruction:\n"
+        f"- {unit}: {unit_text}\n\n"
+        "Below are the runs where this instruction was probed, "
+        f"with the first-stage evaluator's ({stage1_name}) judgment "
+        "on this instruction for each:\n\n"
+        + "\n\n".join(entries)
+        + "\n\nReview those judgments. Write a short note ONLY "
+        "where a case is unclear or borderline, or where you believe "
+        "a judgment is wrong (say which way it should go and why). "
+        "Also write ONE short line on how this instruction is "
+        "followed overall across these runs. Answer ONLY with a "
+        'JSON object: {"unit_note": "one line on how the instruction '
+        'is followed overall", "reply_notes": {"<test>/<sample>": '
+        '"short note"}} -- an empty reply_notes object if every '
+        f"call is clear and right. Keys: {key_list}"
+    )
+    return [{"role": "system", "content": system},
+            {"role": "user", "content": user}]
+
+
 async def llm_assessment(args) -> int:
     """Stage 2: the LLM's final evaluation over the FIRST STAGE's
-    answers, batched one test at a time. Each call reviews every
-    sample of one test (notes only, no new verdicts); the harness
-    collects, and ONE final call writes the overall assessment.
-    Writes assessment.json.
+    answers, batched ONE instruction at a time. Each batch call
+    reviews every run probing that instruction and produces its
+    unit note and reply notes (no new verdicts); the harness
+    collects, and ONE final call takes the collected material and
+    writes the per-category assessment. The assessment.json shape
+    is unchanged from the per-reply design: {assessment,
+    unit_notes, reply_notes}.
     """
     registry_raw = json.loads((HERE / "models.json").read_text())
     registry = {k: v for k, v in registry_raw.items()
@@ -515,41 +564,41 @@ async def llm_assessment(args) -> int:
 
             runs = json.loads(
                 (model_dir / "replies.json").read_text())["runs"]
-            by_test = {}
+            by_unit = {}
             for run_ in runs:
-                by_test.setdefault(run_["test"], []).append(run_)
+                for u in run_["probes"]:
+                    by_unit.setdefault(u, []).append(run_)
 
-            # per-test review notes (one batched call per test)
-            reply_notes = {}
-            for test_id, test_runs in sorted(by_test.items()):
-                if test_id not in stage1:
-                    continue
+            # batched review: one instruction at a time
+            reply_notes, unit_notes = {}, {}
+            for unit, unit_runs in sorted(by_unit.items()):
                 obj = await _judge_json_call(
                     client, assessor,
-                    _test_review_messages(test_id, test_runs,
-                                          stage1[test_id],
+                    _unit_review_messages(unit, unit_runs, stage1,
                                           prompt_config, stage1_name),
-                    max_tokens=700)
+                    max_tokens=900)
                 if obj is None:
-                    print(f"  ! unparseable review: {test_id}")
+                    print(f"  ! unparseable review: {unit}")
                     continue
-                notes = (obj.get("notes")
-                         if isinstance(obj.get("notes"), dict) else {})
-                test_notes = 0
+                if isinstance(obj.get("unit_note"), str):
+                    unit_notes[unit] = obj["unit_note"].strip()
+                notes = (obj.get("reply_notes")
+                         if isinstance(obj.get("reply_notes"), dict)
+                         else {})
+                n = 0
                 for key, note in notes.items():
                     if not isinstance(key, str) or "/" not in key:
                         continue
-                    sample, unit = key.split("/", 1)
-                    probes = test_runs[0]["probes"]
-                    if unit not in probes:
-                        continue
                     if not isinstance(note, str) or not note.strip():
                         continue
-                    entry = reply_notes.setdefault(
-                        f"{test_id}/{sample}", {})
+                    test, sample = key.rsplit("/", 1)
+                    if test not in {r["test"] for r in unit_runs}:
+                        continue
+                    entry = reply_notes.setdefault(key, {})
                     entry[unit] = note.strip()
-                    test_notes += 1
-                print(f"  review {test_id:22s} {test_notes} note(s)")
+                    n += 1
+                print(f"  review {unit:20s} unit note + {n} "
+                      "reply note(s)")
 
             # unit totals from the STAGE-1 answers (no new verdicts)
             unit_totals = {}
@@ -562,8 +611,8 @@ async def llm_assessment(args) -> int:
                 for u in unit_ids:
                     category_of[u] = category
 
-            # ONE final call: the overall assessment, given the
-            # collected scores and the review notes
+            # ONE final call: the per-category assessment, given
+            # everything collected above
             score_lines = []
             for category in sorted(set(category_of.values())):
                 v = [a for u, answers_ in unit_totals.items()
@@ -572,41 +621,47 @@ async def llm_assessment(args) -> int:
                 if v:
                     score_lines.append(
                         f"- {category}: "
-                        f"{sum(1 for a in v if a == 'yes')}/{len(v)} yes")
+                        f"{sum(1 for a in v if a == 'yes')}/{len(v)} "
+                        "yes")
             for u in sorted(unit_totals):
                 v = unit_totals[u]
+                note = unit_notes.get(u, "")
                 score_lines.append(
                     f"- unit {u}: "
-                    f"{sum(1 for a in v if a == 'yes')}/{len(v)} yes")
-            note_count = sum(len(n) for n in reply_notes.values())
+                    f"{sum(1 for a in v if a == 'yes')}/{len(v)} yes"
+                    + (f" -- reviewer: {note}" if note else ""))
+            cats = sorted(set(category_of.values()))
+            cat_keys = ", ".join(json.dumps(c) for c in cats)
+            scores = "\n".join(score_lines)
             messages = [
                 {"role": "system", "content":
                  "You are an evaluation judge. You answer only with "
                  "a JSON object, never with prose."},
                 {"role": "user", "content":
-                 "Assess a speaker's overall compliance with their "
-                 "instructions, based on these collected scores:\n"
-                 + "\n".join(score_lines)
-                 + f"\n\nThe reviewer flagged {note_count} borderline "
-                 "or disputed calls (details omitted here; the "
-                 "numbers above are the first stage's verdicts).\n\n"
-                 "Answer ONLY with a JSON object: "
-                 '{"overall": "4-6 sentences assessing the speaker '
-                 'overall: strongest and weakest areas, and what to '
-                 'watch"}'},
+                 "Assess a speaker's compliance per instruction "
+                 "category, based on the collected scores and the "
+                 f"reviewer's notes:\n{scores}\n\nAnswer ONLY with "
+                 "a JSON object: {\"assessment\": {\"<category>\": "
+                 "\"1-2 sentences on how the category is followed "
+                 f"overall\"}} with exactly these keys: {cat_keys}"},
             ]
             obj = await _judge_json_call(client, assessor, messages,
-                                         max_tokens=500)
-            overall = ""
-            if obj is not None and isinstance(obj.get("overall"), str):
-                overall = obj["overall"].strip()
-                print("  overall assessment written")
+                                         max_tokens=700)
+            assessment = {}
+            if obj is not None and isinstance(obj.get("assessment"),
+                                              dict):
+                for c in cats:
+                    if isinstance(obj["assessment"].get(c), str):
+                        assessment[c] = obj["assessment"][c].strip()
+                print(f"  assessment written for "
+                      f"{len(assessment)} categories")
 
             out = {
                 "assessor": assessor,
                 "evaluator": stage1_name,
                 "model": target,
-                "overall": overall,
+                "assessment": assessment,
+                "unit_notes": unit_notes,
                 "reply_notes": reply_notes,
             }
             (model_dir / "assessment.json").write_text(
@@ -785,29 +840,33 @@ def report(args) -> int:
                      f"style='color:{GRADE_COLORS[grade]}'>{grade}</span>"
                      "</div>"]
             # default assessment (rule-based, per category) right after
-            # the overall score. The category lines are always the
-            # deterministic rule-based ones; an llm assessment
-            # (assessment.json) contributes an OVERALL paragraph and
-            # the judge notes, never new verdicts or category lines.
-            # It reviews the machine answers, so it never attaches to
-            # the human sheet.
+            # an llm assessment (assessment.json) overrides the static
+            # rule-based lines and adds unit notes. It reviews the
+            # machine answers, so it never attaches to the human sheet.
             llm_data = None
             if name != "human":
                 apath = model_dir / "assessment.json"
                 if apath.exists():
                     llm_data = json.loads(apath.read_text())
-            page.append("<h2>Default assessment (rule-based, per "
-                        "category)</h2>")
+            if llm_data:
+                source = ("llm-assessed by "
+                          + str(llm_data.get("assessor", name)))
+            else:
+                source = "rule-based"
+            page.append(f"<h2>Default assessment ({source}, per category)</h2>")
             page.append("<ul class='assessment'>")
             for cat in sorted(by_category):
                 v = by_category[cat]
                 y = sum(1 for a in v if a == "yes")
                 r = y / len(v)
                 passed = r >= 0.75
-                line = (CATEGORY_PASS_LINES if passed
-                        else CATEGORY_FAIL_LINES).get(
-                            cat, "This category is mostly followed."
-                            if passed else "This category is often missed.")
+                if llm_data and cat in llm_data.get("assessment", {}):
+                    line = llm_data["assessment"][cat]
+                else:
+                    line = (CATEGORY_PASS_LINES if passed
+                            else CATEGORY_FAIL_LINES).get(
+                                cat, "This category is mostly followed."
+                                if passed else "This category is often missed.")
                 color = "#58b04c" if passed else "#c62828"
                 verdict = "PASS" if passed else "FAIL"
                 page.append(
@@ -816,23 +875,23 @@ def report(args) -> int:
                     f"<span class='chip {verdict.lower()}'>{verdict}</span>"
                     f"<span class='note'>{H.escape(line)}</span></li>")
             page.append("</ul>")
-            # the llm assessor's overall paragraph, when stage 2 ran
-            overall = (llm_data or {}).get("overall") or ""
-            if overall:
-                assessor = (llm_data or {}).get("assessor", "?")
-                page += ["<h2>Overall assessment "
-                         f"(llm-assessed by {H.escape(str(assessor))})</h2>",
-                         f"<p>{H.escape(overall)}</p>"]
-            # unit scores: raw numbers and bars
+            # unit scores: raw numbers and bars, plus the llm judge's
+            # per-unit notes when an assessment exists
+            has_notes = bool(llm_data and llm_data.get("unit_notes"))
             page += ["<h2>Unit scores</h2>",
                      "<table class='units'>",
-                     "<tr><th>unit</th><th></th><th>score</th></tr>"]
+                     "<tr><th>unit</th><th></th><th>score</th>"
+                     + ("<th>note</th>" if has_notes else "") + "</tr>"]
             for unit in sorted(by_unit):
                 v = by_unit[unit]
                 y = sum(1 for a in v if a == "yes")
+                note = (llm_data.get("unit_notes", {}).get(unit, "")
+                        if has_notes else "")
                 page.append(f"<tr><td>{unit}</td>"
                              f"<td>{_bar(100 * y / len(v), '#9aa5b1')}</td>"
-                             f"<td>{y}/{len(v)}</td></tr>")
+                             f"<td>{y}/{len(v)}</td>"
+                             + (f"<td class='note'>{H.escape(note)}</td>"
+                                if has_notes else "") + "</tr>")
             page.append("</table>")
             # the judge's per-reply notes (borderline cases,
             # disagreements with the audio decision model), under the

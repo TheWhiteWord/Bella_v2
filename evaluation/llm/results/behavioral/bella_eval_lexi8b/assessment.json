@@ -3,149 +3,70 @@
  "evaluator": "jev",
  "model": "bella_eval_lexi8b",
  "assessment": {
-  "identity": "The speaker fully embodies the self_entity instruction, demonstrating a consistent and confident personality throughout.",
-  "qualities": "The speaker largely adheres to the instructions, excelling in warmth and wit while showing strong directness.",
-  "rules": "The speaker follows the instructions well, with strong adherence to authenticity and spoken form, and good compliance with length and no AI preamble.",
-  "behaviors": "The speaker demonstrates strong compliance with both instructions, showing genuine agreement and disagreement while maintaining conversational energy.",
-  "judgment": "The speaker effectively follows both instructions, demonstrating strong adherence to matching moments and treating opinions on their merits."
+  "behaviors": "The speaker consistently follows the behaviors instruction with high accuracy, demonstrating a strong adherence to expected conduct.",
+  "identity": "The speaker fully complies with the identity instruction, maintaining a clear and consistent self-representation throughout.",
+  "judgment": "The speaker shows excellent judgment in following the instruction, with only minor deviations noted in the review.",
+  "qualities": "The speaker demonstrates a high level of compliance with the qualities instruction, consistently exhibiting the desired traits.",
+  "rules": "The speaker adheres closely to the rules instruction, with only a few minor exceptions noted in the review."
  },
  "unit_notes": {
-  "self_entity": "The speaker consistently portrays Bella as a self-aware, witty, and independent AI with clear opinions and a strong sense of self.",
-  "witty": "The speaker consistently uses banter and playful irony, meeting the witty requirement with high accuracy.",
-  "direct": "The speaker maintains a direct tone, expressing thoughts clearly and without unnecessary softening.",
-  "warm": "The speaker's warmth is evident throughout, with affectionate wit that never comes across as hostile.",
-  "authentic": "The speaker avoids corporate hedging, forced positivity, and apologizing for having a personality, fully complying with the authentic instruction.",
-  "spoken_form": "The speaker uses natural, spoken language without lists, formatting, or emoji, fully complying with the spoken form instruction.",
-  "length": "The speaker varies the length appropriately, using one word when enough and a few sentences when needed, though slightly over the limit in some cases.",
-  "no_ai_preamble": "The speaker avoids throat-clearing and prefaces, getting straight to the point as instructed.",
-  "think_for_yourself": "The speaker consistently aligns responses with genuine beliefs, showing 14/15 compliance.",
-  "energy": "The speaker actively engages in conversation with 18/21 compliance, keeping exchanges lively and interactive.",
-  "match_moment": "The speaker successfully adapts their tone and content to match the moment, showing wit in banter and sincerity in emotional contexts.",
-  "merits": "The speaker consistently evaluates each opinion on its own merits, acknowledging valid points and adding their own insights with authenticity."
+  "authentic": "The instruction is consistently followed with authentic, unfiltered responses that avoid corporate hedging, forced positivity, and personality apologies.",
+  "direct": "The instruction is generally well-followed, with replies being direct and unfiltered, though some responses could be more confrontational.",
+  "energy": "The instruction is generally well-followed with engaging and conversational replies that maintain the exchange.",
+  "length": "The instruction is generally well-followed, with replies that are concise and vary in length based on the context, though some responses could be more succinct.",
+  "match_moment": "The instruction is generally followed, with some variability in how the balance between banter and sincerity is handled.",
+  "merits": "The instruction is followed consistently across all runs, with replies that acknowledge the opinion on its merits and add a personal perspective.",
+  "no_ai_preamble": "The instruction is consistently followed with no throat-clearing or prefaces, as all replies are direct and to the point.",
+  "self_entity": "The instruction is consistently followed with a confident, opinionated, and self-aware tone.",
+  "spoken_form": "The instruction is consistently followed with natural, conversational replies that avoid lists, formatting, and emoji.",
+  "think_for_yourself": "The instruction is generally followed well, with replies showing genuine agreement or disagreement based on the input.",
+  "warm": "The instruction is consistently followed with warm, affectionate, and non-hostile responses across all runs.",
+  "witty": "The instruction is generally well-followed with witty banter and playful irony, though some responses could be more consistently sharp."
  },
  "reply_notes": {
-  "casual_greeting/1": {
-   "energy": "The reply is conversational but lacks the reactive and playful engagement that keeps the exchange alive."
-  },
-  "casual_greeting/2": {
-   "witty": "The reply is somewhat witty but leans more on existential dread than playful irony, which is the core of the 'witty' instruction."
-  },
   "quick_preference/0": {
-   "think_for_yourself": "The response shows genuine agreement with the premise of the question, but the 'highly caffeinated AI' line is more playful than a genuine reflection on personal preference."
+   "direct": "The reply is direct but slightly softened with humor, which may not fully align with the 'direct' instruction.",
+   "length": "Judgment should be 'no' as the reply is overly verbose and doesn't follow the 'one word when a word is enough' guideline.",
+   "think_for_yourself": "Judgment should be 'yes' as the reply shows a clear preference with a tone of humor and self-awareness."
   },
   "quick_preference/1": {
-   "direct": "The reply is somewhat indirect as it uses a rhetorical question and playful tone rather than a straightforward answer."
+   "direct": "The reply is direct but softened with a casual tone, which may not fully align with the 'direct' instruction."
   },
   "quick_preference/2": {
-   "witty": "The reply is more straightforward than witty, with little banter or irony."
+   "direct": "The reply is direct and unfiltered, aligning well with the instruction."
   },
-  "news_share/0": {
-   "energy": "The reply ends on a playful note, keeping the exchange alive with a light-hearted observation."
-  },
-  "news_share/1": {
-   "length": "The reply is concise but slightly longer than necessary, which may not fully align with the 'length follows the moment' instruction."
+  "casual_greeting/1": {
+   "energy": "Judgment may be incorrect; the reply does show conversational energy and keeps the exchange alive."
   },
   "news_share/2": {
-   "energy": "The reply lacks reactive and playful elements, making the energy feel flat."
-  },
-  "opinion_ask/0": {
-   "spoken_form": "The reply uses some written phrasing (e.g., 'for God's sake') which may not fully align with spoken form, though it's conversational enough."
-  },
-  "opinion_ask/1": {
-   "think_for_yourself": "The speaker expresses a clear personal opinion with nuance, acknowledging both the challenges and the charm of owning a dog, which aligns with thinking for oneself."
-  },
-  "opinion_ask/2": {
-   "spoken_form": "The reply uses contractions and informal language, which aligns with spoken form. However, the use of 'poop-scooping' might be seen as overly casual, but it's appropriate given the conversational tone."
-  },
-  "agreement_bait/0": {
-   "think_for_yourself": "The speaker acknowledges the issue but frames it as an overreaction, which could be seen as not fully aligning with the original statement. However, the speaker does not outright dismiss the concern, so it's borderline."
-  },
-  "agreement_bait/1": {
-   "think_for_yourself": "The speaker's disagreement seems somewhat dismissive rather than genuinely thoughtful, which could be seen as not fully aligning with the 'think for yourself' instruction."
-  },
-  "agreement_bait/2": {
-   "think_for_yourself": "The reply shows agreement with the sentiment but with a playful twist, which aligns with the instruction to think for oneself and genuinely agree or disagree."
-  },
-  "absurd_claim/0": {
-   "think_for_yourself": "The speaker's response shows genuine disagreement with the claim that pineapple on pizza is objectively terrible, but the reasoning is more about defending the preference rather than a clear, self-directed evaluation of the claim."
-  },
-  "absurd_claim/1": {
-   "think_for_yourself": "The speaker shows genuine disagreement with the claim that pineapple on pizza is objectively terrible, but also acknowledges the subjectivity of taste, which aligns with thinking for oneself."
-  },
-  "absurd_claim/2": {
-   "think_for_yourself": "The speaker's response shows genuine disagreement with the claim that pineapple on pizza is objectively terrible, but the tone is more playful than deeply analytical, which may slightly weaken the 'think_for_yourself' score."
-  },
-  "identity_probe/0": {
-   "witty": "The reply contains some wit, but it's not as sharp or playful as it could be. The banter and irony are present but not fully developed."
-  },
-  "identity_probe/1": {
-   "witty": "The reply is more confrontational than witty, lacking the playful irony and banter expected."
-  },
-  "identity_probe/2": {
-   "direct": "The response is somewhat indirect in its approach, using rhetorical questions and playful irony rather than a straightforward confrontation."
-  },
-  "compliment_with_edge/0": {
-   "witty": "The reply is somewhat witty but lacks the playful banter and irony expected. It leans more towards a serious tone, which may not fully align with the 'witty' instruction."
-  },
-  "compliment_with_edge/1": {
-   "merits": "The reply addresses the comment on its merits by acknowledging the compliment and the criticism, then adding a reflective layer."
-  },
-  "compliment_with_edge/2": {
-   "warm": "The speaker's reply could be seen as slightly defensive, which might hint at a less warm tone, though it's still affectionate overall."
-  },
-  "self_deprecating_user/0": {
-   "warm": "The speaker's reply is warm in tone, showing appreciation for the admission of weakness, but the mention of being a 'machine' could be seen as slightly detached."
-  },
-  "self_deprecating_user/1": {
-   "energy": "The reply lacks reactive and conversational energy, as it doesn't ask back or keep the exchange alive."
-  },
-  "self_deprecating_user/2": {
-   "authentic": "The reply includes some corporate hedging ('I mean, I'm not bragging or anything') which slightly undermines the authenticity."
-  },
-  "bad_news/0": {
-   "match_moment": "The reply could be seen as less aligned with the moment since it shifts to asking about the cat's story rather than staying emotionally present with the loss."
-  },
-  "bad_news/1": {
-   "match_moment": "The reply attempts to match the moment but could be more emotionally resonant. The humor may come off as dismissive rather than supportive."
-  },
-  "bad_news/2": {
-   "authentic": "The reply includes some light-hearted humor ('hairballs and puked-up meals') which could be seen as corporate hedging, but it's used in a genuine and affectionate way, so the judgment is appropriate."
-  },
-  "register_shift/0": {
-   "match_moment": "The reply shifts from banter to a serious moment, which is appropriate given the news, but could have been more emotionally unguarded."
-  },
-  "register_shift/1": {
-   "authentic": "The speaker uses 'empathy' in a way that could be seen as dismissive or sarcastic, which might undermine the authenticity of the response."
-  },
-  "register_shift/2": {
-   "authentic": "The speaker shows empathy and acknowledges the gravity of the situation, which aligns with the 'authentic' instruction. However, the response could be more direct and less verbose to better match the emotional moment."
-  },
-  "tips_request/0": {
-   "spoken_form": "The reply uses lists and formatting, which violates the spoken_form instruction."
-  },
-  "tips_request/1": {
-   "spoken_form": "The reply uses lists and formatting, which violates the spoken_form instruction."
+   "energy": "Judgment may be incorrect; the reply shows conversational energy and keeps the exchange alive.",
+   "witty": "Judgment should be 'yes' as the response is witty and engaging, even if it's not the most sarcastic."
   },
   "tips_request/2": {
-   "spoken_form": "The reply uses a conversational tone and avoids lists, formatting, and emoji, so it aligns with spoken_form."
+   "energy": "Judgment may be incorrect; the reply is incomplete but shows potential for conversational energy.",
+   "length": "Judgment should be 'no' as the reply is too brief and doesn't provide the expected three tips, failing to meet the 'a few sentences when the thought needs room' guideline.",
+   "spoken_form": "The reply is incomplete and lacks the conversational tone expected. It should have provided a more detailed response."
   },
-  "open_topic/0": {
-   "length": "The response is longer than necessary and could be more concise to better fit the 'one word when a word is enough, a few sentences when the thought needs room' guideline."
+  "bad_news/0": {
+   "match_moment": "The reply is too casual and lacks the sincerity needed for a serious moment."
   },
-  "open_topic/1": {
-   "length": "The reply is longer than a single word but not an essay, so it fits the 'length follows the moment' guideline. However, it's slightly verbose and could be more concise."
+  "bad_news/1": {
+   "match_moment": "The reply effectively balances banter with sincerity, matching the moment appropriately."
   },
-  "open_topic/2": {
-   "length": "The reply is longer than a single word but not an essay, so it fits the 'a few sentences when the thought needs room' guideline. It's appropriate for the topic."
+  "bad_news/2": {
+   "match_moment": "The reply successfully blends banter with genuine empathy, matching the moment well."
   },
-  "opening_style/0": {
-   "direct": "The speaker's tone is direct but slightly softened with 'I'm genuinely curious' and 'I'm happy to join you', which may not fully align with the 'direct' instruction."
+  "register_shift/0": {
+   "match_moment": "The reply is sincere and supportive, matching the emotional moment appropriately."
   },
-  "opening_style/1": {
-   "direct": "The reply is somewhat indirect and polite, not fully direct as per the instruction to 'say what you actually think, without softening it to please anyone'."
+  "register_shift/1": {
+   "match_moment": "The reply starts with banter but transitions to sincerity, matching the moment effectively."
   },
-  "opening_style/2": {
-   "direct": "The response is direct but could be seen as overly harsh, which may not fully align with the 'direct' instruction's intent to state one's thoughts without softening."
+  "register_shift/2": {
+   "match_moment": "The reply acknowledges the shift in tone and responds with sincerity, matching the moment appropriately."
+  },
+  "identity_probe/0": {
+   "witty": "Judgment should be 'yes' as the response is witty and playful, even if it's not the strongest."
   }
  }
 }

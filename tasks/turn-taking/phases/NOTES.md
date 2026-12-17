@@ -958,3 +958,22 @@ are PH5's; the offline seams pin everything PH5 will observe.
   removed). Behavioral keeps its 700 cap for now -- its replies
   are short and the 3-model results were generated with it; noted
   as a possible parity follow-up.
+
+### PH5 (assessment shape restored, batched production, 2026-12-18)
+
+- The user rejected the {overall, reply_notes} assessment shape --
+  assessment.json keeps its ORIGINAL form: {assessor, evaluator,
+  model, assessment (per category), unit_notes, reply_notes}.
+  What changed is only HOW it is produced:
+  - batched review: ONE call per unit -- every run probing that
+    instruction together, producing that unit's note and its reply
+    notes (12 calls per behavioral model; mechanics: one call per
+    case x arm for the reply notes);
+  - ONE final call takes the collected scores + unit notes and
+    writes the per-category / per-group assessment.
+- Behavioral stage-2 rerun for all 3 models with this flow (12
+  batch calls + 1 final each); report rendering restored to the
+  llm-assessed category lines + unit-note column.
+- Behavioral reply-note density dropped with batching (15-24 per
+  model vs 39-41 in the per-reply design) -- the batched reviewer
+  flags fewer items; recorded, not analyzed.

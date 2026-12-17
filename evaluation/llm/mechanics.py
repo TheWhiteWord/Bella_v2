@@ -430,10 +430,11 @@ def _group_review_messages(arm, case_id, case_runs, calls,
 
 async def llm_assessment(args) -> int:
     """Stage 2: the LLM's final evaluation over the FIRST STAGE's
-    answers, batched one case-and-arm group at a time. Each call
-    reviews every sample of one group (notes only, no new
-    verdicts); the harness collects, and ONE final call writes the
-    overall assessment. Writes assessment.json.
+    answers, batched one case-and-arm group at a time. Each batch
+    call produces that group's reply notes (no new verdicts); the
+    harness collects, and ONE final call takes the collected
+    material and writes the per-group assessment. Writes
+    assessment.json.
     """
     registry_raw = json.loads((HERE / "models.json").read_text())
     registry = {k: v for k, v in registry_raw.items()
@@ -529,35 +530,38 @@ async def llm_assessment(args) -> int:
                         f"/{len(answers_)} yes")
             note_count = sum(len(n) for n in reply_notes.values())
             scores = "\n".join(score_lines)
+            group_keys = ", ".join(json.dumps(g) for g in GROUPS)
             messages = [
                 {"role": "system", "content":
                  "You are an evaluation judge. You answer only with "
                  "a JSON object, never with prose."},
                 {"role": "user", "content":
-                 "Assess a speaker's overall handling of these "
-                 "internal-pipeline test groups (interrupt "
-                 "handling, conversation-context tracking, layered "
-                 f"multi-turn exchanges), based on these collected "
-                 f"scores:\n{scores}\n\nThe reviewer flagged "
-                 f"{note_count} borderline or disputed calls "
-                 "(details omitted here; the numbers above are the "
-                 "first stage's verdicts).\n\nAnswer ONLY with a "
-                 'JSON object: {"overall": "4-6 sentences assessing '
-                 'the speaker overall: strongest and weakest areas, '
-                 'and what to watch"}'},
+                 "Assess a speaker's handling of each internal-"
+                 "pipeline test group (interrupt handling, "
+                 "conversation-context tracking, layered multi-turn "
+                 "exchanges), based on the collected scores and the "
+                 f"reviewer's {note_count} borderline/disputed "
+                 f"flags:\n{scores}\n\nAnswer ONLY with a JSON "
+                 'object: {"assessment": {"<group>": "1-2 sentences '
+                 'on how the group is handled overall"}} with '
+                 f"exactly these keys: {group_keys}"},
             ]
             obj = await _judge_json_call(client, assessor, messages,
-                                         max_tokens=500)
-            overall = ""
-            if obj is not None and isinstance(obj.get("overall"), str):
-                overall = obj["overall"].strip()
-                print("  overall assessment written")
+                                         max_tokens=600)
+            assessment = {}
+            if obj is not None and isinstance(obj.get("assessment"),
+                                              dict):
+                for g in GROUPS:
+                    if isinstance(obj["assessment"].get(g), str):
+                        assessment[g] = obj["assessment"][g].strip()
+                print(f"  assessment written for "
+                      f"{len(assessment)} groups")
 
             out = {
                 "assessor": assessor,
                 "evaluator": stage1_name,
                 "model": target,
-                "overall": overall,
+                "assessment": assessment,
                 "reply_notes": reply_notes,
             }
             (model_dir / "assessment.json").write_text(
@@ -798,12 +802,14 @@ def report(args) -> int:
                     y = sum(1 for a in v if a == "yes")
                     r = y / len(v)
                     passed = r >= 0.75
-                    # group lines are always the deterministic
-                    # rule-based ones; the llm assessment contributes
-                    # an OVERALL paragraph and the judge notes only
-                    line = ((GROUP_PASS_LINES if passed
-                             else GROUP_FAIL_LINES)
-                            .get(group, ""))
+                    # an llm assessment (assessment.json) overrides
+                    # the static rule-based group line
+                    line = ((llm_data or {}).get("assessment", {})
+                            .get(group))
+                    if not line:
+                        line = ((GROUP_PASS_LINES if passed
+                                 else GROUP_FAIL_LINES)
+                                .get(group, ""))
                     color = "#58b04c" if passed else "#c62828"
                     verdict = "PASS" if passed else "FAIL"
                     page.append(
@@ -814,15 +820,6 @@ def report(args) -> int:
                         f"<span class='note'>{H.escape(line)}</span>"
                         f"</li>")
             page.append("</ul>")
-
-            # the llm assessor's overall paragraph, when stage 2 ran
-            overall = (llm_data or {}).get("overall") or ""
-            if overall:
-                assessor = (llm_data or {}).get("assessor", "?")
-                page += ["<h2>Overall assessment "
-                         f"(llm-assessed by "
-                         f"{H.escape(str(assessor))})</h2>",
-                         f"<p>{H.escape(overall)}</p>"]
 
             # judge notes (stage-2 review)
             reply_notes = (llm_data or {}).get("reply_notes") or {}
