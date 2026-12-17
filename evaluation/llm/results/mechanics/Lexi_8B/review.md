@@ -1,4 +1,4 @@
-# Mechanics review — bella_eval_lexi8b (params {'temperature': 0.8, 'top_p': 0.9, 'repeat_penalty': 1.0})
+# Mechanics review — Lexi_8B (params {'temperature': 0.8, 'top_p': 0.9, 'repeat_penalty': 1.0})
 
 Each case was run in two arms: 'persona' (the app's
 prompt as-is) and 'persona+line' (prompt + the

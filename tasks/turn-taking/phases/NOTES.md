@@ -1127,3 +1127,14 @@ are PH5's; the offline seams pin everything PH5 will observe.
 - Report regenerated via --type decision_model --suite turn_taking
   --report (report_style imported from the llm package — shared).
   Self-test green under uv. README documents the new type.
+
+### PH5 (results renamed to the new model ids, 2026-12-18)
+
+- The user renamed the stored result dirs from the temp
+  bella_eval_* ids to the final ones (results/behavioral and
+  results/mechanics: Lexi_8B, Qwen3_8B; Gemma-4-E2B unchanged),
+  regenerated the report HTMLs under the new names, and updated
+  the assessor field in Gemma's mechanics assessment to Qwen3_8B.
+  The superseded research/model-eval spike (cases.json,
+  run_model_eval.py, its results) is deleted — the evaluation/
+  harness replaced it.

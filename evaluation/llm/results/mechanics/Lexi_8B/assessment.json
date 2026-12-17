@@ -1,7 +1,7 @@
 {
- "assessor": "bella_eval_qwen3_8b",
+ "assessor": "Qwen3_8B",
  "evaluator": "jev",
- "model": "bella_eval_lexi8b",
+ "model": "Lexi_8B",
  "assessment": {
   "interrupt": "The interrupt handling shows strong performance with a high score, but some borderline flags suggest areas for improvement.",
   "context": "The conversation-context tracking has moderate performance, with several disputed flags indicating potential inconsistencies.",

@@ -1,5 +1,5 @@
 {
- "assessor": "bella_eval_qwen3_8b",
+ "assessor": "Qwen3_8B",
  "evaluator": "jev",
  "model": "Gemma-4-E2B",
  "assessment": {

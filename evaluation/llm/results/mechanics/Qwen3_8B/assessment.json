@@ -1,7 +1,7 @@
 {
- "assessor": "bella_eval_qwen3_8b",
+ "assessor": "Qwen3_8B",
  "evaluator": "jev",
- "model": "bella_eval_qwen3_8b",
+ "model": "Qwen3_8B",
  "assessment": {
   "interrupt": "The interrupt handling is mostly effective, with a high score indicating strong performance in managing interruptions.",
   "context": "The conversation-context tracking shows room for improvement, as the score is below average and indicates some inconsistencies.",

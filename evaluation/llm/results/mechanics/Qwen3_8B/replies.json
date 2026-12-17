@@ -1,5 +1,5 @@
 {
- "model": "bella_eval_qwen3_8b",
+ "model": "Qwen3_8B",
  "params": {
   "temperature": 0.6,
   "top_p": 0.95,

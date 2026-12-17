@@ -1,4 +1,4 @@
-# Mechanics review — bella_eval_qwen3_8b (params {'temperature': 0.6, 'top_p': 0.95, 'top_k': 20, 'min_p': 0.0, 'repeat_penalty': 1.0})
+# Mechanics review — Qwen3_8B (params {'temperature': 0.6, 'top_p': 0.95, 'top_k': 20, 'min_p': 0.0, 'repeat_penalty': 1.0})
 
 Each case was run in two arms: 'persona' (the app's
 prompt as-is) and 'persona+line' (prompt + the

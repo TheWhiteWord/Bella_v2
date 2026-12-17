@@ -1,5 +1,5 @@
 {
- "model": "bella_eval_lexi8b",
+ "model": "Lexi_8B",
  "params": {
   "temperature": 0.8,
   "top_p": 0.9,
