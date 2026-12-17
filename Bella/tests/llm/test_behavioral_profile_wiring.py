@@ -1,13 +1,16 @@
-"""Offline tests for the evaluation-side profile wiring (PH4TSK2).
+"""Offline tests for the evaluation-side profile wiring (PH4TSK2,
+unwrapped in PH5TSK2).
 
 behavioral.py renders Jev-stage replies with the ACTIVE PROFILE's
 TTS model/voice (None keeps the .env default), validates the profile
 voice at run start when the Jev stage is selected (before any
 generation), and records the active profile name in replies.json.
-All endpoint surfaces (generation, TTS POST, validate_tts) are
-mocked — offline only. A full run() still raises on primary probes
-(the PH5 gate, by design); these tests assert the profile wiring
-happens before that raise and that replies.json is already written.
+All endpoint surfaces (generation, TTS POST, validate_tts, question
+ensure) are mocked — offline only. Since PH5TSK2 primary probes
+resolve from a (mocked) question store, run() completes: these tests
+assert full runs — replies.json + review.md written, validate_tts
+called before any generation, question sets ensured before any
+generation.
 """
 import io
 import json
@@ -118,11 +121,23 @@ class _RunArgs:
     llm_assessor = "self"
 
 
+def _fixture_items(category, n=3):
+    return [{"question_id": f"{category}-{i}",
+             "category": category, "behavior": f"behavior {i}",
+             "question": f"Does the reply show behavior number {i} "
+                         f"of the {category} category clearly?",
+             "type": "binary", "context": "none",
+             "polarity": "yes_good", "hard": i == 2}
+            for i in range(1, n + 1)]
+
+
 def _mock_run_environment(tmp_path, monkeypatch, first_stage):
-    """Mock generation + results dir; patch validate_tts with a
-    recorder that notes how many generations happened so far. A full
-    run() then raises the PH5 primary-probe error at review build
-    (by design) — after replies.json is written."""
+    """Mock generation, the results dir, and the question-set
+    ensure/resolve path (PH5: primary probes resolve from a store --
+    here a fixture), and patch validate_tts with a recorder that
+    notes how many generations happened so far. A full run() then
+    completes: replies.json + review.md written, all primary probes
+    rendered as per-item questions."""
     generations = []
 
     async def fake_generation(client, model, persona, turn_messages, params):
@@ -132,6 +147,20 @@ def _mock_run_environment(tmp_path, monkeypatch, first_stage):
     monkeypatch.setattr(behavioral, "one_generation", fake_generation)
     results = tmp_path / "results" / "behavioral"
     monkeypatch.setattr(behavioral, "RESULTS_DIR", results)
+
+    # PH5: a bypassing ensure + fixture question sets (the store is
+    # exercised end-to-end in test_question_integration.py)
+    async def fake_ensure(primary_composed, client, args):
+        return {c: {"status": "bypass", "input_hash": "fixture",
+                    "n_items": 3}
+                for c in primary_composed}
+
+    monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)
+
+    def fake_resolve(categories, texts_by_category, args=None):
+        return {c: _fixture_items(c) for c in categories}
+
+    monkeypatch.setattr(behavioral, "resolve_question_sets", fake_resolve)
 
     validate_seen = []
 
@@ -150,12 +179,19 @@ async def test_run_validates_profile_tts_before_generation_when_jev_stage(
         tmp_path, monkeypatch):
     args, validate_seen, results, generations = _mock_run_environment(
         tmp_path, monkeypatch, "jev")
-    # primary probes raise until PH5 — the wiring runs before that
-    with pytest.raises(RuntimeError) as excinfo:
-        await behavioral.run("Qwen3_8B", args)
-    assert "PH5" in str(excinfo.value)
-    assert generations  # generation happened (then the sheet build raised)
+    # the Jev stage itself is endpoint-bound; record it was reached
+    # (after generation) rather than calling the real thing
+    jev_calls = []
+
+    async def fake_jev(*a, **kw):
+        jev_calls.append(len(generations))
+
+    monkeypatch.setattr(behavioral, "_jev_evaluate", fake_jev)
+    summary = await behavioral.run("Qwen3_8B", args)
+    assert summary["generations"] > 0        # the run completed
+    assert jev_calls == [len(generations)]   # jev stage reached, after gen
     assert validate_seen == [0]  # validated BEFORE any generation
+    assert (results / "Qwen3_8B" / "review.md").exists()
 
 
 @pytest.mark.asyncio
@@ -163,8 +199,16 @@ async def test_run_does_not_validate_tts_without_jev_stage(
         tmp_path, monkeypatch):
     args, validate_seen, results, generations = _mock_run_environment(
         tmp_path, monkeypatch, "llm")
-    with pytest.raises(RuntimeError):
-        await behavioral.run("Qwen3_8B", args)
+    # the llm stage-1 is endpoint-bound; record it was reached
+    llm_calls = []
+
+    async def fake_llm(*a, **kw):
+        llm_calls.append(1)
+
+    monkeypatch.setattr(behavioral, "_llm_verdicts", fake_llm)
+    summary = await behavioral.run("Qwen3_8B", args)
+    assert summary["generations"] > 0        # the run completed
+    assert llm_calls == [1]                  # llm stage reached, no TTS
     assert validate_seen == []  # no TTS render planned -> no validation
 
 
@@ -173,11 +217,20 @@ async def test_run_records_active_profile_name_in_replies(
         tmp_path, monkeypatch):
     args, validate_seen, results, generations = _mock_run_environment(
         tmp_path, monkeypatch, "none")
-    with pytest.raises(RuntimeError):
-        await behavioral.run("Qwen3_8B", args)
+    summary = await behavioral.run("Qwen3_8B", args)
+    assert summary["generations"] > 0
     doc = json.loads((results / "Qwen3_8B" / "replies.json").read_text())
     assert doc["model"] == "Qwen3_8B"
     assert doc["profile"] == "bella"  # the shipped active profile
+    # PH5: question-set provenance in the run header
+    assert doc["questions"]["builder_model"] == behavioral.builder_model_id()
+    identity = doc["questions"]["categories"]["identity"]
+    assert identity["status"] == "bypass"
+    assert len(identity["items"]) == 3
     n_tests = len(behavioral.load_cases()["tests"])
     assert len(doc["runs"]) == n_tests  # 1 sample each, mocked replies
     assert doc["runs"][0]["reply"] == "A scripted reply."
+    # the review sheet renders primary probes per item (category#id)
+    review = (results / "Qwen3_8B" / "review.md").read_text()
+    assert "- [identity#identity-1] " in review
+    assert "thinly covered" not in review  # all primaries resolved

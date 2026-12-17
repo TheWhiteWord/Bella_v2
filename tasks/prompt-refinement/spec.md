@@ -297,7 +297,7 @@ regrouped by function, not content):
 |---|---|---|
 | 1 | Identity | who she is + the relationship/self-claim boundary (one required unit) |
 | 2 | Stance & temperament | the persona dials + the disagreement/stance policy (`match_moment`, `merits` move here) |
-| 3 | Voice & delivery | plain speech, register structure, spoken form (incl. data-for-the-ear), variation, human texture, show-don't-tell |
+| 3 | Voice & delivery | plain speech, register structure, spoken form (incl. data-for-the-ear), variation, human texture, show-don't-tell, authentic (no corporate hedging, no forced positivity) |
 | 4 | Engagement & length | length default + escape hatch, react-then-inform, one question at the end, acknowledgment policy, no formulaic openings |
 | 5 | Boundaries | the never-rules (no AI meta-talk, no human claims, scope/dead-ends) |
 | 6 | Calibration (optional, 0–1 line) | effort-match line; at most ONE closing reminder of the single most-lost rule — never a restatement of the prompt (trailing reminders help one constraint, backfire under stacking) |

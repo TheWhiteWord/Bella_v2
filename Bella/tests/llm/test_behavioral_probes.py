@@ -5,9 +5,11 @@ needs_history); behavioral.py resolves probes against the ACTIVE
 PROFILE's composed categories. These tests pin: the authoritative
 probe classification (PH4 phase file, decision 1) matches the cases
 file exactly; the secondary question build (texts joined '; ',
-trailing periods rstripped); the loud PH5 pointer for primary
-probes; the case-load error for probed categories the active profile
-does not compose; and profile variation (a preset dropped from a
+trailing periods rstripped); the primary question build (one item of
+the category's question set, with its declared context block — and
+the loud store error when no item is at hand); the case-load
+error for probed categories the active profile does not
+compose; and profile variation (a preset dropped from a
 category keeps it probed, a catalog without a probed persona
 category errors loudly). The final smoke test exercises the
 per-category rollup flows (collect/report) over synthetic stored
@@ -151,7 +153,36 @@ def test_secondary_question_is_exact_template_output():
         assert text.rstrip(".") in q
 
 
-def test_primary_probe_raises_ph5_pointer():
+def test_primary_probe_item_question_and_context_block():
+    composed = _composed()
+    template = _template()
+    item = {"question_id": "identity-1", "category": "identity",
+            "behavior": "self-concept", "type": "binary",
+            "question": "Does the reply speak as its own person with "
+                        "opinions?",
+            "context": "none", "polarity": "yes_good", "hard": False}
+    # the item's question, verbatim — the same text every judge gets
+    q = behavioral.judge_question("casual_greeting", "identity",
+                                  "primary", composed, template, item=item)
+    assert q == item["question"]
+    # the context block rides along for machine judges on
+    # needs_history probes, scoped by the item's context field
+    run_ = {"input": "What do you think?",
+            "history": ["You: earlier turn", "Bella: earlier reply"]}
+    block = behavioral.item_context_block(
+        {"context": "last_user_turn"}, run_, include=True)
+    assert "What do you think?" in block
+    block = behavioral.item_context_block(
+        {"context": "full_dialogue"}, run_, include=True)
+    assert "earlier turn" in block and "What do you think?" not in block
+    # reply-only default: no block, and none when not needs_history
+    assert behavioral.item_context_block({"context": "none"}, run_,
+                                         include=True) == ""
+    assert behavioral.item_context_block({"context": "full_dialogue"},
+                                         run_, include=False) == ""
+
+
+def test_primary_probe_without_a_set_raises_the_store_error():
     composed = _composed()
     template = _template()
     with pytest.raises(RuntimeError) as excinfo:
@@ -160,7 +191,9 @@ def test_primary_probe_raises_ph5_pointer():
     message = str(excinfo.value)
     assert "casual_greeting" in message
     assert "identity" in message
-    assert "PH5" in message
+    # the PH5 pointer names the store path and the curation flag
+    assert "question_sets" in message
+    assert "--build-questions" in message
 
 
 def test_absent_category_probe_raises_at_case_load():
@@ -300,7 +333,7 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
         {"model": "test-model", "params": {}, "runs": runs}))
 
     # a filled review sheet (human ground truth): identity yes,
-    # qualities no, the rest left blank
+    # qualities no, length na (never scored as failure), rest blank
     lines = ["# Behavioral review — test-model", "",
              f"## {test['id']}", "### sample 0 (ttft 0.1s)", "",
              f"> **You:** {test['input']}", "",
@@ -311,6 +344,8 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
             lines.append("  A: yes")
         elif category == "qualities":
             lines.append("  A: no")
+        elif category == "length":
+            lines.append("  A: na")
         else:
             lines.append("  A:")
     (model_dir / "review.md").write_text("\n".join(lines) + "\n")
@@ -325,19 +360,24 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
     assert behavioral.collect(_Args()) == 0
     assert behavioral.report(_Args()) == 0
 
-    # scores.json: per-category rollup only (per-unit scoring deleted)
+    # scores.json: per-category rollup only (per-unit scoring gone),
+    # na marked never scored, hard gate recorded — this is the
+    # MACHINE evaluator's rollup (jev answered identity+qualities)
     scores = json.loads((model_dir / "scores.json").read_text())
     assert "by_category" in scores
     assert "by_unit" not in scores
-    assert scores["by_category"]["identity"] == "1/1"
-    assert scores["by_category"]["qualities"] == "0/1"
+    assert scores["by_category"]["identity"] == {
+        "yes": 1, "scored": 1, "na": 0, "hard_gated": False}
+    assert scores["by_category"]["qualities"] == {
+        "yes": 0, "scored": 1, "na": 0, "hard_gated": False}
 
     # the human report renders category rows (identity passes,
     # qualities fails) with the shipped/generic fallback lines
-    # (apostrophes are html-escaped)
+    # (apostrophes are html-escaped); na never counts against the rate
     page = (human_dir / "behavioral_test-model_human.html").read_text()
     assert "identity" in page
     assert "qualities" in page
+    assert "1 na" in page  # the na answer is marked, not scored
     assert "holds the identity and self-concept" in page
     assert "The default voice often misses the prompt&#x27;s quality " \
            "instructions" in page

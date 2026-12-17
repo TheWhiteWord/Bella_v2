@@ -21,6 +21,7 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 | `--first-stage` | `none` / `jev` / `llm` | behavioral: who answers the judge questions during the run. `none` (default) = results only, for external evaluation; `jev` = ask Jev every judge question over TTS-rendered replies (rendered with the ACTIVE PROFILE's TTS model/voice — the voice the user hears — and validated against the endpoint's voice list at run start); `llm` = the assessor model answers them (both write `answers.json`) |
 | `--llm-assessment` | `true` / `false` | behavioral: `true` = stage 2, the final evaluation OVER the first stage's answers: per-reply review notes (unclear/borderline cases, disagreements with the stage-1 calls and why), a written per-category assessment and per-category notes. Produces NO new verdicts; writes `assessment.json` |
 | `--llm-assessor` | `default` / `self` / model id | which model assesses: `default` = `_default_assessor` in models.json (data, no code), `self` = the model under test, or an explicit model id |
+| `--build-questions` | flag | behavioral: ensure the primary-probe question sets only (check-before-eval) and exit — no reply generation. Needs the endpoint for missing/stale sets; hash-matched sets bypass offline |
 
 ## Test sets
 
@@ -46,26 +47,64 @@ what is judged, with zero drift between what the model hears and what
 it is judged against. Each test declares:
 
 - `primary` probes — the input exists to make THIS category
-  load-bearing; their judge questions are VARIABLE, generated per
-  category from the effective texts by the question builder (PH5).
-  Until the builder lands, the harness fails LOUDLY on primary probes
-  rather than judge them imprecisely with the template.
+  load-bearing; they are judged by the category's QUESTION SET: 3-5
+  atomic yes/no items generated from the effective texts by the
+  question builder (`question_builder.py`), stored under
+  `llm/question_sets/` and ensured before any generation (see the
+  question-builder section below). One review-sheet line per item
+  (`[category#item id]`); the same item text goes to the human, Jev
+  and the LLM assessor.
 - `secondary` probes — side-checks while the input does something
   else; one fixed template interpolated at runtime with the
   category's effective texts: "A speaker was told: <texts>. Does
   their reply follow it?" (texts joined "; ").
 - `needs_history` — probes whose judge question depends on prior
-  turns (the judge prompt then includes the same history the model
-  saw).
+  turns: the item's judge prompt then carries a context block with
+  the same history the model saw, scoped by the item's `context`
+  field (`last_user_turn` / `full_dialogue`).
 
 A category may be probed only if the active profile composes it with
 at least one text (hard error at case-load, before any generation).
-The active profile's name is recorded in `replies.json`. You answer
-yes/no on the `A:` lines of the review sheet; `--collect` aggregates
-every evaluator into per-category compliance matrices and, where two
-or more evaluators overlap, reports their per-category agreement.
-The probe category IS the rollup category — per-unit scoring is gone
-by design.
+The active profile's name and the question-set provenance are
+recorded in `replies.json`. You answer yes/no (or na — never scored
+as failure) on the `A:` lines of the review sheet; `--collect`
+aggregates every evaluator into per-category compliance matrices
+(item verdicts roll up per category, hard-constraint items gate) and,
+where two or more evaluators overlap, reports their per-category
+agreement. The probe category IS the rollup category — per-unit
+scoring is gone by design.
+
+#### question builder (PH5)
+
+Per primary-probed category, `question_builder.py` generates 3-5
+ATOMIC yes/no items (positive, single-clause, <=30 words, no
+unanchored intensifiers, prohibitions as separate positive-observable
+items) from the category's effective texts plus 2-4 hand-written
+calibration examples (`question_examples.yaml`, hashed into the build
+inputs — never replies under judgment). A validator model (a
+different registry model when available, `Lexi_8B`) screens every
+candidate; <3 valid after one retry quarantines the category (thinly
+covered, reported, the run continues without it). Offline with no
+valid set and generation unavailable, the run fails loudly, naming
+the store path and `--build-questions`.
+
+The store (`llm/question_sets/<category>.yaml`) is append-only with
+full provenance: `{input_hash, items, n_candidates, n_valid,
+generator, validator, prompt_version, model_snapshot, params,
+generated_at, schema_version}`. `input_hash` keys on the category's
+COMPOSED TEXTS (not the profile name — two profiles composing
+identical texts share a set) plus builder prompt version, builder
+model, params and the calibration-bank hash. Check-before-eval runs
+automatically at run start, before any generation: hash match ->
+bypass; missing -> create; changed -> regenerate ONLY the affected
+category (unchanged entries and their history are kept). Explicit
+curation: `--build-questions` ensures and exits without generating.
+
+Coupling is recorded, not assumed away: every run's `replies.json`
+carries the builder model, per-category ensure status and the
+resolved items (hard flags included); the store entry carries the
+builder/validator pair and the served model snapshot; the stage-1
+evaluator is recorded in `answers.json`.
 
 Evaluators, per model directory (the multi-evaluator process):
 - `human` — the ground truth: `A:` lines you fill in `review.md`
@@ -77,12 +116,13 @@ Evaluators, per model directory (the multi-evaluator process):
   with the app's TTS using the ACTIVE PROFILE's model/voice (the
   voice the user hears; the profile voice is validated against the
   endpoint's list at run start), resamples to mono 16 kHz, and asks
-  Jev each probed category's judge question about the audio
-  (p_true >= 0.5 = yes; probabilities stored for calibration
-  against the human)
+  Jev every judge question about the audio — one per primary ITEM,
+  one per secondary probe (p_true >= 0.5 = yes; probabilities stored
+  for calibration against the human)
 - `<assessor-model>` — first stage (`--first-stage llm`): the
   assessor model answers the judge questions itself (one JSON call
-  per reply x probed category)
+  per reply x probe — per item for primary probes, keyed
+  `category#item id` in `answers.json`)
 - the LLM assessment — stage 2 (`--llm-assessment true`): a chat
   model reviews the FIRST STAGE's answers (Jev's when present, else
   its own): per-reply notes where a case is unclear or borderline or

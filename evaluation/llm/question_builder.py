@@ -43,9 +43,9 @@ sections 2-3, rules G1-G11):
 
 The builder produces candidate questions; it does NOT invent probing
 targets -- every item must trace to an observable behavior in the
-category's texts.  Calibration examples come from a curated bank
-([R5] G8: never replies under judgment); the bank file itself is
-authored in PH5TSK2, so a missing bank yields no examples.
+category's texts.  Calibration examples come from the curated bank
+`question_examples.yaml` ([R5] G8: never replies under judgment;
+shipped in PH5TSK2), hashed into input_hash via examples_hash.
 """
 import hashlib
 import json
@@ -58,7 +58,10 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 QUESTION_SETS_DIR = HERE / "question_sets"
-CALIBRATION_BANK_PATH = HERE / "calibration_examples.yaml"
+# The curated calibration bank (PH5TSK2): 2-4 hand-written
+# pass/fail/borderline examples per shipped category ([R5] G8 --
+# never replies under judgment).  Hashed into input_hash.
+CALIBRATION_BANK_PATH = HERE / "question_examples.yaml"
 BASE_URL = "http://localhost:8080/v1/chat/completions"
 
 # ---------------------------------------------------------------------------
@@ -485,11 +488,14 @@ async def build_category_questions(category, texts, examples, client,
     accepted_words = []     # word sets for cross-round dedup
     n_candidates = 0
     model_snapshot = model
+    generated = False       # any builder call returned parseable output?
 
     for round_no in (1, 2):
         result, model_snapshot = await _json_call(client, model, messages,
                                                   params=params)
         items = result.get("items") if isinstance(result, dict) else None
+        if isinstance(items, list):
+            generated = True
         if not isinstance(items, list):
             items = []
         candidates = [item for item in items if isinstance(item, dict)]
@@ -513,10 +519,17 @@ async def build_category_questions(category, texts, examples, client,
     return {
         "status": status,
         # A quarantined build has no usable set; the accepted count is
-        # kept in n_valid for the quarantine report.
+        # kept in n_valid for the quarantine report.  generation_failed
+        # distinguishes "no valid set AND generation unavailable"
+        # (both builder calls failed -- offline) from an online
+        # quarantine (candidates came back, validation culled them):
+        # the harness raises only for the first (PH5 decision 6), the
+        # second marks the category thinly covered and continues.
         "items": accepted[:MAX_ITEMS] if status == "ok" else [],
         "n_candidates": n_candidates,
         "n_valid": len(accepted),
+        "generated": generated,
+        "generation_failed": status != "ok" and not generated,
         "generator": model,
         "validator": validator,
         "model_snapshot": model_snapshot,
@@ -632,6 +645,7 @@ async def ensure_questions(composed, client, model=None, args=None):
                 "input_hash": ihash,
                 "n_candidates": built["n_candidates"],
                 "n_valid": built["n_valid"],
+                "generation_failed": bool(built.get("generation_failed")),
             }
             print(f"  ! questions[{category}]: quarantined "
                   f"({built['n_valid']} valid of {built['n_candidates']} "

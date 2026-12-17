@@ -133,6 +133,12 @@ async def main():
                     help="'default' (models.json _default_assessor), "
                          "'self' (the model under test), or an explicit "
                          "model id")
+    ap.add_argument("--build-questions", action="store_true",
+                    help="behavioral: ensure the primary-probe question "
+                         "sets only (check-before-eval: bypass/create/"
+                         "regenerate-only-affected) and exit — no reply "
+                         "generation. Requires the endpoint for missing/"
+                         "stale sets; hash-matched sets are offline")
     args = ap.parse_args()
 
     if args.llm_assessment == "true":

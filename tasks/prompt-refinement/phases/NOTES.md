@@ -363,3 +363,58 @@ mocked at the httpx.MockTransport boundary).
   last-entry-wins) rather than parsing the YAML naively, and must be
   robust to categories absent from the store (quarantined/never
   built) the same way behavioral.py treats a category without probes.
+
+### PH5TSK2 — harness integration + calibration bank + docs (implemented 2026-12-19)
+
+The question builder is wired into behavioral.py: primary probes are
+judged by their category's question SET (one review line + one stage-1
+decision per item, keys `category#item id` in answers.json);
+`ensure_question_sets` runs at run() start over the primary-probed
+composed subset BEFORE any generation; `--build-questions`
+(run_eval.py flag) is ensure-only; the loud `_PRIMARY_NOT_BUILT`
+raise fires only for offline-no-valid-set-and-cannot-generate (a new
+`generation_failed` signal in question_builder distinguishes it from an
+online quarantine, which marks the category THINLY COVERED and
+continues — decisions 3 and 6 reconciled). The curated bank
+`question_examples.yaml` ships (3 pass/fail/borderline replies per
+primary category, hashed into input_hash — task-file name wins over
+TSK1's provisional `calibration_examples.yaml`). Rollups (collect/
+report/llm_assessment) key on 4-tuples (test, sample, category,
+item), roll item verdicts up per category, mark na (never scored),
+and gate on hard items — hard flags read from the question sets
+RECORDED in replies.json's run header (builder model + per-category
+status + items), never from the live store. Suite: 420 passed,
+3 deselected (407 + 13 new; the three raises-wrapped run tests are
+unwrapped per the PH4 obligation).
+
+### PH5 (phase-level, forward-looking — TSK2 additions)
+
+- **PH5 exit-criteria check:** "changing one unit regenerates ONLY
+  that category" is proven at the ensure layer (TSK1 tests) and the
+  run() seam (integration tests); a LIVE end-to-end pass still needs
+  `--build-questions` online once — question_sets/ ships with
+  .gitkeep only. Commit the built sets (they are versioned artifacts
+  per the spec).
+- **A thinly covered (quarantined) primary category is silent in
+  stage 1**: no items -> no questions asked -> nothing in
+  answers.json. It surfaces in review.md ("(thinly covered...)"),
+  replies.json questions block, and the --build-questions report.
+  If PH6 wants it in scores.json/HTML too, the rollup needs the
+  quarantine statuses (readable from replies.json's questions
+  block — no store access needed).
+- **Judge-model coupling record**: answers.json carries the
+  evaluator; replies.json carries builder_model + per-category
+  statuses/items (with hard flags and generator/validator in the
+  store). The spec's self-vs-cross audit (fixed reply sample) is
+  still open — a PH6+ candidate.
+- **needs_history consumption is now per-item context** (spec WS4:
+  "needs_history becomes the per-item context contract"): the item's
+  `context` field scopes the context block; the test-level
+  needs_history declaration gates WHETHER it is included. An item
+  with context != "none" probed by a test WITHOUT needs_history gets
+  no context block (logged here so PH6 can revisit if that proves
+  lossy).
+- **Legacy answers parsing is gone by design** (4-tuple keys): the
+  archived results under results/behavioral-pre-categories/ cannot be
+  re-collected with the new tooling — do not move them back under
+  results/behavioral/.
