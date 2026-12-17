@@ -1036,3 +1036,30 @@ are PH5's; the offline seams pin everything PH5 will observe.
   0 errors, 121/150 (81%) GOOD; replies 41/253/1101 chars.
   Recorded, not analyzed: switches 1/3 on BOTH arms -- the
   cat-to-pirate fact switch is lexi's weakest mechanic.
+
+### PH5 (qwen3_8b mechanics on the no-story cases, 2026-12-18)
+
+- bella_eval_qwen3_8b mechanics: 150 jev answers 0 errors,
+  120/150 (80%) GOOD; replies 16/367 chars median, but qwen
+  LOOPS on the joke cases: attribution and interrupt_then_redirect
+  produced 27k-29k char walls retelling the same joke endlessly
+  despite the short asks. Recorded, not analyzed. Jev still heard
+  only the first sentence-chunk, so the eval stages stayed fast.
+- Recorded, not analyzed: the arms flipped vs Gemma -- qwen's
+  persona+line arm scored BETTER than plain persona (64/75 vs
+  56/75; stops 8/9 vs 3/9), the interrupt line helps qwen where it
+  hurt Gemma. switches 1/3 on both arms, same weak spot as lexi.
+
+### PH5 (judge-call robustness fix, 2026-12-18)
+
+- qwen's stage-2 crashed on the first run: its 29k-char looping
+  walls (attribution, interrupt_then_redirect) embedded in the
+  batched group-review prompts blew the assessor context
+  (llama-swap 400) and the unhandled exception killed the whole
+  stage. Two fixes: replies are clipped to 4000 chars in every
+  judge prompt (_clip_reply, same spirit as jev hearing only the
+  first chunk), and _judge_json_call returns None on HTTP errors
+  so one failed group call can no longer kill the stage.
+- qwen stage-2 rerun over the stored answers: assessment written
+  for all 3 groups, 25 reply notes; report regenerated with the
+  jev-llm suffix. Final: 120/150 (80%) GOOD.

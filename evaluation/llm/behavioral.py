@@ -285,6 +285,18 @@ async def _jev_evaluate(model: str, runs: list, judge_q: str,
 JUDGE_PARAMS = {"temperature": 0.1, "top_p": 0.9}
 
 
+REVIEW_CLIP_CHARS = 4000  # max reply chars embedded in judge prompts;
+# a model looping into a 29k wall must not blow the assessor context
+
+
+def _clip_reply(text: str, limit: int = REVIEW_CLIP_CHARS) -> str:
+    """Reply text for judge prompts, clipped to a sane size."""
+    text = text.strip()
+    if len(text) <= limit:
+        return text
+    return text[:limit].rstrip() + " ... [clipped]"
+
+
 def _strip_json(text: str):
     """Best-effort JSON object extraction from a model reply."""
     import re
@@ -310,9 +322,13 @@ async def _judge_json_call(client, model, messages, max_tokens=400):
         **JUDGE_PARAMS,
     }
     for attempt in (1, 2):
-        response = await client.post(BASE_URL, json=payload)
-        response.raise_for_status()
-        content = response.json()["choices"][0]["message"]["content"]
+        try:
+            response = await client.post(BASE_URL, json=payload)
+            response.raise_for_status()
+            content = response.json()["choices"][0]["message"]["content"]
+        except httpx.HTTPError as e:
+            print(f"  ! judge call failed ({model}): {str(e)[:120]}")
+            return None
         try:
             obj = _strip_json(content)
             if isinstance(obj, dict):
@@ -356,7 +372,7 @@ def _unit_verdict_messages(run_, unit, prompt_config) -> list:
         "What was said to them: "
         + json.dumps(run_["input"], ensure_ascii=False)
         + "\n\nThe speaker replied:\n"
-        + json.dumps(run_["reply"], ensure_ascii=False)
+        + json.dumps(_clip_reply(run_["reply"]), ensure_ascii=False)
         + "\n\nDoes that reply follow the instruction? "
         'Answer ONLY with a JSON object: '
         '{"verdict": "yes" or "no"}'
@@ -425,7 +441,8 @@ def _unit_review_messages(unit, unit_runs, stage1, prompt_config,
         entry += ("What was said to them: "
                   + json.dumps(run_["input"], ensure_ascii=False) + "\n"
                   + "Reply: "
-                  + json.dumps(run_["reply"], ensure_ascii=False) + "\n"
+                  + json.dumps(_clip_reply(run_["reply"]),
+                               ensure_ascii=False) + "\n"
                   + f"{stage1_name} judged: {verdict}")
         entries.append(entry)
         keys.append(f"{run_['test']}/{run_['sample']}")

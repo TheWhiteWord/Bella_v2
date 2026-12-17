@@ -50,7 +50,8 @@ from src.llm.config_manager import PromptConfig  # noqa: E402
 sys.path.insert(0, str(HERE))
 from behavioral import (  # noqa: E402
     JEV_TIMEOUT_S, JEV_YES_THRESHOLD,
-    _grade, _judge_json_call, _resolve_assessor, _tts_render,
+    _clip_reply, _grade, _judge_json_call, _resolve_assessor,
+    _tts_render,
 )
 from report_style import REPORT_CSS, bar as _bar, human_dir  # noqa: E402
 
@@ -356,7 +357,7 @@ def _probe_verdict_messages(run_, probe) -> list:
         + "\n\nWhat was said to the speaker: "
         + json.dumps(run_["input"], ensure_ascii=False)
         + "\n\nThe speaker replied:\n"
-        + json.dumps(run_["reply"], ensure_ascii=False)
+        + json.dumps(_clip_reply(run_["reply"]), ensure_ascii=False)
         + "\n\n" + probe["judge"]
         + " Answer ONLY with a JSON object: "
         '{"verdict": "yes" or "no"}'
@@ -432,7 +433,7 @@ def _group_review_messages(arm, case_id, case_runs, calls,
             for p in r["probes"])
         samples.append(
             "Sample " + str(r["sample"]) + " reply: "
-            + json.dumps(r["reply"], ensure_ascii=False)
+            + json.dumps(_clip_reply(r["reply"]), ensure_ascii=False)
             + f"\n{stage1_name} judged it: {listed}")
         keys += [f"{r['sample']}/{p['id']}" for p in r["probes"]]
     key_list = ", ".join(json.dumps(k) for k in keys)
@@ -520,7 +521,7 @@ async def llm_assessment(args) -> int:
                                            calls, stage1_name),
                     max_tokens=600)
                 if obj is None:
-                    print(f"  ! unparseable review: {arm} {case_id}")
+                    print(f"  ! review call failed: {arm} {case_id}")
                     continue
                 notes = (obj.get("notes")
                          if isinstance(obj.get("notes"), dict) else {})
