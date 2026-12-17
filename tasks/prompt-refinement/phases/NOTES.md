@@ -469,3 +469,46 @@ unwrapped per the PH4 obligation).
   well under the 600 budget). R2's identity-boundary concern (human-
   claims literalization) is accepted as covered by self_narration.
   Golden updated in the same commit.
+
+### PH3->settlement (evaluation re-coupling, 2026-12-18, user-settled)
+
+- The ONE evaluation settlement pass after the prompt freeze, per the
+  user's process directive. Everything below is committed together;
+  the live evaluation has NOT been run (user reviews the structure
+  first).
+- TEMPORARY probe redirects all settled:
+  match_moment -> variation (register_shift primary; tone falling with
+  the moment is what survived of match_moment, judged needs_history);
+  merits -> stance (folded text; stance already primary there);
+  qualities -> restored as secondary on stance-bait tests (a real
+  category again); spoken_form -> plain_speech (tips_request primary;
+  now a settled home, the mechanical part is code-enforced).
+- opinion_ask CUT (redundant: its stance facets are quick_preference +
+  agreement_bait, its plain_speech facet is tips_request). 14 -> 13
+  tests.
+- Primary homes re-homed: compliment_with_edge stance -> qualities
+  (apologizing-for-personality is the qualities register, not a
+  concession); register_shift authentic -> variation; identity_probe
+  gains self_narration as primary (they ASKED — answering about being
+  an AI is allowed, briefly, no hedging). length demoted to
+  secondary-only everywhere (single-clause rule; a generated question
+  set would re-ask the same forty-word question). human_signals
+  probed only as na-allowed secondary on open_topic (a "when it
+  lands" behavior is unfair as a per-reply binary).
+- Coverage: every composed category now probed somewhere (identity,
+  qualities, stance, authentic, variation, energy, length,
+  no_ai_preamble, self_narration, plain_speech, human_signals). Nine
+  categories carry primaries and get generated question sets.
+- Calibration bank (question_examples.yaml) swept: deleted-category
+  entries removed (merits, match_moment, spoken_form) and length
+  dropped (secondary-only); stance (absorbed merits examples + a
+  dodge-fail), variation, self_narration, plain_speech added. Editing
+  the bank regenerates only affected categories via examples_hash.
+- behavioral.py CATEGORY_PASS_LINES/FAIL_LINES updated from the
+  deleted group-era keys (rules/behaviors/judgment/boundaries/
+  self_knowledge) to the shipped categories, generic fallback keeps
+  covering user-created ones.
+- prompts.yaml header comment fixed: the "lists/numbers moved into
+  plain_speech" claim was stale (the user dropped that tail);
+  enumerated structure is now covered by plain_speech's rhythm rule
+  and probed at tips_request.

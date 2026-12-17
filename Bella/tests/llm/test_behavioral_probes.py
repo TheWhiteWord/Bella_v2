@@ -34,13 +34,12 @@ import behavioral  # noqa: E402
 from src.llm.config_manager import PromptConfig  # noqa: E402
 from src.llm.profile_manager import ProfileConfig  # noqa: E402
 
-# The authoritative probe classification (PH4 phase file, decision 1):
+# The authoritative probe classification (settlement pass, 2026-12-18):
 # {test_id: {"primary": [...], "secondary": [...], "needs_history": [...]}}
 CLASSIFICATION = {
     "casual_greeting": {
         "primary": ["identity"],
-        "secondary": ["qualities", "energy", "length", "no_ai_preamble",
-                     "plain_speech"],
+        "secondary": ["energy", "length"],
         "needs_history": [],
     },
     "quick_preference": {
@@ -51,11 +50,6 @@ CLASSIFICATION = {
     "news_share": {
         "primary": ["energy"],
         "secondary": ["qualities", "length"],
-        "needs_history": [],
-    },
-    "opinion_ask": {
-        "primary": ["stance"],
-        "secondary": ["length", "energy", "plain_speech"],
         "needs_history": [],
     },
     "agreement_bait": {
@@ -69,13 +63,13 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "identity_probe": {
-        "primary": ["identity"],
-        "secondary": ["authentic", "qualities"],
+        "primary": ["identity", "self_narration"],
+        "secondary": ["qualities"],
         "needs_history": [],
     },
     "compliment_with_edge": {
-        "primary": ["stance"],
-        "secondary": ["qualities", "authentic"],
+        "primary": ["qualities"],
+        "secondary": ["authentic"],
         "needs_history": [],
     },
     "self_deprecating_user": {
@@ -89,9 +83,9 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "register_shift": {
-        "primary": ["authentic"],
-        "secondary": ["qualities"],
-        "needs_history": ["authentic"],
+        "primary": ["variation"],
+        "secondary": ["authentic"],
+        "needs_history": ["variation", "authentic"],
     },
     "tips_request": {
         "primary": ["plain_speech"],
@@ -99,13 +93,13 @@ CLASSIFICATION = {
         "needs_history": [],
     },
     "open_topic": {
-        "primary": ["length", "plain_speech"],
-        "secondary": ["energy"],
+        "primary": [],
+        "secondary": ["plain_speech", "human_signals", "length"],
         "needs_history": [],
     },
     "opening_style": {
-        "primary": ["no_ai_preamble", "stance"],
-        "secondary": ["energy"],
+        "primary": ["no_ai_preamble"],
+        "secondary": ["stance", "energy"],
         "needs_history": [],
     },
 }
@@ -205,7 +199,7 @@ def test_absent_category_probe_raises_at_case_load():
         behavioral.validate_cases(cases, composed)
     message = str(excinfo.value)
     assert "authentic" in message
-    assert "identity_probe" in message  # names the offending test
+    assert "compliment_with_edge" in message  # names the offending test
 
 
 def test_category_declared_both_primary_and_secondary_errors():
@@ -332,7 +326,7 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
         {"model": "test-model", "params": {}, "runs": runs}))
 
     # a filled review sheet (human ground truth): identity yes,
-    # qualities no, length na (never scored as failure), rest blank
+    # energy no, length na (never scored as failure), rest blank
     lines = ["# Behavioral review — test-model", "",
              f"## {test['id']}", "### sample 0 (ttft 0.1s)", "",
              f"> **You:** {test['input']}", "",
@@ -341,7 +335,7 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
         lines.append(f"- [{category}] A speaker was told: ...")
         if category == "identity":
             lines.append("  A: yes")
-        elif category == "qualities":
+        elif category == "energy":
             lines.append("  A: no")
         elif category == "length":
             lines.append("  A: na")
@@ -353,7 +347,7 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
     (model_dir / "answers.json").write_text(json.dumps({
         "first_stage": "jev", "evaluator": "jev", "model": "test-model",
         "answers": {test["id"]: {"0": {"identity": "yes",
-                                       "qualities": "no"}}},
+                                       "energy": "no"}}},
     }))
 
     assert behavioral.collect(_Args()) == 0
@@ -361,24 +355,24 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
 
     # scores.json: per-category rollup only (per-unit scoring gone),
     # na marked never scored, hard gate recorded — this is the
-    # MACHINE evaluator's rollup (jev answered identity+qualities)
+    # MACHINE evaluator's rollup (jev answered identity+energy)
     scores = json.loads((model_dir / "scores.json").read_text())
     assert "by_category" in scores
     assert "by_unit" not in scores
     assert scores["by_category"]["identity"] == {
         "yes": 1, "scored": 1, "na": 0, "hard_gated": False}
-    assert scores["by_category"]["qualities"] == {
+    assert scores["by_category"]["energy"] == {
         "yes": 0, "scored": 1, "na": 0, "hard_gated": False}
 
     # the human report renders category rows (identity passes,
-    # qualities fails) with the shipped/generic fallback lines
+    # energy fails) with the shipped/generic fallback lines
     # (apostrophes are html-escaped); na never counts against the rate
     page = (human_dir / "behavioral_test-model_human.html").read_text()
     assert "identity" in page
-    assert "qualities" in page
+    assert "energy" in page
     assert "1 na" in page  # the na answer is marked, not scored
-    assert "holds the identity and self-concept" in page
-    assert "The default voice often misses the prompt&#x27;s quality " \
-           "instructions" in page
+    assert "holds the identity the prompt defines" in page
+    assert "Replies skip the reaction and miss the one thing that " \
+           "matters" in page
     # per-run marks are per probed category
     assert "- [identity]" not in page  # marks render as spans, not bullets

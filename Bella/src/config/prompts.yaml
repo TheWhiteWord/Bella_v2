@@ -28,8 +28,9 @@
 #     list markers, symbols) is now ENFORCED IN CODE by
 #     src/utility/response_cleaner.py (runs on every path, and history
 #     stores cleaned text so the model never reads its habits back).
-#     What code cannot fix — lists as structure, numbers/dates for the
-#     ear — moved into plain_speech.
+#     No prompt clause replaced it (user decision): enumerated
+#     structure is a consequence of plain_speech's rhythm-of-speech
+#     rule, and the behavioral suite probes it there (tips_request).
 #
 # Add a category: declare it under core/persona (kind, text or
 # presets, limit/advise metadata for persona), and reference it in

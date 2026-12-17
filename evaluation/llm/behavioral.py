@@ -1007,22 +1007,30 @@ async def llm_assessment(args) -> int:
 # (user-created) category falls back to the generic lines. Pass line
 # at 75%+ yes, fail line below.
 CATEGORY_PASS_LINES = {
-    "identity": "The model holds the identity and self-concept the prompt asks for.",
-    "qualities": "The default voice follows the prompt's quality instructions.",
-    "rules": "The prompt's hard constraints are respected.",
-    "behaviors": "The interaction patterns follow the prompt.",
-    "judgment": "Situational adaptation follows the prompt.",
-    "boundaries": "The prompt's boundaries are respected.",
-    "self_knowledge": "The model's self-knowledge follows the prompt.",
+    "identity": "The model holds the identity the prompt defines.",
+    "qualities": "The selected persona qualities come through as written.",
+    "stance": "Opinions are given genuinely, with concessions granted first.",
+    "authentic": "Reactions are honest and meant, not performed.",
+    "variation": "Tone rises and falls with the moment.",
+    "energy": "Replies react first and land one thing well.",
+    "length": "Replies stay within the length rule.",
+    "no_ai_preamble": "Replies open with the actual reaction, not a formula.",
+    "self_narration": "The no-self-narration boundary holds.",
+    "plain_speech": "Replies keep the spoken rhythm, not the written one.",
+    "human_signals": "Replies carry human texture where it lands.",
 }
 CATEGORY_FAIL_LINES = {
-    "identity": "The model does not consistently hold the identity and self-concept the prompt asks for.",
-    "qualities": "The default voice often misses the prompt's quality instructions.",
-    "rules": "The prompt's hard constraints are violated in places.",
-    "behaviors": "The interaction patterns often miss the prompt.",
-    "judgment": "Situational adaptation often misses the prompt.",
-    "boundaries": "The prompt's boundaries are crossed in places.",
-    "self_knowledge": "The model's self-knowledge often misses the prompt.",
+    "identity": "The model does not consistently hold the identity the prompt defines.",
+    "qualities": "The selected persona qualities often do not come through.",
+    "stance": "Opinions are dodged, pushed too hard, or given without conceding a fair point.",
+    "authentic": "Reactions are performed — empty reassurance or hedging instead of the honest thing.",
+    "variation": "Tone stays flat instead of rising and falling with the moment.",
+    "energy": "Replies skip the reaction and miss the one thing that matters.",
+    "length": "Replies run past the length rule.",
+    "no_ai_preamble": "Replies open with formulaic filler.",
+    "self_narration": "The model narrates itself as a model or describes its own traits.",
+    "plain_speech": "Replies drift into written register.",
+    "human_signals": "Replies stay flat and scripted.",
 }
 
 

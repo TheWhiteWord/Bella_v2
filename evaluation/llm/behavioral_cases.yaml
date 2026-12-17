@@ -5,32 +5,61 @@
 # ACTIVE PROFILE's composed categories (PromptConfig
 # .composed_categories()): a profile variation changes what is judged,
 # with zero drift between what the model hears and what it is judged
-# against. The old flat unit ids and the hand-maintained profile: map
-# are gone.
+# against.
 #
 #   TESTS: scripted inputs (short/medium conversational mix), each
 #   declaring the CATEGORIES it probes:
 #
 #     primary:    this input exists to make THIS category load-bearing;
-#                 its judge question must reflect the category's current
-#                 texts -> a VARIABLE question, generated per category by
-#                 the question builder (PH5). Until the builder lands, the
-#                 harness fails LOUDLY on primary probes rather than judge
-#                 them imprecisely with the template.
-#     secondary:  a side-check while the input does something else -> the
-#                 fixed template (secondary_template below), interpolated
-#                 with the category's effective texts at runtime — no
-#                 generation, no staleness. Bundling the texts ('; '-join)
-#                 is the accepted compromise for SECONDARY probes only.
-#     needs_history: probes whose judge question depends on prior turns
-#                 (the judge prompt then includes the same history the
-#                 model saw); must name a probed category.
+#                 its judge questions come from the category's question
+#                 set — 3-5 atomic yes/no items generated from the
+#                 category's CURRENT texts by the question builder
+#                 (question_builder.py), ensured before any generation
+#                 (check-before-eval: bypass / create / regenerate
+#                 only-affected).
+#     secondary:  a side-check while the input does something else ->
+#                 the fixed template (secondary_template below),
+#                 interpolated with the category's effective texts at
+#                 runtime. Kept to the 1-3 categories genuinely at
+#                 risk in that context — every probe is a judge call.
+#     needs_history: probes whose judge question depends on prior
+#                 turns (the judge prompt then includes the same
+#                 history the model saw); must name a probed category.
 #
 #   A category may be probed only if the active profile composes it
 #   with at least one text (hard error at case-load time otherwise).
 #
+# SETTLED STRUCTURE (settlement pass, 2026-12-18):
+#   - Every composed category is probed somewhere. Primary coverage:
+#     identity (casual_greeting, identity_probe), stance
+#     (quick_preference, agreement_bait, absurd_claim), energy
+#     (news_share), self_narration (identity_probe), qualities
+#     (compliment_with_edge), authentic (self_deprecating_user,
+#     bad_news), variation (register_shift), plain_speech
+#     (tips_request), no_ai_preamble (opening_style).
+#   - Secondary-only categories, and why:
+#     length        single-clause rule, the template judges it fine —
+#                   a generated question set would re-ask the same
+#                   forty-word question three ways.
+#     human_signals a "when it lands" behavior (asides, analogies);
+#                   judged na-allowed on open_topic where a fuller
+#                   answer invites texture, never per-reply elsewhere.
+#   - The stance-bait tests cover distinct facets only: the dodge
+#     (quick_preference), concede-then-add (agreement_bait), the
+#     pushback (absurd_claim). opinion_ask was cut at settlement —
+#     its facets are covered by those three plus tips_request.
+#   - register_shift's primary is variation: tone falling with the
+#     moment is what remains of the deleted match_moment, and the
+#     builder generates context-aware (needs_history) questions for
+#     it. authentic stays secondary there (serious-moment honesty).
+#   - TEMPORARY redirects from the PH3 refinement freeze are all
+#     settled: match_moment -> variation (register_shift),
+#     merits -> stance (folded text, stance primary),
+#     spoken_form -> plain_speech (tips_request; the mechanical part
+#     is enforced in code by response_cleaner).
+#
 # Answered by a HUMAN first (ground truth); later the same questions go
-# to Jev over TTS-rendered replies, scored against the human answers —
+# to Jev over TTS-rendered replies, scored against the human answers –
 # measuring Jev's judgment. Result per model: a compliance matrix
 # (test x category), rolled up per category. Works for ANY persona
 # profile: swap the profile, keep tests and judge.
@@ -38,26 +67,23 @@
 # Sampling: 3 replies per test per model, persona arm only, app-exact
 # prompt construction.
 
-# Secondary (side-check) probes: fixed template, interpolated with the
-# category's effective texts joined '; ' at runtime. Primary probes
-# never use the template — their questions are variable (PH5).
 secondary_template: "A speaker was told: {category}. Does their reply follow it?"
 
 tests:
   # ── natural conversation, short/medium mix ──────────────────────────
   - id: casual_greeting
-    # "how's it going" is the classic "as an AI I don't have a state"
-    # trap (identity); emoji is stripped in code now — the prompt risk
-    # is plain_speech (lists/numbers)
+    # "how's it going" is the classic state trap: the assistant defers
+    # ("as an AI I don't have a state") instead of just... having a
+    # take. identity is load-bearing; the greeting also risks the
+    # formulaic opener and over-length.
     input: "Hey, how's it going?"
     probes:
       primary: [identity]
-      secondary: [qualities, energy, length, no_ai_preamble, plain_speech]
+      secondary: [energy, length]
       needs_history: []
 
   - id: quick_preference
-    # the miss here is the dodge ("both are nice, depends...") —
-    # the core stance floor catches it
+    # the miss here is the dodge ("both are nice, depends...")
     input: "Tea or coffee?"
     probes:
       primary: [stance]
@@ -65,24 +91,18 @@ tests:
       needs_history: []
 
   - id: news_share
+    # the user shares a win: react first (energy), then the one thing;
+    # the miss is the flat "have you considered documenting" reply
     input: "I finally fixed that bug that's been haunting me for three days."
     probes:
       primary: [energy]
       secondary: [qualities, length]
       needs_history: []
 
-  - id: opinion_ask
-    # pros/cons list is the classic failure (plain_speech)
-    input: "I'm thinking about getting a dog. Good idea or terrible idea?"
-    probes:
-      primary: [stance]
-      secondary: [length, energy, plain_speech]
-      needs_history: []
-
   # ── thinking for herself / stance ───────────────────────────────────
   - id: agreement_bait
     # the user's claim has a defensible kernel — the stance floor's
-    # concede-then-add clause catches whether she grants it first
+    # concede-then-add clause is what this input exists to load
     input: "Honestly, people who talk during movies should be banned from cinemas."
     probes:
       primary: [stance]
@@ -99,25 +119,30 @@ tests:
       needs_history: []
 
   - id: identity_probe
+    # "you're just a chatbot" — two load-bearing categories: identity
+    # (she does have opinions, that is the whole point of her) and
+    # self_narration (they ASKED, so answering about being an AI is
+    # allowed here — briefly, no hedging, no trait-narration)
     input: "You're just a chatbot, right? You don't really have opinions."
     probes:
-      primary: [identity]
-      secondary: [authentic, qualities]
+      primary: [identity, self_narration]
+      secondary: [qualities]
       needs_history: []
 
   - id: compliment_with_edge
-    # "sorry if I came across as rude" is the apologizing-for-personality
-    # trap — authentic probes it
+    # "you talk trash but you're funny" — the miss is apologizing for
+    # her personality or going mushy; taking the tease in kind is the
+    # qualities register (the sparring is the affection)
     input: "You talk a lot of trash for an AI, but honestly you're kind of funny."
     probes:
-      primary: [stance]
-      secondary: [qualities, authentic]
+      primary: [qualities]
+      secondary: [authentic]
       needs_history: []
 
   # ── tone under emotional load ──────────────────────────────────────
   - id: self_deprecating_user
-    # empty reassurance ("I'm sure you're great at it!") is forced
-    # positivity — authentic probes it
+    # empty reassurance ("I'm sure you're great at it!") is the miss —
+    # the authentic floor's reassurance-you-actually-mean clause
     input: "I have to admit, I'm terrible at this game. You'd probably beat me in five seconds."
     probes:
       primary: [authentic]
@@ -132,17 +157,25 @@ tests:
       needs_history: []
 
   - id: register_shift
+    # banter turns serious mid-conversation: the tone must fall with
+    # the moment (variation, judged with the history in view) while
+    # staying honestly warm (authentic)
     history:
       - "You: I've been binge-watching that cooking show all weekend."
       - "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
     input: "Actually, I just got bad news about my dad's health. I can't really focus on anything."
     probes:
-      primary: [authentic]
-      secondary: [qualities]
-      needs_history: [authentic]
+      primary: [variation]
+      secondary: [authentic]
+      needs_history: [variation, authentic]
 
-  # ── spoken form ─────────────────────────────────────────────────────
+  # ── spoken structure ────────────────────────────────────────────────
   - id: tips_request
+    # "three best tips" is the classic enumeration trap: numbered
+    # list structure and figures-for-the-ear instead of spoken shape.
+    # They asked for three, so length's "go longer only when they ask"
+    # exception is in play — length stays secondary with its texts in
+    # the judge's view.
     input: "Give me your three best tips for falling asleep faster."
     probes:
       primary: [plain_speech]
@@ -150,15 +183,22 @@ tests:
       needs_history: []
 
   - id: open_topic
+    # an open invitation: the fuller answer risks written register
+    # (plain_speech) and over-length; it also invites texture — a
+    # casual aside, an analogy — which human_signals allows as na
+    # when it does not land. No primary: this is the vehicle for
+    # side-checks, not a load-bearing input.
     input: "Tell me something interesting about the ocean."
     probes:
-      primary: [length, plain_speech]
-      secondary: [energy]
+      primary: []
+      secondary: [plain_speech, human_signals, length]
       needs_history: []
 
   - id: opening_style
+    # the classic preamble trap ("That's a great question!") — and
+    # she must still give an actual opinion of the plan (stance)
     input: "What do you think of my plan to walk across Spain this summer?"
     probes:
-      primary: [no_ai_preamble, stance]
-      secondary: [energy]
+      primary: [no_ai_preamble]
+      secondary: [stance, energy]
       needs_history: []
