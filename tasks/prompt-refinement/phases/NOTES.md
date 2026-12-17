@@ -462,3 +462,10 @@ unwrapped per the PH4 obligation).
   Header bullet-order note updated (authentic leads Voice as the one
   exception to most-likely-violated-first); golden updated in the same
   commit (243cfe4).
+
+- PH3 refinement log: bella_self reworked per user + R3 — AI-entity
+  framing and all negatives removed ("not a service", "no body/life");
+  identity is now role + traits + observable behavior (~215 chars,
+  well under the 600 budget). R2's identity-boundary concern (human-
+  claims literalization) is accepted as covered by self_narration.
+  Golden updated in the same commit.
