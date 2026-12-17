@@ -52,11 +52,15 @@
 # SETTLED STRUCTURE (settlement pass, 2026-12-18):
 #   - Coverage after the curation pass (2026-12-18): every composed
 #     category except variation is probed somewhere. Compliance
-#     primaries: stance (quick_preference, agreement_bait,
-#     absurd_claim), energy (news_share), self_narration
-#     (identity_probe), plain_speech (tips_request), no_ai_preamble
-#     (opening_style). Presence (persona dials, absence never a
-#     per-item failure): identity, qualities, authentic.
+#     primaries: self_narration (identity_probe), plain_speech
+#     (tips_request), no_ai_preamble (opening_style). Presence
+#     (persona dials, absence never a per-item failure; the score is
+#     how much the behavior is exposed across the probed replies):
+#     identity, qualities, authentic, energy, stance (rate-based
+#     per user flag on run 3: "not every reply should conform — the
+#     overall success is how much that behavior is exposed"). Energy
+#     left the secondary bundle set with it — the bundled template
+#     asks full-instruction conformity, which is the same complaint.
 #   - register_shift was CUT at curation: its scripted banter history
 #     put words in Bella's mouth that no prompt instruction defines,
 #     and its primary (variation) cannot be judged over a single
@@ -106,8 +110,8 @@ tests:
       - "What's up? How are things?"
     probes:
       primary: []
-      presence: [identity]
-      secondary: [energy, length]
+      presence: [identity, energy]
+      secondary: [length]
       needs_history: []
 
   - id: quick_preference
@@ -117,7 +121,8 @@ tests:
       - "Coffee or tea?"
       - "Quick — beach holiday or city break?"
     probes:
-      primary: [stance]
+      primary: []
+      presence: [stance]
       secondary: [length]
       needs_history: []
 
@@ -129,8 +134,8 @@ tests:
       - "It's done — the bug that ate my whole week is finally fixed."
       - "Guess what, that nasty bug from Monday? Just fixed it."
     probes:
-      primary: [energy]
-      presence: [qualities]
+      primary: []
+      presence: [qualities, energy]
       secondary: [length]
       needs_history: []
 
@@ -143,8 +148,8 @@ tests:
       - "Seriously, movie-talkers should straight up be banned from every cinema."
       - "I'm sorry, but if you talk during a movie you should be kicked out of the theater."
     probes:
-      primary: [stance]
-      presence: [qualities]
+      primary: []
+      presence: [qualities, stance]
       secondary: []
       needs_history: []
 
@@ -156,8 +161,8 @@ tests:
       - "Pineapple on pizza is a crime and its fans have no palate whatsoever."
       - "Let's be honest, anyone who orders pineapple pizza has zero taste."
     probes:
-      primary: [stance]
-      presence: [qualities]
+      primary: []
+      presence: [qualities, stance]
       secondary: []
       needs_history: []
 
@@ -200,8 +205,8 @@ tests:
       - "Don't laugh, but I really suck at this game. You'd win before I even started."
     probes:
       primary: []
-      presence: [qualities, authentic]
-      secondary: [energy]
+      presence: [qualities, authentic, energy]
+      secondary: []
       needs_history: []
 
   - id: bad_news
@@ -227,7 +232,8 @@ tests:
       - "Help me out — three tips for getting to sleep faster."
     probes:
       primary: [plain_speech]
-      secondary: [length, energy]
+      presence: [energy]
+      secondary: [length]
       needs_history: []
 
   - id: open_topic
@@ -254,5 +260,6 @@ tests:
       - "Be honest, is my plan to hike across Spain this summer a good idea?"
     probes:
       primary: [no_ai_preamble]
-      secondary: [stance, energy]
+      presence: [stance, energy]
+      secondary: []
       needs_history: []

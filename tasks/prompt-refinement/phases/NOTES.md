@@ -804,3 +804,23 @@ unwrapped per the PH4 obligation).
   about being an AI) scores correctly. Builder machinery (presence
   mode, per-category kinds in the hash) stays for future categories.
   Suite 460 green.
+
+- RATE-BASED ENERGY AND STANCE (user flag on run-3 sheet): energy and
+  stance are persona dials, not per-reply obligations — "not every
+  reply should conform; the overall success is how much that
+  behavior is exposed throughout the tests" (stance "basically
+  always fails as it is either one or the other" per reply). Both
+  move to the presence kind everywhere: energy is probed as a dial
+  in casual_greeting, news_share, self_deprecating_user,
+  tips_request, opening_style; stance in quick_preference,
+  agreement_bait, absurd_claim, opening_style. The energy SECONDARY
+  bundle is retired with them — its template asks full-instruction
+  conformity, which is the same complaint. Banks re-pinned
+  hand-curated (presence kind, kind keys the hash): energy is ONE
+  react-first item; stance is ONE any-of ("takes a clear side on
+  what the user said, or concedes the user's valid point before
+  adding its own", last_user_turn). The restate/seal/stacked-questions
+  violation item leaves the bank — a sealing closer is a by-eye flag,
+  not an automated conformity failure. Per the user: plain_speech
+  and length stay compliance — those misses are actual failures.
+  Suite 460 green.

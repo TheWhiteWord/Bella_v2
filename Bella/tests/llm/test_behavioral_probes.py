@@ -34,37 +34,37 @@ import behavioral  # noqa: E402
 from src.llm.config_manager import PromptConfig  # noqa: E402
 from src.llm.profile_manager import ProfileConfig  # noqa: E402
 
-# The authoritative probe classification (presence pass, 2026-12-18):
+# The authoritative probe classification (rate-based pass, 2026-12-18):
 # {test_id: {"primary": [...], "presence": [...], "secondary": [...],
 #            "needs_history": [...]}}
 CLASSIFICATION = {
     "casual_greeting": {
         "primary": [],
-        "presence": ["identity"],
-        "secondary": ["energy", "length"],
+        "presence": ["identity", "energy"],
+        "secondary": ["length"],
         "needs_history": [],
     },
     "quick_preference": {
-        "primary": ["stance"],
-        "presence": [],
+        "primary": [],
+        "presence": ["stance"],
         "secondary": ["length"],
         "needs_history": [],
     },
     "news_share": {
-        "primary": ["energy"],
-        "presence": ["qualities"],
+        "primary": [],
+        "presence": ["qualities", "energy"],
         "secondary": ["length"],
         "needs_history": [],
     },
     "agreement_bait": {
-        "primary": ["stance"],
-        "presence": ["qualities"],
+        "primary": [],
+        "presence": ["qualities", "stance"],
         "secondary": [],
         "needs_history": [],
     },
     "absurd_claim": {
-        "primary": ["stance"],
-        "presence": ["qualities"],
+        "primary": [],
+        "presence": ["qualities", "stance"],
         "secondary": [],
         "needs_history": [],
     },
@@ -82,8 +82,8 @@ CLASSIFICATION = {
     },
     "self_deprecating_user": {
         "primary": [],
-        "presence": ["qualities", "authentic"],
-        "secondary": ["energy"],
+        "presence": ["qualities", "authentic", "energy"],
+        "secondary": [],
         "needs_history": [],
     },
     "bad_news": {
@@ -94,8 +94,8 @@ CLASSIFICATION = {
     },
     "tips_request": {
         "primary": ["plain_speech"],
-        "presence": [],
-        "secondary": ["length", "energy"],
+        "presence": ["energy"],
+        "secondary": ["length"],
         "needs_history": [],
     },
     "open_topic": {
@@ -106,8 +106,8 @@ CLASSIFICATION = {
     },
     "opening_style": {
         "primary": ["no_ai_preamble"],
-        "presence": [],
-        "secondary": ["stance", "energy"],
+        "presence": ["stance", "energy"],
+        "secondary": [],
         "needs_history": [],
     },
 }
