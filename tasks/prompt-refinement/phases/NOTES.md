@@ -909,3 +909,25 @@ unwrapped per the PH4 obligation).
   variation): its effect shows through length/plain_speech/energy
   rates; wiring a direct probe is a possible follow-up. Golden pins
   updated (test_prompt_config). Suite 463 green.
+
+- NEW BASELINE RUN (run 8, after the prompt ships: P1 + L3 + one_point;
+  kev first stage + the stage-2 LLM pass (--llm-assessment true) per
+  user request — note: --llm-assessment true is a SEPARATE MODE, it
+  reviews the stored first-stage results and never regenerates; run
+  generation first, then the assessment pass, then --collect
+  --report): overall 71/93 (76%) GOOD — best baseline yet. LENGTH
+  9/12 (75%, up from 5/12 at the pre-ship prompt): news_share 28/29/39
+  words, casual_greeting 15/27/37, quick_preference 2/19/37 (a
+  two-word reply!), open_topic 51/60/81 — the one_point instruction's
+  effect is visible in-suite. tips_request still 88/180/200: the
+  count-override lands sometimes, monsters remain (the known 8B
+  ceiling). plain_speech 7/9 (from 6/9). The stable residuals:
+  stance 5/12 (third consecutive run at 42% — real, deprioritized by
+  user) and self_narration 1/3 (second run in a row). Stage 2 (Lexi
+  reviewing kev) wrote assessment.json: 10 category notes, 15 reply
+  notes where kev looked wrong or unclear — stance drew 5 (kev's
+  stance calls are its least confident), tips_request/0 drew
+  energy+plain_speech ("too long, unnecessary details"). Artifacts:
+  results/behavioral/Lexi_8B/{replies,answers,scores,assessment}.json
+  + review.md (untracked by design); report:
+  human_result/behavioral_Lexi_8B_kev-llm.html.
