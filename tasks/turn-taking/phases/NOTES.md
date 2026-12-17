@@ -1078,3 +1078,14 @@ are PH5's; the offline seams pin everything PH5 will observe.
   long reply 1.76s / 2.31s / 2.24s; ttft 13-17 ms all three; boot
   3.0s / 2.5s / 2.5s. lfm2_8b stored results keep the old shape
   (new columns show a dash). Recorded, not analyzed.
+
+### PH5 (model ids renamed, 2026-12-18)
+
+- The temp bella_eval_ ids are gone: llama-swap now serves Lexi_8B,
+  Qwen3_8B, LFM2_8B (config renamed + llama-swap restarted,
+  verified: /v1/models clean, live chat smoke on Qwen3_8B ok).
+  models.json registry and _default_assessor follow; Bella/.env
+  BELLA_CHAT_MODEL=Qwen3_8B (the app now runs qwen).
+- Stored results and report HTMLs keep the old bella_eval_* dir
+  names as history per the user's call; new runs write under the
+  new ids.

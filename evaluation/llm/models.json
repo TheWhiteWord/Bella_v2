@@ -1,5 +1,5 @@
 {
-  "_default_assessor": "bella_eval_qwen3_8b",
+  "_default_assessor": "Qwen3_8B",
   "Gemma-4-E2B": {
     "note": "current Bella chat model (baseline)",
     "params": {
@@ -7,7 +7,7 @@
       "top_p": 0.9
     }
   },
-  "bella_eval_lexi8b": {
+  "Lexi_8B": {
     "note": "Llama-3-8B-Lexi-Uncensored Q4_K_M",
     "params": {
       "temperature": 0.8,
@@ -15,7 +15,7 @@
       "repeat_penalty": 1.0
     }
   },
-  "bella_eval_qwen3_8b": {
+  "Qwen3_8B": {
     "note": "Qwen3-8B-Uncensored Q4_K_M",
     "params": {
       "temperature": 0.6,
