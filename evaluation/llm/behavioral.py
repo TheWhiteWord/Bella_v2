@@ -462,7 +462,18 @@ async def run(model: str, args) -> dict:
 # the same item texts the human sheet gets. p_true >= 0.5 becomes yes.
 
 KEV_YES_THRESHOLD = 0.5
+# |p - threshold| within this margin is BORDERLINE: the verdict is a
+# coin-flip, not a measurement. Surfaced in the report so a glance
+# separates measured rows from guessed ones; scoring is unchanged.
+KEV_BORDERLINE_MARGIN = 0.1
 KEV_TIMEOUT_S = 30.0
+
+
+def _borderline(p) -> bool:
+    """True when a Kev p_true sits in the borderline band around the
+    yes threshold (scored verdicts stay yes/no — this only marks
+    confidence)."""
+    return p is not None and abs(p - KEV_YES_THRESHOLD) <= KEV_BORDERLINE_MARGIN
 
 
 def _kev_state(run_) -> str:
@@ -1137,6 +1148,26 @@ def _load_evaluator_answers(model_dir: Path) -> dict:
     return evaluators
 
 
+def _load_evaluator_probabilities(model_dir: Path) -> tuple:
+    """(evaluator name, {(test, sample, category, item): p_true}) from
+    the answers.json of a kev first stage — the llm and human
+    evaluators have no probabilities. ("", {}) when absent."""
+    try:
+        data = json.loads((model_dir / "answers.json").read_text())
+    except (OSError, json.JSONDecodeError):
+        return "", {}
+    if not isinstance(data.get("probabilities"), dict):
+        return "", {}
+    name = data.get("evaluator", "kev")
+    flat = {}
+    for test, samples in data["probabilities"].items():
+        for sample, probe_probs in samples.items():
+            for key, p in (probe_probs or {}).items():
+                category, item = _split_probe_key(key)
+                flat[(test, int(sample), category, item)] = p
+    return name, flat
+
+
 
 
 GRADE_COLORS = {"POOR": "#c62828", "DECENT": "#e65100",
@@ -1191,12 +1222,17 @@ def report(args) -> int:
         data = json.loads((model_dir / "replies.json").read_text())
         replies = {(r["test"], r["sample"]): r for r in data["runs"]}
         evaluators = _load_evaluator_answers(model_dir)
+        probs_name, probs = _load_evaluator_probabilities(model_dir)
         if not evaluators:
             print(f"== {model}: no evaluator answers yet — nothing to report")
             continue
         for name, answers in evaluators.items():
             hard_items = _hard_items(model_dir)
             polarities = _polarity_items(model_dir)
+            # per-answer confidences exist only for the kev evaluator
+            ev_probs = probs if name == probs_name else {}
+            borderline = {key for key, p in ev_probs.items()
+                          if _borderline(p)}
             by_category = _rollup_by_category(answers, hard_items,
                                               polarities)
             scored = sum(e["scored"] for e in by_category.values())
@@ -1214,7 +1250,15 @@ def report(args) -> int:
                      f"({100 * rate:.0f}%)</span>"
                      f"<span class='grade' "
                      f"style='color:{GRADE_COLORS[grade]}'>{grade}</span>"
-                     "</div>"]
+                     + (f" <span class='chip'>{len(borderline)} "
+                        "borderline</span>" if borderline else "")
+                     + "</div>"]
+            if borderline:
+                page.append(
+                    "<p class='sub'>borderline: the answer's p_true "
+                    f"sits within +-{KEV_BORDERLINE_MARGIN} of the "
+                    f"{KEV_YES_THRESHOLD} threshold — a coin-flip "
+                    "verdict, marked ~ below, not a measurement.</p>")
             # default assessment (rule-based, per category) right after
             # an llm assessment (assessment.json) overrides the static
             # rule-based lines and adds category notes. It reviews the
@@ -1255,9 +1299,12 @@ def report(args) -> int:
                              if e["gated"] else "")
                 na_chip = (f" <span class='chip'>{e['na']} na</span>"
                            if e["na"] else "")
+                n_border = sum(1 for k_ in borderline if k_[2] == cat)
+                bl_chip = (f" <span class='chip'>{n_border} "
+                           "borderline</span>" if n_border else "")
                 page.append(
                     f"<li><b>{cat}</b> {_bar(r * 100, color)} "
-                    f"{y}/{n}{na_chip}{gate_chip} "
+                    f"{y}/{n}{na_chip}{bl_chip}{gate_chip} "
                     f"<span class='chip {verdict.lower()}'>{verdict}</span>"
                     f"<span class='note'>{H.escape(line)}"
                     + (f" — {H.escape(note)}" if note else "")
@@ -1318,8 +1365,11 @@ def report(args) -> int:
                             if polarities.get((u, item)) == "no_good":
                                 ans = {"yes": "no", "no": "yes"}.get(
                                     ans, ans)
+                            mark = _mark(ans)
+                            if (test_id, sample, u, item) in borderline:
+                                mark += " <span class='chip'>~</span>"
                             page.append(f"<span class='um'>{label} "
-                                        f"{_mark(ans)}</span> ")
+                                        f"{mark}</span> ")
                     page.append("</p></div>")
                 page.append("</div>")
 

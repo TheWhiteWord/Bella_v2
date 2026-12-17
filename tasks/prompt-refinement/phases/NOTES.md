@@ -681,3 +681,21 @@ unwrapped per the PH4 obligation).
   run-1 artifacts stay pinned to the old defective questions; the
   next run judges against the corrected sets. Suite 447 green (+4
   tests).
+
+- Borderline flagging in the report (user decision after weighing
+  binary vs graded answers against the HF decision-model blog): items
+  stay pure binary noul — the score primitive exists natively but was
+  rejected on measurement grounds (a holistic score has zero
+  redundancy, ordinal uncertainty collapses to mid-scale as a
+  plausible-looking number, it cannot be calibrated against the
+  human yes/no sheet, and rates over many atomic items are both more
+  reliable and diagnostic). What the binary contract was missing is
+  CONFIDENCE visibility, so: kev p_true within +-0.1 of the 0.5
+  threshold is flagged borderline in the HTML report — overall count
+  chip, per-category chip, ~ on the per-item mark — scoring untouched.
+  Regenerated on run 1: 67/186 answers (36%) are borderline,
+  concentrated in qualities (17/27), stance (11/30), length (10/15)
+  — a third of Kev's verdicts are coin-flips, which further deflates
+  the 45% machine-only rollup as a compliance number and sharpens
+  what the human ground-truth pass needs to arbitrate. Suite 448
+  green.

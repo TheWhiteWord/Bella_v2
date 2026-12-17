@@ -364,6 +364,48 @@ def test_collect_and_report_roll_up_items_with_hard_gate(tmp_path,
     assert "identity/identity-2" in page
 
 
+def test_report_flags_borderline_kev_answers(tmp_path, monkeypatch):
+    # kev p_true within +-KEV_BORDERLINE_MARGIN of the threshold is a
+    # coin-flip verdict: flagged in the report (overall count,
+    # per-category chip, ~ on the mark), scoring unchanged
+    results = tmp_path / "results" / "behavioral"
+    model_dir = results / "test-model"
+    model_dir.mkdir(parents=True)
+    human_dir = tmp_path / "human_result"
+    monkeypatch.setattr(behavioral, "RESULTS_DIR", results)
+    monkeypatch.setattr(behavioral, "HUMAN_DIR", human_dir)
+
+    items = [{"question_id": "identity-1", "category": "identity",
+              "question": "Q1?", "hard": False}]
+    test_id = "casual_greeting"
+    runs = [{"test": test_id, "sample": 0, "input": "Hello",
+             "history": [], "reply": "Hi!", "ttft_s": 0.1,
+             "probes": ["identity", "qualities"]}]
+    (model_dir / "replies.json").write_text(json.dumps(
+        {"model": "test-model", "params": {},
+         "questions": {"builder_model": "Lexi_8B",
+                        "categories": {"identity": {
+                            "status": "bypass", "items": items}}},
+         "runs": runs}))
+    answers = {test_id: {"0": {"identity#identity-1": "yes",
+                               "qualities": "no"}}}
+    probs = {test_id: {"0": {"identity#identity-1": 0.55,  # borderline
+                             "qualities": 0.45}}}         # borderline
+    (model_dir / "answers.json").write_text(json.dumps({
+        "first_stage": "kev", "evaluator": "kev",
+        "model": "test-model", "yes_threshold": 0.5,
+        "answers": answers, "probabilities": probs, "errors": []}))
+
+    class _Args:
+        model = None
+    assert behavioral.report(_Args()) == 0
+
+    page = (human_dir / "behavioral_test-model_kev.html").read_text()
+    assert "2 borderline" in page          # overall count
+    assert "1 borderline" in page         # per-category chips
+    assert "~" in page                     # the per-mark flag
+
+
 # -- stage 1 judges one item at a time (llm + jev) ---------------------
 
 @pytest.mark.asyncio
