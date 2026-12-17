@@ -47,7 +47,7 @@ prompt:
         bullets: [think_for_yourself, direct, witty, warm]
     - group:
         title: Dialogue style
-        bullets: [spoken_form, plain_speech, length, no_ai_preamble, authentic, energy, variation, human_signals]
+        bullets: [no_ai_preamble, energy, variation, human_signals, plain_speech, length, spoken_form, authentic]
     - group:
         title: Judgment
         bullets: [match_moment, merits]
