@@ -84,7 +84,15 @@ change they pin (per `prompts.yaml` header contract).
   - Exit: tests green (golden updated deliberately); default profile prompt
     reworked per research, not taste.
 
-- [ ] **PH4 — Evaluation re-coupling to categories** (spec WS4, profile layer)
+- [x] **PH4 — Evaluation re-coupling to categories** (spec WS4) — done
+  2026-12-18, suite green at 378; ran before [R4]-gated PH3 by design.
+  Probes are category ids with primary/secondary/needs_history; the harness
+  reads the active profile's composed categories (heard text); secondary
+  probes use the template, primary probes raise the PH5 pointer; rollups
+  per category; pre-category results archived under
+  `evaluation/llm/results/behavioral-pre-categories/`. Carried obligations
+  for PH5: question store keys on composed category TEXTS (not profile
+  name); three raises-wrapped run tests drop their wrappers (NOTES PH4).
   - `behavioral_cases.yaml`: probes reference category ids with
     `primary`/`secondary` + `needs_history` declarations; hand-maintained
     `profile:` map deleted; harness reads composed categories from the
