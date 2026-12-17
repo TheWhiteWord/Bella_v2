@@ -63,7 +63,13 @@ change they pin (per `prompts.yaml` header contract).
     composes and validates; app runs on the active profile.
 
 - [ ] **PH3 — Prompt content + group skeleton rework** (spec WS3, [R2]+[R3]
-  now, [R4] gates overall sequencing; unit gap table from spec WS1)
+  now, [R4] gates sequencing; unit gap table from spec WS1). REORDERED
+  after PH4 (2026-12-18): PH3 is [R4]-gated and deliberately changes the
+  prompt; landing the category-agnostic evaluation first makes PH3's
+  changes measurable by the suite. Carried obligations from PH2/PH4:
+  flip scalar-selection tolerance to strict when variant/optional
+  categories exist (NOTES PH2TSK1); composer + selected_units learn
+  variant/optional together (NOTES PH2).
   - Apply the unit gap table: new core categories (fillers, one-question,
     react-then-inform, barge-in, dead-ends, data-for-the-ear, stance policy,
     register structure), reworded abstract negatives, curated exemplar core
