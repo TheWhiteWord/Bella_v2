@@ -632,3 +632,22 @@ unwrapped per the PH4 obligation).
   0.2s for a 3-question judgment; Kev flagged a fabricated-weather
   reply at p=0.95 on an early probe — promising judge quality at
   4B scale. Suite 443 green.
+
+- FIRST FULL EVALUATION RUN (Lexi_8B, kev first stage, 3 samples,
+  2026-12-18): the pipeline works end to end — question sets built
+  for all nine primary categories (energy needed one retry after an
+  online quarantine: 2 valid of 10 candidates first pass; all others
+  first-pass), check-before-eval bypassed the eight hash-matched
+  sets on the run, 39 replies generated, 186 Kev answers, 0 errors,
+  one /v1/systemone request per run. Artifacts: replies.json,
+  review.md (blank human sheet), answers.json, scores.json, HTML
+  report. Kev's machine-only rollup (no human ground truth yet):
+  no_ai_preamble 12/12, human_signals 3/3, plain_speech 14/15,
+  qualities 19/27, identity 8/18, self_narration 5/9, authentic 7/24,
+  stance 8/30, length 3/15, energy 1/18, variation 3/15 — overall
+  45%. NOT interpretable as compliance yet: Kev's verdicts are
+  uncalibrated against the human sheet (the low energy/stance/length
+  rows could be model non-compliance, Kev harshness, or item wording
+  — the human ground-truth pass + the collect agreement report are
+  the designed disambiguators). Side finding: piping a run through
+  `head` SIGPIPEs the harness mid-judgment — capture runs to a file.
