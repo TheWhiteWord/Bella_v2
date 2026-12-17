@@ -17,8 +17,13 @@ from dotenv import load_dotenv
 import pathlib
 from openai import AsyncOpenAI, APIConnectionError
 
-_PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[3]
+_PROJECT_ROOT = pathlib.Path(__file__).resolve().parents[2]
 _ENV_PATH = _PROJECT_ROOT / ".env"
+# Same .env file src/inference/config.py loads (the package root's
+# .env, not the repo root's). ONE file, ONE load: with two load points
+# both overriding, which file won depended on import order — a silent
+# config divergence (verified live: effort from one, budget from the
+# other in the same process).
 load_dotenv(dotenv_path=_ENV_PATH, override=True)
 
 from src.inference import config as endpoint_config
