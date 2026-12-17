@@ -32,7 +32,7 @@ Additive, orthogonal to the voice loop.
 
 Touches the loop core — hence last, with containment:
 
-- `BELLA_BARGE_IN` env flag, default OFF: flag off = today's loop,
+- `BELLA_BARGE_IN` env flag, default ON (opt-out: 0/false/off/no): flag off = today's loop,
   byte-for-byte. Reverting is a config change, not a code change.
 - Stage 1: keep VAD running during TTS playback (recorder not paused);
   user speech detected while Bella talks -> `tts_engine.stop()` (exists,

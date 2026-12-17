@@ -1138,3 +1138,15 @@ are PH5's; the offline seams pin everything PH5 will observe.
   The superseded research/model-eval spike (cases.json,
   run_model_eval.py, its results) is deleted — the evaluation/
   harness replaced it.
+
+### PH5 (turn-taking defaults flipped ON, 2026-12-18)
+
+- Live smoke found the features silently inert: BELLA_EOU and
+  BELLA_BARGE_IN were unset and both defaulted OFF, so the app ran
+  the classic loop (mic paused during playback, fixed 1.5 s timer,
+  zero Jev events in the trace). Flags enabled in .env for the
+  live session, then the DEFAULTS flipped in config.py per the
+  user's call: both now ON when unset; "0"/"false"/"off"/"no"
+  opts out (revert stays a config change). Docstrings, main.py
+  comment, roadmap doc updated; 4 tests updated to the new
+  default semantics (302 pass).

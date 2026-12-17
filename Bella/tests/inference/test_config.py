@@ -99,15 +99,15 @@ def test_stream_chat_truthy_values_on(monkeypatch):
         assert config.stream_chat() is True, value
 
 
-def test_eou_default_off(monkeypatch):
+def test_eou_default_on(monkeypatch):
     monkeypatch.delenv("BELLA_EOU", raising=False)
-    assert config.eou() is False
+    assert config.eou() is True
 
     monkeypatch.setenv("BELLA_EOU", "")
-    assert config.eou() is False
+    assert config.eou() is True
 
     monkeypatch.setenv("BELLA_EOU", "   ")
-    assert config.eou() is False
+    assert config.eou() is True
 
 
 def test_eou_falsy_values_off(monkeypatch):
@@ -122,15 +122,15 @@ def test_eou_truthy_values_on(monkeypatch):
         assert config.eou() is True, value
 
 
-def test_barge_in_default_off(monkeypatch):
+def test_barge_in_default_on(monkeypatch):
     monkeypatch.delenv("BELLA_BARGE_IN", raising=False)
-    assert config.barge_in() is False
+    assert config.barge_in() is True
 
     monkeypatch.setenv("BELLA_BARGE_IN", "")
-    assert config.barge_in() is False
+    assert config.barge_in() is True
 
     monkeypatch.setenv("BELLA_BARGE_IN", "   ")
-    assert config.barge_in() is False
+    assert config.barge_in() is True
 
 
 def test_barge_in_falsy_values_off(monkeypatch):

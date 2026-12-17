@@ -25,18 +25,20 @@ class TestAttachTurnTaking:
         main_module.attach_turn_taking(recorder)
         assert recorder.turn_end_decider is None
 
-    def test_attaches_nothing_when_eou_unset(self, monkeypatch):
+    def test_attaches_decider_when_eou_unset(self, monkeypatch):
+        # EOU defaults ON: unset means enabled
         monkeypatch.delenv("BELLA_EOU", raising=False)
         recorder = BufferedRecorder()
         main_module.attach_turn_taking(recorder)
-        assert recorder.turn_end_decider is None
+        assert isinstance(recorder.turn_end_decider, JevTurnEndDecider)
 
 
 class TestJevWarmupNeeded:
-    def test_off_when_both_flags_unset(self, monkeypatch):
+    def test_on_when_both_flags_unset(self, monkeypatch):
+        # both default ON: unset means warmup needed
         monkeypatch.delenv("BELLA_EOU", raising=False)
         monkeypatch.delenv("BELLA_BARGE_IN", raising=False)
-        assert main_module.jev_warmup_needed() is False
+        assert main_module.jev_warmup_needed() is True
 
     def test_on_when_eou_only(self, monkeypatch):
         monkeypatch.setenv("BELLA_EOU", "1")

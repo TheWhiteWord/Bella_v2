@@ -145,8 +145,7 @@ def attach_turn_taking(recorder: BufferedRecorder) -> None:
 
 def jev_warmup_needed() -> bool:
     """True when any turn-taking feature needs Jev warm at startup
-    (either flag ON; BELLA_BARGE_IN defaults OFF, so today this is
-    the EOU flag alone — PH4's detector reuses this seam)."""
+    (either flag ON — both default ON, so normally always)."""
     return endpoint_config.eou() or endpoint_config.barge_in()
 
 
