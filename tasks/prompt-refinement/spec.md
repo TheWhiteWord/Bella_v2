@@ -10,6 +10,23 @@ below do not depend on them.
 
 Branch: `dev/prompt-refinement`.
 
+## Prior work on this branch (superseded structure, carried decisions)
+
+Phase 0 (commit b91dce2, spec of the same name in history) classified units
+into a `prompt.tiers` metadata block: core = conversational fundamentals,
+persona = user-selectable dials. That structure is superseded by this spec's
+catalog (WS2 removes `tiers:`); the decisions settled with the user on
+2026-12-17 carry over unchanged and are reflected in the tier column of the
+gap table:
+
+- `self_entity` kept whole as the persona anchor (no split at that time; the
+  relationship/self-claim split below is the research-driven successor);
+- `authentic`, `match_moment`, `merits` are CORE (AI-tell fixes and
+  conversation quality, not personality) — `match_moment`'s Bella-specific
+  wording ("banter gets your wit") stays a flagged rewording candidate;
+- text-level changes are proposed from research findings before being
+  applied (that instruction is honored by PH3).
+
 ## Problem
 
 Three problems, one root cause: the persona prompt is a flat, fixed artifact.

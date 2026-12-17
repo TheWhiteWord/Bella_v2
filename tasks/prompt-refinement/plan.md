@@ -20,6 +20,11 @@ change they pin (per `prompts.yaml` header contract).
 
 ## Phases
 
+- [x] **PH0 — Tier classification** (superseding spec in git history,
+  commit b91dce2) — done 2026-12-17, tests green (302 passed). Its settled
+  decisions are carried into spec.md §Prior work; the `tiers:` metadata is
+  removed by PH1's catalog structure.
+
 - [ ] **PH1 — Catalog restructure** (spec WS2, research-independent)
   - `Bella/src/config/prompts.yaml`: flat `units:`/`tiers:` → `core:` /
     `persona:` category sections (kind, texts/presets, limits) + `assembly:`
