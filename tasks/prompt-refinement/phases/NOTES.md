@@ -848,3 +848,14 @@ unwrapped per the PH4 obligation).
   punctuated. The "one or two sentences" clause of the instruction
   is a style note, not a gate; if it ever matters, it matters in the
   PROMPT, not the harness. Suite 463 green.
+
+- PRE-CATEGORY CLEANUP: removed the orphaned results directory
+  evaluation/llm/results/behavioral-pre-categories/ (Lexi_8B,
+  Gemma-4-E2B, Qwen3_8B — replies/answers/scores/assessment/review
+  from the pre-PH4 flat-unit suite; no code referenced it and the
+  NOTES PH4 line already forbade re-collecting it) and the three
+  old-suite behavioral reports (behavioral_*_jev-llm.html). Removed
+  the legacy answers_<name>.json side-file loading from
+  _load_evaluator_answers — answers.json is the only machine verdict
+  source now. Mechanics/technical results and reports stay (those
+  suites are current). Suite green after (463).

@@ -108,8 +108,10 @@ change they pin (per `prompts.yaml` header contract).
   Probes are category ids with primary/secondary/needs_history; the harness
   reads the active profile's composed categories (heard text); secondary
   probes use the template, primary probes raise the PH5 pointer; rollups
-  per category; pre-category results archived under
-  `evaluation/llm/results/behavioral-pre-categories/`. Carried obligations
+  per category (the pre-category results that had been archived under
+  `evaluation/llm/results/behavioral-pre-categories/` were removed
+  2026-12-18, together with their reports and the legacy
+  answers_<name>.json side-file loading). Carried obligations
   for PH5: question store keys on composed category TEXTS (not profile
   name); three raises-wrapped run tests drop their wrappers (NOTES PH4).
   - `behavioral_cases.yaml`: probes reference category ids with

@@ -1181,7 +1181,7 @@ def _split_probe_key(key):
 def _hard_items(model_dir: Path) -> dict:
     """{(category, item id): True} for hard-constraint items, from the
     question sets recorded in replies.json at RUN time — rollups never
-    guess from a possibly-drifted store. Absent/legacy replies.json
+    guess from a possibly-drifted store. An unreadable replies.json
     degrades to no gating."""
     try:
         data = json.loads((model_dir / "replies.json").read_text())
@@ -1292,8 +1292,7 @@ def _load_evaluator_answers(model_dir: Path) -> dict:
     probes ('category#item id' keys in answers.json).
 
     The canonical stage-1 verdicts live in answers.json (the
-    evaluator's name comes from its content); any legacy
-    answers_<name>.json side files still count as evaluator <name>.
+    evaluator's name comes from its content).
     """
     def flat_of(data):
         flat = {}
@@ -1315,11 +1314,6 @@ def _load_evaluator_answers(model_dir: Path) -> dict:
         data = json.loads(main.read_text())
         name = data.get("evaluator", "machine")
         flat = flat_of(data)
-        if flat:
-            evaluators[name] = flat
-    for side in sorted(model_dir.glob("answers_*.json")):
-        name = side.stem[len("answers_"):]
-        flat = flat_of(json.loads(side.read_text()))
         if flat:
             evaluators[name] = flat
     return evaluators
@@ -1587,8 +1581,7 @@ def collect(args) -> int:
     Evaluators, per model directory:
       human    the A: lines filled in review.md (ground truth)
       machine  answers.json (stage-1 verdicts: kev or the llm assessor)
-    Any legacy answers_<name>.json side file still counts as evaluator
-    <name>. When two or more evaluators have answers for the same
+    When two or more evaluators have answers for the same
     model, their agreement is reported per category — the 'does it
     match' comparison.
     """
