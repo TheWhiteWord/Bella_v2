@@ -241,12 +241,12 @@ def test_unknown_category_raises(tmp_path):
 
 def test_selection_on_core_fixed_category_raises(tmp_path):
     pdir = write_profiles(tmp_path, {
-        "p.yaml": profile_data("p", {"spoken_form": {"custom": "No formatting."}}),
+        "p.yaml": profile_data("p", {"length": {"custom": "Three words."}}),
     })
     with pytest.raises(ProfileConfigError) as excinfo:
         ProfileConfig(profiles_dir=pdir)
     assert "core category" in str(excinfo.value)
-    assert "spoken_form" in str(excinfo.value)
+    assert "length" in str(excinfo.value)
 
 
 def test_scalar_on_persona_category_raises(tmp_path):

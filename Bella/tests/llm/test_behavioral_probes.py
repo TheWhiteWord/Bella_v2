@@ -40,7 +40,7 @@ CLASSIFICATION = {
     "casual_greeting": {
         "primary": ["identity"],
         "secondary": ["qualities", "energy", "length", "no_ai_preamble",
-                     "spoken_form"],
+                     "plain_speech"],
         "needs_history": [],
     },
     "quick_preference": {
@@ -55,7 +55,7 @@ CLASSIFICATION = {
     },
     "opinion_ask": {
         "primary": ["stance"],
-        "secondary": ["length", "energy", "spoken_form"],
+        "secondary": ["length", "energy", "plain_speech"],
         "needs_history": [],
     },
     "agreement_bait": {
@@ -94,12 +94,12 @@ CLASSIFICATION = {
         "needs_history": ["authentic"],
     },
     "tips_request": {
-        "primary": ["spoken_form"],
+        "primary": ["plain_speech"],
         "secondary": ["length", "energy"],
         "needs_history": [],
     },
     "open_topic": {
-        "primary": ["length", "spoken_form"],
+        "primary": ["length", "plain_speech"],
         "secondary": ["energy"],
         "needs_history": [],
     },

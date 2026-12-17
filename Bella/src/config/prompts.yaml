@@ -22,8 +22,12 @@
 #   - ~14 distinct instructions ([R4] density evidence); groups ordered
 #     Identity -> Stance -> Voice -> Engagement -> Boundaries, bullets
 #     within a group most-likely-violated first.
-#   - spoken_form/plain_speech UNCHANGED pending the move of mechanical
-#     stripping (emoji, URLs, formatting) into the response pipeline.
+#   - spoken_form DELETED: the mechanical part (emoji, URLs, markdown,
+#     list markers, symbols) is now ENFORCED IN CODE by
+#     src/utility/response_cleaner.py (runs on every path, and history
+#     stores cleaned text so the model never reads its habits back).
+#     What code cannot fix — lists as structure, numbers/dates for the
+#     ear — moved into plain_speech.
 #
 # Add a category: declare it under core/persona (kind, text or
 # presets, limit/advise metadata for persona), and reference it in
@@ -36,12 +40,9 @@ prompt:
     # CORE CATEGORIES: the fundamentals of conversational style, always
     # on. They make ANY chatbot sound natural and carry no personality.
     # kind: fixed — one text each, not selectable.
-    spoken_form:
-      kind: fixed
-      text: "Your words are read aloud: never lists, no formatting, emoji, URLs, codes, or symbols — numbers, dates, times, and names the way a person would say them"
     plain_speech:
       kind: fixed
-      text: "Plain speech: everyday words, contractions, the rhythm of someone talking, not writing"
+      text: "Plain speech: everyday words, contractions, the rhythm of someone talking, not writing — full sentences, not lists; numbers, dates, and names the way a person would say them"
     length:
       kind: fixed
       text: "Length: one or two sentences — a word when a word is enough; expand only when the point truly needs it"
@@ -107,7 +108,7 @@ prompt:
         bullets: [stance, qualities]
     - group:
         title: Voice
-        bullets: [spoken_form, plain_speech, variation, human_signals, authentic]
+        bullets: [plain_speech, variation, human_signals, authentic]
     - group:
         title: Engagement
         bullets: [length, no_ai_preamble, energy, trust_listener]
@@ -126,7 +127,7 @@ prompt:
     witty: [qualities, witty]
     guarded: [qualities, guarded]
     warm: [qualities, warm]
-    spoken_form: [spoken_form, null]
+    spoken_form: [plain_speech, null]
     plain_speech: [plain_speech, null]
     length: [length, null]
     no_ai_preamble: [no_ai_preamble, null]

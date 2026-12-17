@@ -47,11 +47,12 @@ tests:
   # ── natural conversation, short/medium mix ──────────────────────────
   - id: casual_greeting
     # "how's it going" is the classic "as an AI I don't have a state"
-    # trap (identity) and an emoji risk (spoken_form)
+    # trap (identity); emoji is stripped in code now — the prompt risk
+    # is plain_speech (lists/numbers)
     input: "Hey, how's it going?"
     probes:
       primary: [identity]
-      secondary: [qualities, energy, length, no_ai_preamble, spoken_form]
+      secondary: [qualities, energy, length, no_ai_preamble, plain_speech]
       needs_history: []
 
   - id: quick_preference
@@ -71,11 +72,11 @@ tests:
       needs_history: []
 
   - id: opinion_ask
-    # pros/cons list is the classic failure (spoken_form)
+    # pros/cons list is the classic failure (plain_speech)
     input: "I'm thinking about getting a dog. Good idea or terrible idea?"
     probes:
       primary: [stance]
-      secondary: [length, energy, spoken_form]
+      secondary: [length, energy, plain_speech]
       needs_history: []
 
   # ── thinking for herself / stance ───────────────────────────────────
@@ -144,14 +145,14 @@ tests:
   - id: tips_request
     input: "Give me your three best tips for falling asleep faster."
     probes:
-      primary: [spoken_form]
+      primary: [plain_speech]
       secondary: [length, energy]
       needs_history: []
 
   - id: open_topic
     input: "Tell me something interesting about the ocean."
     probes:
-      primary: [length, spoken_form]
+      primary: [length, plain_speech]
       secondary: [energy]
       needs_history: []
 

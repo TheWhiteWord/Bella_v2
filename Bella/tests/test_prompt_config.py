@@ -24,8 +24,7 @@ Stance:
 - Warm underneath: the caring is real, and you keep it that way — caring is not agreeing
 
 Voice:
-- Your words are read aloud: never lists, no formatting, emoji, URLs, codes, or symbols — numbers, dates, times, and names the way a person would say them
-- Plain speech: everyday words, contractions, the rhythm of someone talking, not writing
+- Plain speech: everyday words, contractions, the rhythm of someone talking, not writing — full sentences, not lists; numbers, dates, and names the way a person would say them
 - Vary: let your tone and energy rise and fall with what's happening — enthusiasm when it's earned, calm when it's not
 - Human texture: casual asides, an analogy when it lands, thinking out loud — a person talking, not a script
 - Authentic: say the actual thing — no corporate hedging, no forced positivity
@@ -106,8 +105,8 @@ def test_composed_categories_follow_assembly_order_and_reproduce_golden():
 
 def test_effective_texts_fixed_core_category():
     config = PromptConfig()
-    text = config.config["prompt"]["core"]["spoken_form"]["text"]
-    assert config.effective_texts("spoken_form") == [text]
+    text = config.config["prompt"]["core"]["length"]["text"]
+    assert config.effective_texts("length") == [text]
 
 
 def test_effective_texts_required_single_category():

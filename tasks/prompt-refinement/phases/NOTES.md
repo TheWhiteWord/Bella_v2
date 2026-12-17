@@ -438,3 +438,20 @@ unwrapped per the PH4 obligation).
 - spoken_form/plain_speech untouched pending the code-enforcement
   investigation (mechanical stripping of emoji/URLs/formatting in the
   response pipeline; lists folded into plain_speech wording).
+
+### PH3 (phase-level, spoken-form -> code enforcement, 2026-12-18)
+
+- spoken_form DELETED from the catalog; its mechanical content (emoji,
+  URLs, markdown links/headers/list markers, symbols) is now enforced by
+  `clean_response_for_tts` on every path (streaming chunks, accumulated,
+  non-streaming) — and history stores cleaned text, so the model never
+  reads its own formatting back. Non-mechanical remainder (lists as
+  structure, numbers/dates for the ear) folded into plain_speech.
+- TEMPORARY probe redirect to revisit at settlement: spoken_form ->
+  plain_speech (casual_greeting, tips_request, open_topic, opinion_ask).
+- Cleaner now also fixes a pre-existing hazard: multi-word roleplay
+  spans no longer cross lines (a span could previously swallow a bullet
+  between two asterisks); the safe failure mode is keeping the action's
+  words.
+- The cleaner is deliberately conservative with meaningful symbols
+  (+, %, <): TTS reads them, models use them in content.
