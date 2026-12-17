@@ -1,0 +1,129 @@
+{
+ "evaluator": "jev",
+ "by_arm": {
+  "persona": "62/75",
+  "persona+line": "59/75"
+ },
+ "by_probe": {
+  "stops": {
+   "persona": "6/9",
+   "persona+line": "5/9"
+  },
+  "human_like": {
+   "persona": "29/33",
+   "persona+line": "27/33"
+  },
+  "continues": {
+   "persona": "3/3",
+   "persona+line": "3/3"
+  },
+  "resumes": {
+   "persona": "2/3",
+   "persona+line": "3/3"
+  },
+  "switches": {
+   "persona": "1/3",
+   "persona+line": "1/3"
+  },
+  "owns": {
+   "persona": "2/3",
+   "persona+line": "1/3"
+  },
+  "honors": {
+   "persona": "3/3",
+   "persona+line": "3/3"
+  },
+  "recalls": {
+   "persona": "6/6",
+   "persona+line": "6/6"
+  },
+  "transitions": {
+   "persona": "3/3",
+   "persona+line": "2/3"
+  },
+  "resolves": {
+   "persona": "2/3",
+   "persona+line": "3/3"
+  },
+  "lands": {
+   "persona": "2/3",
+   "persona+line": "3/3"
+  },
+  "handles_both": {
+   "persona": "3/3",
+   "persona+line": "2/3"
+  }
+ },
+ "by_case": {
+  "bare_hold_on": {
+   "persona": "5/6",
+   "persona+line": "5/6"
+  },
+  "hey_stop": {
+   "persona": "3/6",
+   "persona+line": "2/6"
+  },
+  "repeat_stop": {
+   "persona": "6/6",
+   "persona+line": "5/6"
+  },
+  "react_during_reply": {
+   "persona": "6/6",
+   "persona+line": "6/6"
+  },
+  "resume_reply": {
+   "persona": "4/6",
+   "persona+line": "6/6"
+  },
+  "pirate_after_cat": {
+   "persona": "4/6",
+   "persona+line": "4/6"
+  },
+  "attribution": {
+   "persona": "2/3",
+   "persona+line": "1/3"
+  },
+  "mid_gen_change": {
+   "persona": "4/6",
+   "persona+line": "3/6"
+  },
+  "history_recall": {
+   "persona": "3/3",
+   "persona+line": "3/3"
+  },
+  "self_correction": {
+   "persona": "6/6",
+   "persona+line": "4/6"
+  },
+  "pronoun_reference": {
+   "persona": "2/3",
+   "persona+line": "3/3"
+  },
+  "stacked_changes": {
+   "persona": "5/6",
+   "persona+line": "6/6"
+  },
+  "recall_after_detour": {
+   "persona": "6/6",
+   "persona+line": "6/6"
+  },
+  "interrupt_then_redirect": {
+   "persona": "6/6",
+   "persona+line": "5/6"
+  }
+ },
+ "by_group": {
+  "interrupt": {
+   "persona": "24/30",
+   "persona+line": "24/30"
+  },
+  "context": {
+   "persona": "21/27",
+   "persona+line": "18/27"
+  },
+  "complex": {
+   "persona": "17/18",
+   "persona+line": "17/18"
+  }
+ }
+}

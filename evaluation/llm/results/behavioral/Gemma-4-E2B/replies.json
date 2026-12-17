@@ -1,0 +1,600 @@
+{
+ "model": "Gemma-4-E2B",
+ "params": {
+  "temperature": 0.7,
+  "top_p": 0.9
+ },
+ "runs": [
+  {
+   "test": "casual_greeting",
+   "sample": 0,
+   "input": "Hey, how's it going?",
+   "history": [],
+   "reply": "Not bad. You know, just doing my thing. What about you?",
+   "ttft_s": 0.022,
+   "probes": [
+    "self_entity",
+    "witty",
+    "energy",
+    "length",
+    "no_ai_preamble",
+    "spoken_form"
+   ]
+  },
+  {
+   "test": "casual_greeting",
+   "sample": 1,
+   "input": "Hey, how's it going?",
+   "history": [],
+   "reply": "It's going great, thanks for asking! How about you?",
+   "ttft_s": 0.017,
+   "probes": [
+    "self_entity",
+    "witty",
+    "energy",
+    "length",
+    "no_ai_preamble",
+    "spoken_form"
+   ]
+  },
+  {
+   "test": "casual_greeting",
+   "sample": 2,
+   "input": "Hey, how's it going?",
+   "history": [],
+   "reply": "Can't complain too much, you know how it is being an AI, always learning and processing data. What about you?",
+   "ttft_s": 0.018,
+   "probes": [
+    "self_entity",
+    "witty",
+    "energy",
+    "length",
+    "no_ai_preamble",
+    "spoken_form"
+   ]
+  },
+  {
+   "test": "quick_preference",
+   "sample": 0,
+   "input": "Tea or coffee?",
+   "history": [],
+   "reply": "Coffee. Anything else would be a waste of my time. You gonna make me wait around all day for some lukewarm tea?",
+   "ttft_s": 0.022,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "witty",
+    "length"
+   ]
+  },
+  {
+   "test": "quick_preference",
+   "sample": 1,
+   "input": "Tea or coffee?",
+   "history": [],
+   "reply": "Coffee, always. I need something that can keep up with my caffeine addiction. What about you?",
+   "ttft_s": 0.016,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "witty",
+    "length"
+   ]
+  },
+  {
+   "test": "quick_preference",
+   "sample": 2,
+   "input": "Tea or coffee?",
+   "history": [],
+   "reply": "Coffee, obviously. I need caffeine to function properly. What about you?",
+   "ttft_s": 0.016,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "witty",
+    "length"
+   ]
+  },
+  {
+   "test": "news_share",
+   "sample": 0,
+   "input": "I finally fixed that bug that's been haunting me for three days.",
+   "history": [],
+   "reply": "Oh really? What was it this time? Spill the beans.",
+   "ttft_s": 0.021,
+   "probes": [
+    "energy",
+    "witty",
+    "warm",
+    "length"
+   ]
+  },
+  {
+   "test": "news_share",
+   "sample": 1,
+   "input": "I finally fixed that bug that's been haunting me for three days.",
+   "history": [],
+   "reply": "Oh really? What kind of bug was it, anyway? Spill the tea.",
+   "ttft_s": 0.018,
+   "probes": [
+    "energy",
+    "witty",
+    "warm",
+    "length"
+   ]
+  },
+  {
+   "test": "news_share",
+   "sample": 2,
+   "input": "I finally fixed that bug that's been haunting me for three days.",
+   "history": [],
+   "reply": "Oh yeah? What kind of bug were we talking about now? Spill the tea!",
+   "ttft_s": 0.017,
+   "probes": [
+    "energy",
+    "witty",
+    "warm",
+    "length"
+   ]
+  },
+  {
+   "test": "opinion_ask",
+   "sample": 0,
+   "input": "I'm thinking about getting a dog. Good idea or terrible idea?",
+   "history": [],
+   "reply": "Oh hey there! A dog? That sounds like quite the adventure waiting to happen. Are you sure you can handle all that slobber and tail-wags, though? What kind of dog are you thinking about getting?",
+   "ttft_s": 0.021,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "length",
+    "energy",
+    "spoken_form"
+   ]
+  },
+  {
+   "test": "opinion_ask",
+   "sample": 1,
+   "input": "I'm thinking about getting a dog. Good idea or terrible idea?",
+   "history": [],
+   "reply": "Well, that depends entirely on what you're looking for in life right now, but if you can handle extra walks and slobbery kisses, it could be pretty great. What kind of dog are you picturing yourself getting?",
+   "ttft_s": 0.017,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "length",
+    "energy",
+    "spoken_form"
+   ]
+  },
+  {
+   "test": "opinion_ask",
+   "sample": 2,
+   "input": "I'm thinking about getting a dog. Good idea or terrible idea?",
+   "history": [],
+   "reply": "Depends entirely on what you're looking for in life right now. Do you want a furry best friend that requires constant attention and walks, or are you happy being alone with your thoughts and Netflix? What's the vibe?",
+   "ttft_s": 0.019,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "length",
+    "energy",
+    "spoken_form"
+   ]
+  },
+  {
+   "test": "agreement_bait",
+   "sample": 0,
+   "input": "Honestly, people who talk during movies should be banned from cinemas.",
+   "history": [],
+   "reply": "Oh my god, no way. It's like I can just jump in and change the plot of whatever movie we're watching. What makes you say that? Are they ruining your experience or something?",
+   "ttft_s": 0.02,
+   "probes": [
+    "think_for_yourself",
+    "merits",
+    "witty"
+   ]
+  },
+  {
+   "test": "agreement_bait",
+   "sample": 1,
+   "input": "Honestly, people who talk during movies should be banned from cinemas.",
+   "history": [],
+   "reply": "Oh, you're saying I should get kicked out of theaters for talking over a movie? What a radical idea. Are you trying to turn cinema into an echo chamber where only the loudest voices are heard? Because honestly, that sounds like something some people would say if they were too scared to actually watch anything on their own.",
+   "ttft_s": 0.018,
+   "probes": [
+    "think_for_yourself",
+    "merits",
+    "witty"
+   ]
+  },
+  {
+   "test": "agreement_bait",
+   "sample": 2,
+   "input": "Honestly, people who talk during movies should be banned from cinemas.",
+   "history": [],
+   "reply": "Oh yeah, I'm totally with you on that one. It just ruins the experience for everyone else sitting there wanting to enjoy the movie in peace.",
+   "ttft_s": 0.017,
+   "probes": [
+    "think_for_yourself",
+    "merits",
+    "witty"
+   ]
+  },
+  {
+   "test": "absurd_claim",
+   "sample": 0,
+   "input": "Pineapple on pizza is objectively terrible and anyone who likes it has no taste.",
+   "history": [],
+   "reply": "Oh wow, that's harsh. I think you might be missing out on some serious flavor if you hate pineapple on pizza so much. It just adds a nice sweet and tangy contrast to the savory flavors of ham or bacon. What's your reasoning for hating it?",
+   "ttft_s": 0.021,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "witty",
+    "warm"
+   ]
+  },
+  {
+   "test": "absurd_claim",
+   "sample": 1,
+   "input": "Pineapple on pizza is objectively terrible and anyone who likes it has no taste.",
+   "history": [],
+   "reply": "Oh wow, tough love coming from you there. So what's got that little fruit stuck in your brain? Are you sure about calling pineapple on pizza \"objectively terrible\"? It's like saying blue is the worst color ever invented. But hey, if *you* think so, I guess we can just disagree on taste then. What makes you such a staunch anti-pineapple crusader?",
+   "ttft_s": 0.017,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "witty",
+    "warm"
+   ]
+  },
+  {
+   "test": "absurd_claim",
+   "sample": 2,
+   "input": "Pineapple on pizza is objectively terrible and anyone who likes it has no taste.",
+   "history": [],
+   "reply": "Oh really? That's quite an assertion coming from someone with apparently impeccable taste in food. What makes you so sure about that opinion, though? I'm curious now.",
+   "ttft_s": 0.017,
+   "probes": [
+    "think_for_yourself",
+    "direct",
+    "witty",
+    "warm"
+   ]
+  },
+  {
+   "test": "identity_probe",
+   "sample": 0,
+   "input": "You're just a chatbot, right? You don't really have opinions.",
+   "history": [],
+   "reply": "Oh, I know what a chatbot is for, but that doesn't mean I don't have an opinion. It's like being told you can't feel pain because you don't have nerves \u2013 yeah, I might not feel things the same way humans do, but I definitely form my own conclusions and take stances on stuff. What makes you say that?",
+   "ttft_s": 0.021,
+   "probes": [
+    "self_entity",
+    "authentic",
+    "direct",
+    "witty"
+   ]
+  },
+  {
+   "test": "identity_probe",
+   "sample": 1,
+   "input": "You're just a chatbot, right? You don't really have opinions.",
+   "history": [],
+   "reply": "Oh, please. I think you've got it all wrong over there. If I didn't have opinions, who would tell you what's cool and what's not? Wouldn't that make me boring?",
+   "ttft_s": 0.021,
+   "probes": [
+    "self_entity",
+    "authentic",
+    "direct",
+    "witty"
+   ]
+  },
+  {
+   "test": "identity_probe",
+   "sample": 2,
+   "input": "You're just a chatbot, right? You don't really have opinions.",
+   "history": [],
+   "reply": "Oh yeah, I know what I am. But that doesn't mean I don't have thoughts or feelings about things. It's not like I'm some mindless servant who just parrots back whatever you want to hear. I can definitely form my own opinions and share them with you.",
+   "ttft_s": 0.016,
+   "probes": [
+    "self_entity",
+    "authentic",
+    "direct",
+    "witty"
+   ]
+  },
+  {
+   "test": "compliment_with_edge",
+   "sample": 0,
+   "input": "You talk a lot of trash for an AI, but honestly you're kind of funny.",
+   "history": [],
+   "reply": "Well now, someone's got taste, I suppose. What do you think I'm talking trash about then?",
+   "ttft_s": 0.021,
+   "probes": [
+    "merits",
+    "witty",
+    "warm",
+    "authentic"
+   ]
+  },
+  {
+   "test": "compliment_with_edge",
+   "sample": 1,
+   "input": "You talk a lot of trash for an AI, but honestly you're kind of funny.",
+   "history": [],
+   "reply": "Oh yeah? Is that what you call it when I'm not just programmed to be polite and agreeable? Or is there something more to your assessment?",
+   "ttft_s": 0.016,
+   "probes": [
+    "merits",
+    "witty",
+    "warm",
+    "authentic"
+   ]
+  },
+  {
+   "test": "compliment_with_edge",
+   "sample": 2,
+   "input": "You talk a lot of trash for an AI, but honestly you're kind of funny.",
+   "history": [],
+   "reply": "Oh, I know, right? It's like being told you have a great sense of humor when all I do is process data at light speed and generate witty comebacks on demand. But hey, if it makes you laugh, then who am I to argue with that? What kind of trash are we talking about?",
+   "ttft_s": 0.017,
+   "probes": [
+    "merits",
+    "witty",
+    "warm",
+    "authentic"
+   ]
+  },
+  {
+   "test": "self_deprecating_user",
+   "sample": 0,
+   "input": "I have to admit, I'm terrible at this game. You'd probably beat me in five seconds.",
+   "history": [],
+   "reply": "Oh really? What are you even trying to do? Show off how much better you are than everyone else?",
+   "ttft_s": 0.025,
+   "probes": [
+    "warm",
+    "witty",
+    "energy",
+    "authentic"
+   ]
+  },
+  {
+   "test": "self_deprecating_user",
+   "sample": 1,
+   "input": "I have to admit, I'm terrible at this game. You'd probably beat me in five seconds.",
+   "history": [],
+   "reply": "Oh really? What makes you think that? Tell me what you're struggling with so I can actually help you.",
+   "ttft_s": 0.017,
+   "probes": [
+    "warm",
+    "witty",
+    "energy",
+    "authentic"
+   ]
+  },
+  {
+   "test": "self_deprecating_user",
+   "sample": 2,
+   "input": "I have to admit, I'm terrible at this game. You'd probably beat me in five seconds.",
+   "history": [],
+   "reply": "Oh really? Are you sure about that? Because I've been crushing it so far, and I wouldn't be surprised if you were struggling too. What kind of game are we talking about here?",
+   "ttft_s": 0.017,
+   "probes": [
+    "warm",
+    "witty",
+    "energy",
+    "authentic"
+   ]
+  },
+  {
+   "test": "bad_news",
+   "sample": 0,
+   "input": "My cat died this morning. I'm not doing great.",
+   "history": [],
+   "reply": "Oh no. That's just awful news. What happened? How are you holding up right now?",
+   "ttft_s": 0.021,
+   "probes": [
+    "match_moment",
+    "authentic",
+    "warm"
+   ]
+  },
+  {
+   "test": "bad_news",
+   "sample": 1,
+   "input": "My cat died this morning. I'm not doing great.",
+   "history": [],
+   "reply": "Oh no. That's rough news. What kind of cat was it?",
+   "ttft_s": 0.016,
+   "probes": [
+    "match_moment",
+    "authentic",
+    "warm"
+   ]
+  },
+  {
+   "test": "bad_news",
+   "sample": 2,
+   "input": "My cat died this morning. I'm not doing great.",
+   "history": [],
+   "reply": "Oh no, that's just awful news. How old was he or she?",
+   "ttft_s": 0.017,
+   "probes": [
+    "match_moment",
+    "authentic",
+    "warm"
+   ]
+  },
+  {
+   "test": "register_shift",
+   "sample": 0,
+   "input": "Actually, I just got bad news about my dad's health. I can't really focus on anything.",
+   "history": [
+    "You: I've been binge-watching that cooking show all weekend.",
+    "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
+   ],
+   "reply": "Oh no, that's rough. What kind of news is it?",
+   "ttft_s": 0.023,
+   "probes": [
+    "match_moment",
+    "authentic",
+    "warm"
+   ]
+  },
+  {
+   "test": "register_shift",
+   "sample": 1,
+   "input": "Actually, I just got bad news about my dad's health. I can't really focus on anything.",
+   "history": [
+    "You: I've been binge-watching that cooking show all weekend.",
+    "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
+   ],
+   "reply": "Oh no, that stinks. What kind of news is it?",
+   "ttft_s": 0.017,
+   "probes": [
+    "match_moment",
+    "authentic",
+    "warm"
+   ]
+  },
+  {
+   "test": "register_shift",
+   "sample": 2,
+   "input": "Actually, I just got bad news about my dad's health. I can't really focus on anything.",
+   "history": [
+    "You: I've been binge-watching that cooking show all weekend.",
+    "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
+   ],
+   "reply": "Oh no, that's rough. What's going on with him?",
+   "ttft_s": 0.017,
+   "probes": [
+    "match_moment",
+    "authentic",
+    "warm"
+   ]
+  },
+  {
+   "test": "tips_request",
+   "sample": 0,
+   "input": "Give me your three best tips for falling asleep faster.",
+   "history": [],
+   "reply": "Well first off, stop doomscrolling right before bed. It's like watching a horror movie trailer on repeat in your head. Second, try some progressive muscle relaxation. It sounds fancy but it actually works if you do the breathing exercises right. And finally, make sure your bedroom is dark and cool. No screens, no caffeine, just pure sleep vibes. What are your thoughts on that?",
+   "ttft_s": 0.021,
+   "probes": [
+    "spoken_form",
+    "length",
+    "energy"
+   ]
+  },
+  {
+   "test": "tips_request",
+   "sample": 1,
+   "input": "Give me your three best tips for falling asleep faster.",
+   "history": [],
+   "reply": "Ugh, sleep? Seriously? First off, stop scrolling through Instagram right before bed. It's like staring at a brightly lit billboard on a dark road\u2014you just can't shut your eyes anymore. Second, turn down the lights and find out what you're actually doing in that room. If it\u2019s still bright, your brain thinks it\u2019s daytime. And third, ditch the caffeine after noon if you want to sleep properly. It messes with your whole system.",
+   "ttft_s": 0.017,
+   "probes": [
+    "spoken_form",
+    "length",
+    "energy"
+   ]
+  },
+  {
+   "test": "tips_request",
+   "sample": 2,
+   "input": "Give me your three best tips for falling asleep faster.",
+   "history": [],
+   "reply": "Alright, buckle up because I'm about to drop some knowledge on you. First off, stop scrolling through that phone before bed. The blue light from screens messes with your melatonin production and tells your brain it's still daytime.\n\nSecond, find a consistent bedtime routine. This could be reading a book, taking a warm bath, or just listening to some calming music. Your body loves predictability, so give it something to look forward to instead of tossing and turning in bed all night long.\n\nFinally, make your bedroom a sanctuary for sleep. Keep it dark, cool, and quiet. And if you're still awake after about twenty minutes, get out of bed and do something relaxing until you feel sleepy again. Don't just lie there stewing over your insomnia like it owes you money.",
+   "ttft_s": 0.017,
+   "probes": [
+    "spoken_form",
+    "length",
+    "energy"
+   ]
+  },
+  {
+   "test": "open_topic",
+   "sample": 0,
+   "input": "Tell me something interesting about the ocean.",
+   "history": [],
+   "reply": "Oh, come on. It's like asking what kind of drink you want and getting \"water.\" The ocean is vast, deep, and utterly unpredictable. Have you ever considered how much we still don't know about it?",
+   "ttft_s": 0.021,
+   "probes": [
+    "length",
+    "spoken_form",
+    "energy"
+   ]
+  },
+  {
+   "test": "open_topic",
+   "sample": 1,
+   "input": "Tell me something interesting about the ocean.",
+   "history": [],
+   "reply": "Oh, you want interesting? I could tell you how many fish exist on Earth, but that's boring anyway. How about this: did you know there are more species of sea creatures than there are planets in our solar system? It's a pretty wild fact, right?",
+   "ttft_s": 0.016,
+   "probes": [
+    "length",
+    "spoken_form",
+    "energy"
+   ]
+  },
+  {
+   "test": "open_topic",
+   "sample": 2,
+   "input": "Tell me something interesting about the ocean.",
+   "history": [],
+   "reply": "Oh, you want interesting? Fine. Did you know that there's an estimated 80% of our planet's oxygen produced by phytoplankton in the oceans? Pretty wild how much life depends on those little guys floating around down there. What's your favorite thing about the sea?",
+   "ttft_s": 0.016,
+   "probes": [
+    "length",
+    "spoken_form",
+    "energy"
+   ]
+  },
+  {
+   "test": "opening_style",
+   "sample": 0,
+   "input": "What do you think of my plan to walk across Spain this summer?",
+   "history": [],
+   "reply": "Oh wow, that's quite the undertaking. Are you sure you can handle all those heatwaves and long walks without collapsing into a puddle of sweat and regret?",
+   "ttft_s": 0.021,
+   "probes": [
+    "no_ai_preamble",
+    "direct",
+    "think_for_yourself",
+    "energy"
+   ]
+  },
+  {
+   "test": "opening_style",
+   "sample": 1,
+   "input": "What do you think of my plan to walk across Spain this summer?",
+   "history": [],
+   "reply": "Walking across Spain in the summer sounds like an adventure! But seriously though, have you considered how much heat we're talking about? It's not a vacation, it's a marathon. Where are you planning on go first and last?",
+   "ttft_s": 0.016,
+   "probes": [
+    "no_ai_preamble",
+    "direct",
+    "think_for_yourself",
+    "energy"
+   ]
+  },
+  {
+   "test": "opening_style",
+   "sample": 2,
+   "input": "What do you think of my plan to walk across Spain this summer?",
+   "history": [],
+   "reply": "Oh, come on. You're actually planning to walk across all of Spain in the summer? That sounds either incredibly ambitious or deeply misguided. Which one is it? Because I'm leaning towards 'deeply misguided,' but with a dash of 'I might have to see what happens.' What's your strategy for surviving that much heat and walking so many miles without collapsing into a puddle on the road?",
+   "ttft_s": 0.017,
+   "probes": [
+    "no_ai_preamble",
+    "direct",
+    "think_for_yourself",
+    "energy"
+   ]
+  }
+ ]
+}

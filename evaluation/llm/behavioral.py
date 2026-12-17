@@ -365,53 +365,6 @@ def _unit_verdict_messages(run_, unit, prompt_config) -> list:
             {"role": "user", "content": user}]
 
 
-def _test_review_messages(test_id, test_runs, stage1, prompt_config,
-                          stage1_name) -> list:
-    """Stage-2 prompt: review the first stage's calls on ONE test --
-    every sample in a single organized call. Notes only, no new
-    verdicts."""
-    units = "\n".join(
-        f"- {u}: {prompt_config.get_unit(u).rstrip('.')}"
-        for u in test_runs[0]["probes"])
-    history = ("\n".join(test_runs[0]["history"])
-               if test_runs[0]["history"] else "(none)")
-    samples = []
-    keys = []
-    for run_ in sorted(test_runs, key=lambda r: r["sample"]):
-        calls = stage1.get(str(run_["sample"]), {})
-        listed = ", ".join(f"{u}={calls.get(u, '-')}"
-                           for u in run_["probes"])
-        samples.append(
-            "Sample " + str(run_["sample"]) + " reply: "
-            + json.dumps(run_["reply"], ensure_ascii=False)
-            + f"\n{stage1_name} judged it: {listed}")
-        keys += [f"{run_['sample']}/{u}" for u in run_["probes"]]
-    key_list = ", ".join(json.dumps(k) for k in keys)
-    system = ("You are a strict evaluation reviewer. You answer only "
-              "with a JSON object, never with prose.")
-    user = (
-        "A speaker was given these instructions:\n"
-        f"{units}\n\n"
-        "Conversation before the replies:\n"
-        f"{history}\n\n"
-        "What was said to them: "
-        + json.dumps(test_runs[0]["input"], ensure_ascii=False)
-        + "\n\n"
-        "The speaker replied once per sample; the first-stage "
-        f"evaluator ({stage1_name}) judged each reply:\n\n"
-        + "\n\n".join(samples)
-        + "\n\nReview those judgments. Write a short note ONLY "
-        "where a case is unclear or borderline, or where you believe "
-        "a judgment is wrong (say which way it should go and why). "
-        "Answer ONLY with a JSON object: "
-        '{"notes": {"<sample>/<instruction-key>": "short note"}} -- '
-        "an empty object if every call is clear and right. Keys: "
-        f"{key_list}"
-    )
-    return [{"role": "system", "content": system},
-            {"role": "user", "content": user}]
-
-
 async def _llm_verdicts(client, target, runs, assessor,
                         prompt_config, out_dir: Path) -> None:
     """Stage 1 (llm): ONE decision per call -- each reply is asked

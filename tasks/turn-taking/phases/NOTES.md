@@ -1020,3 +1020,19 @@ are PH5's; the offline seams pin everything PH5 will observe.
   plain persona (60/75 vs 67/75; stops 5/9 vs 9/9, switches 0/3
   vs 2/3) -- the interrupt line hurts Gemma more than it helps.
   lexi8b/qwen3_8b not yet rerun on the new cases.
+
+### PH5 (behavioral verified per-decision; Gemma behavioral + lexi mechanics, 2026-12-18)
+
+- Behavioral audited for the one-decision-per-call rule: jev gets
+  only that reply's audio with one unit question per decide();
+  llm stage-1 is one call per (reply, unit). Behavioral replies
+  are short by design (persona instruction caps length), so each
+  jev call is already in the live-utterance regime. Dead batched
+  _test_review_messages removed. No re-runs needed for the
+  already-scored behavioral models.
+- Gemma-4-E2B behavioral run (verification): 162 jev answers 0
+  errors, 143/162 (88%) GOOD; replies 44/159/770 chars.
+- bella_eval_lexi8b mechanics on the no-story cases: 150 answers
+  0 errors, 121/150 (81%) GOOD; replies 41/253/1101 chars.
+  Recorded, not analyzed: switches 1/3 on BOTH arms -- the
+  cat-to-pirate fact switch is lexi's weakest mechanic.
