@@ -308,3 +308,58 @@ Additional findings from TSK2:
   met: categories, active-profile probing, primary/secondary split
   with the loud PH5 gate, per-category rollups, eval-side profile
   wiring, grep-clean, suite green at 378).
+
+### PH5TSK1 — question builder + store (implemented 2026-12-19)
+
+`evaluation/llm/question_builder.py` is in place (standalone — no app or
+behavioral.py imports; `_strip_json`/`_json_call` reimplement the
+behavioral pattern locally so the module stays importable on its own).
+`build_category_questions` (K=5, initial + one retry, rounds merged,
+3–5 selection, quarantine <3), `validate_items` (deterministic layer:
+schema shape, >30 words, near-dup Jaccard ≥0.75 later-rejected; model
+layer: semantic checklist; validator failure fails closed),
+`input_hash`/`examples_hash` (normalized texts, keys on composed texts
+per the PH4 obligation), append-only store in
+`evaluation/llm/question_sets/<category>.yaml` (latest-wins by
+input_hash, filename sanitized), and `ensure_questions`
+(bypass/create/regenerate-only-affected/skipped/quarantined).
+Calibration bank loader (`CALIBRATION_BANK_PATH` =
+`evaluation/llm/calibration_examples.yaml`) accepts strings or
+{kind, reply} dicts and returns [] while the bank is absent — TSK2
+authors the bank without touching this module's code path.
+Suite: 407 passed, 3 deselected (378 + 29 new tests, all model calls
+mocked at the httpx.MockTransport boundary).
+
+### PH5 (phase-level, forward-looking)
+
+- **TSK2 integration seam:** `ensure_questions(composed, client,
+  model, args)` takes the `{category: [texts]}` dict the CALLER selects
+  — run() should pass only the categories with PRIMARY probes (the
+  same subset behavioral.py probes), taken from the active profile's
+  `composed_categories()`. Builder model resolution inside ensure:
+  model arg → `args.builder_model` → registry `_default_assessor`
+  (currently Qwen3_8B); validator model via `_validator_model()`
+  (prefers Lexi_8B). Results map statuses:
+  bypass/created/regenerated/skipped/quarantined (quarantined sets are
+  NOT stored; the run must continue and mark the category thinly
+  covered — do not raise).
+- **run() should record the ensure statuses** in the run header next
+  to the profile name (PH4TSK2 precedent) so a quarantined category is
+  visible in review.md without grepping stdout.
+- **GAP — validator prompt version is not in the pinned store schema.**
+  `VALIDATOR_PROMPT_VERSION` exists ("v1") and the validator prompt
+  carries the semantic checklist, but store entries record only
+  `prompt_version` (builder). If the VALIDATOR prompt ever changes,
+  stored sets bypass re-validation silently. Options for PH6+: fold
+  `VALIDATOR_PROMPT_VERSION` into `input_hash`, or add a store field.
+  Pinned as-is for TSK1 (schema fidelity to the phase decision).
+- **Near-duplicate threshold is deliberately aggressive**
+  (word-set Jaccard ≥0.75, stopwords {the,a,an,and,or,of,to} dropped):
+  TSK2 should sanity-check real generated sets once the builder runs
+  against the live endpoint; if good items get culled, tune
+  NEAR_DUP_JACCARD (and its cross-round use) before touching prompts.
+- **Store hygiene:** store files are append-only with full history —
+  TSK2's review/collect tooling must always use `find_entry` (or
+  last-entry-wins) rather than parsing the YAML naively, and must be
+  robust to categories absent from the store (quarantined/never
+  built) the same way behavioral.py treats a category without probes.

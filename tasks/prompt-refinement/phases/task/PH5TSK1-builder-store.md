@@ -63,8 +63,90 @@ decisions 1–5, 7) -> this file -> `tasks/prompt-refinement/phases/NOTES.md`
 
 ## Checklist
 
-- [ ] Reading set done (incl. NOTES.md PH4 entries).
-- [ ] question_builder.py per decisions 1–5/7.
-- [ ] Offline tests green; `make test` green (378 baseline + new).
-- [ ] Final brief appended to THIS file; discoveries to NOTES.md
+- [x] Reading set done (incl. NOTES.md PH4 entries).
+- [x] question_builder.py per decisions 1–5/7.
+- [x] Offline tests green; `make test` green (378 baseline + new).
+- [x] Final brief appended to THIS file; discoveries to NOTES.md
       (task-level; phase-level `### PH5` for TSK2-relevant seams).
+
+---
+
+## Final brief — PH5TSK1 (question builder + store)
+
+**Done.** `evaluation/llm/question_builder.py` (standalone, no app or
+behavioral.py imports), `evaluation/llm/question_sets/` (+`.gitkeep`),
+`Bella/tests/llm/test_question_builder.py` (29 tests, ALL model calls
+mocked at the httpx transport boundary via `httpx.MockTransport`, the
+pattern already used in Bella/tests/inference/). behavioral.py,
+behavioral_cases.yaml and app code untouched; nothing committed.
+
+**What was built**
+
+- Versioned constants: `BUILDER_PROMPT_VERSION`/`VALIDATOR_PROMPT_VERSION`
+  ("v1", both prompt constants carry the [R5] G3 checklist), 
+  `ITEM_SCHEMA_VERSION` ("v1"), `BUILDER_PARAMS` ({"temperature": 0.1,
+  "top_p": 0.9}, mirrors JUDGE_PARAMS; reasoning_effort "none").
+- `build_category_questions(category, texts, examples, client, model,
+  params=None)`: K=5 candidates per round, at most initial + ONE retry
+  with fresh candidates; valid items from both rounds MERGE (cross-round
+  dedup via the same near-duplicate check); selection keeps 3–5;
+  <3 after retry -> status "quarantined", items [], no exception.
+  Records generator, validator, served model snapshot, n_candidates/n_valid.
+- `validate_items(candidates, category, texts, client, model)`: per-candidate
+  verdicts+reasons. TWO layers: deterministic (schema shape incl. qid
+  pattern/context enum/type/polarity/category match, >30-word cap,
+  near-duplicate within batch via word-set Jaccard >= 0.75, later item
+  rejected, order-stable) then the validator model call for the semantic
+  checklist (atomic, positive, unanchored intensifiers, observable, scope,
+  near-dup). A candidate survives only if BOTH accept; a failed/malformed
+  validator call fails CLOSED (all pending -> reject).
+- `input_hash(category, texts, prompt_version, model, params, ex_hash)`:
+  sha256 over canonical JSON of whitespace/curly-quote-normalized texts
+  (never semantic wording, [R5] 2.2); keys on composed TEXTS not profile
+  name (PH4 obligation). `examples_hash(examples)` normalizes the same way.
+- Store: `question_sets/<category>.yaml` append-only (`store_entry` keeps
+  history; filename sanitized `re.sub(r"[^\w.-]", "_", category)`),
+  `find_entry` latest-wins by matching input_hash. Entry schema exactly the
+  pinned keys (input_hash, items, n_candidates, n_valid, generator,
+  validator, prompt_version, model_snapshot, params, generated_at,
+  schema_version).
+- `ensure_questions(composed, client, model=None, args=None)`: per category
+  bypass (hash match, zero build calls) / create (store empty) /
+  regenerate (entries exist, hash differs) / skipped (empty texts) /
+  quarantined (built but NOT stored; run continues). Builder model =
+  arg, else args.builder_model, else registry `_default_assessor`.
+  Validator model = `_validator_model()`: different registry model,
+  preferring Lexi_8B, else the builder model.
+- `load_examples(category)`: reads `CALIBRATION_BANK_PATH`
+  (evaluation/llm/calibration_examples.yaml — authored in TSK2); accepts
+  strings or {kind, reply} dicts; missing file/category -> [] so TSK1
+  works standalone.
+
+**Test evidence** — `make test` from repo root:
+`407 passed, 3 deselected, 1 warning in 21.81s` (baseline 378 + 29 new).
+`uv run pytest Bella/tests/llm/test_question_builder.py -q` -> `29 passed`.
+
+**Deviations / interpretation calls**
+
+1. Deterministic-vs-model validation split (decided in PH5 planning):
+  schema shape, word cap and near-duplicate are LOCAL deterministic
+  checks; only the semantic checklist uses the validator call. Fail-closed
+  checks must not depend on a model, and it lets fixture tests prove
+  deterministic teeth even when the mocked validator accepts everything.
+2. Retry semantics: rounds MERGE (all validated candidates combined,
+  deduped), rather than discarding round-1 survivors — maximizes yield,
+  all items pass the same bar.
+3. `n_candidates` counts dict-shaped candidates only; non-object items
+  from the model are dropped before validation (documented in the test).
+4. Quarantined builds return items [] (no usable set) but keep n_valid
+  for the report; ensure stores nothing for them.
+5. The pinned store schema has no field for VALIDATOR_PROMPT_VERSION —
+  kept exactly the pinned keys; filed as a NOTES gap (see below).
+
+**Double-check items for the orchestrator**
+
+- `_validator_model` sorts candidate ids and prefers Lexi_8B; confirm the
+  Lexi preference is still desired when the registry grows.
+- Near-duplicate Jaccard threshold 0.75 with stopword-drop ({the,a,an,
+  and,or,of,to}) — aggressive by design ([R5] G10) but worth a sanity pass
+  on real generated sets in TSK2.
