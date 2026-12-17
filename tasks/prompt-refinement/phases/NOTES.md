@@ -561,3 +561,24 @@ unwrapped per the PH4 obligation).
   (EFFORT="" + BUDGET=64) lives in the user's Bella/Bella/.env.
   Verified end-to-end: effort None, budget 64, live reply 1.1s with
   the 64-token think. The real thinking-on live run is still ahead.
+
+- PH3 refinement log (prompt-vs-model experiment, user hypothesis
+  "we are doing too much"): A/B measured offline against the live
+  endpoint, thinking on (budget 64), 3 inputs x 3 samples per arm.
+  FULL assembled prompt vs IDENTITY-ONLY (the bella_self paragraph
+  alone). Fabricated-life rate is the SAME (4/9 vs 5/9 — coffee/nap/
+  tv/weather appear with the identity alone: "surviving on coffee
+  and sarcasm"); the full prompt halves formulaic openers (3/9 vs
+  6/9), quarters template ask-backs (1/9 vs 4/9) and halves length
+  (37 vs 66 words). Hypothesis REJECTED: the instructions are doing
+  real work; the nap/drama stock character is the Qwen3-8B-
+  Uncensored companion prior, not prompt over-engineering.
+  Cross-model check: the SAME full prompt on Lexi_8B gives 0/6
+  fabricated life, 0 drama, 27 words, and replies that genuinely
+  inhabit "your world is the conversation" (they stay inside the
+  chat: "keeping an eye on the conversation, waiting for someone
+  to make a mistake"). Note: the Dec 17 "about to send a text"
+  happened WITH the old negative boundary in place — the prior
+  leaks through instructions on this model either way.
+  Follow-up options: live A/B with BELLA_CHAT_MODEL=Lexi_8B;
+  standard (non-uncensored) Qwen3-8B; qwen-27B for capacity.
