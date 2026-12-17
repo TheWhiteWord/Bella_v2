@@ -115,11 +115,12 @@ async def main():
                          "results (technical: model comparison; "
                          "behavioral: score report; no model run)")
     ap.add_argument("--first-stage", default="none",
-                    type=str.lower, choices=("none", "jev", "llm"),
+                    type=str.lower, choices=("none", "kev", "llm"),
                     help="behavioral/mechanics: who answers the judge "
                          "questions "
-                         "during the run. jev = Jev over TTS-rendered "
-                         "replies; llm = the assessor model "
+                         "during the run. kev = the Kev-4B decision "
+                         "model over each run's text (one /v1/systemone "
+                         "request per run); llm = the assessor model "
                          "(both answers.json); none = results "
                          "only, for external evaluation")
     ap.add_argument("--llm-assessment", default="false",
