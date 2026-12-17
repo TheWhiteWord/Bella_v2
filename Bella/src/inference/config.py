@@ -15,6 +15,9 @@ Environment variables:
                             (tests and planes serving /v1/tasks/run directly);
                             default derives from the plane root: llama-swap
                             fronts upstream models at {root}/upstream/<id>/v1
+    BELLA_KEV_BASE_URL      Optional full base URL for the Kev decision route
+                            (tests and planes serving /v1/systemone directly);
+                            default derives from the plane root the same way
     BELLA_CHAT_MODEL        Model id used for chat completions
     BELLA_CHAT_EFFORT       Reasoning effort for chat requests (see chat_effort)
     BELLA_CHAT_REASONING_BUDGET  Max thinking tokens when reasoning is on
@@ -233,6 +236,33 @@ def jev_tasks_url() -> str:
     if root.endswith(suffix):
         root = root[: -len(suffix)]
     return root + "/upstream/qwen_audio_jev" + suffix + "/tasks/run"
+
+
+def kev_systemone_url() -> str:
+    """Resolve the full URL of the Kev decision route (/v1/systemone).
+
+    Kev is a TEXT decision model (Kev-4B, served by llama.cpp's native
+    TypeSafe-compatible System One route) used by the evaluation
+    harness as the text-based first-stage judge; the app's audio
+    decisions (EOU, barge-in) stay on the Jev route above.
+
+    BELLA_KEV_BASE_URL overrides the whole base (trailing "/v1" style
+    accepted; the route is appended) — for tests against a mock that
+    serves the route directly. The default derives from the plane
+    root: llama-swap fronts upstream models at
+    {root}/upstream/<model-id>/v1.
+
+    Returns:
+        Absolute URL of the /v1/systemone route for kev_4b.
+    """
+    override = os.getenv("BELLA_KEV_BASE_URL")
+    if override:
+        return _clean(override) + "/systemone"
+    root = _clean(os.getenv("BELLA_BASE_URL", DEFAULT_BASE_URL))
+    suffix = "/v1"
+    if root.endswith(suffix):
+        root = root[: -len(suffix)]
+    return root + "/upstream/kev_4b" + suffix + "/systemone"
 
 
 async def list_models(service: Optional[str] = None) -> List[dict]:

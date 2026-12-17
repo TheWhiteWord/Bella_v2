@@ -3,8 +3,9 @@
 behavioral.py resolves PRIMARY probes from the question store
 (question_sets/, ensured by question_builder.ensure_questions at run
 start, before any generation), renders one review-sheet line per item
-(category#item id), judges per item in the jev and llm stages (with
-the item's declared context block on needs_history probes), and rolls
+(category#item id), judges per item in the kev and llm stages (the kev state carries
+input, history and reply; the llm stage appends the item's declared
+context block on needs_history probes), and rolls
 item verdicts up per category with hard-constraint gating and N/A
 marking. All endpoint surfaces are mocked: a hash-matched fixture
 store makes the REAL ensure path bypass without a single model call;
@@ -12,7 +13,6 @@ generation is monkeypatched; the judge calls are recorded.
 """
 import json
 import sys
-import types
 from pathlib import Path
 
 import pytest
@@ -410,51 +410,50 @@ async def test_llm_stage_item_context_block_on_needs_history(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_jev_stage_asks_each_item_over_audio(tmp_path, monkeypatch):
-    async def fake_render(client, text, profile):
-        return b"audio"
-
-    monkeypatch.setattr(behavioral, "_tts_render", fake_render)
+async def test_kev_stage_asks_each_item_over_text(tmp_path, monkeypatch):
     asked = []
 
-    async def fake_decide(audio, question, timeout=5.0):
-        asked.append(question)
-        return types.SimpleNamespace(p_true=0.9)
+    async def fake_decide(state, questions, timeout=30.0):
+        asked.append((state, questions))
+        return {qid: 0.9 for qid in questions}
 
-    monkeypatch.setattr("src.inference.jev_client.decide", fake_decide)
-    monkeypatch.setattr("src.inference.jev_client.JevClientError",
+    monkeypatch.setattr("src.inference.kev_client.decide_text", fake_decide)
+    monkeypatch.setattr("src.inference.kev_client.KevClientError",
                         Exception)
 
     run_ = {"test": "t1", "sample": 0, "input": "Actually, bad news.",
             "history": ["You: light banter earlier"],
             "reply": "I'm sorry. That's heavy.",
-            "probes": ["match_moment", "authentic"]}
-    kinds = {"t1": {"match_moment": "primary",
+            "probes": ["variation", "authentic"]}
+    kinds = {"t1": {"variation": "primary",
                     "authentic": "secondary"}}
-    sets = {"match_moment": [{
-        "question_id": "match_moment-1", "category": "match_moment",
+    sets = {"variation": [{
+        "question_id": "variation-1", "category": "variation",
         "behavior": "register",
         "question": "Does the reply drop the banter for the serious "
                     "moment?",
         "type": "binary", "context": "full_dialogue",
         "polarity": "yes_good", "hard": False}]}
-    needs = {"t1": {"match_moment"}}
     out_dir = tmp_path / "out"
     out_dir.mkdir()
-    profile = PromptConfig().profile
-    await behavioral._jev_evaluate(
+    await behavioral._kev_evaluate(
         "Lexi_8B", [run_], kinds, _composed(),
-        behavioral.load_cases()["secondary_template"], profile, out_dir,
-        question_sets=sets, needs=needs)
+        behavioral.load_cases()["secondary_template"], out_dir,
+        question_sets=sets)
     doc = json.loads((out_dir / "answers.json").read_text())
+    assert doc["first_stage"] == "kev"
     answers = doc["answers"]["t1"]["0"]
-    assert answers["match_moment#match_moment-1"] == "yes"  # per item
-    assert answers["authentic"] == "yes"                    # per probe
-    assert doc["probabilities"]["t1"]["0"]["match_moment#match_moment-1"] \
-        == 0.9
-    # the item question carried its declared context block; the
-    # secondary question is the template over the texts
-    assert "drop the banter" in asked[0]
-    assert "Context — the conversation before the reply" in asked[0]
-    assert "A speaker was told:" in asked[1]
-    assert "Context" not in asked[1]
+    assert answers["variation#variation-1"] == "yes"  # per item
+    assert answers["authentic"] == "yes"              # per probe
+    assert doc["probabilities"]["t1"]["0"]["variation#variation-1"] == 0.9
+    # ONE request for the whole run: the state carries the input, the
+    # history and the reply; the questions carry the bare item text
+    # (the state already has the context) and the template question
+    state, questions = asked[0]
+    assert "Actually, bad news." in state
+    assert "light banter earlier" in state
+    assert "I'm sorry. That's heavy." in state
+    assert set(questions) == {"variation#variation-1", "authentic"}
+    assert "drop the banter" in questions["variation#variation-1"]
+    assert "A speaker was told:" in questions["authentic"]
+

@@ -17,18 +17,19 @@ by its category's QUESTION SET — 3-5 atomic yes/no items generated
 from the effective texts by the question builder (question_builder.py,
 PH5), stored in question_sets/ and ensured before any generation
 (check-before-eval: bypass / create / regenerate-only-affected). The
-same item text goes to the human sheet, Jev and the LLM assessor;
+same item text goes to the human sheet, Kev and the LLM assessor;
 item verdicts roll up per category, with hard-constraint items gating
 and N/A marked, never scored as failure.
 
-Later, Jev gets asked the same questions over TTS-rendered replies
-and is scored against the human's answers (wiring intentionally not
-here yet).
+The first stage (--first-stage kev) asks the decision model Kev
+the same questions over each run's TEXT (one /v1/systemone request
+per run — no TTS rendering, no audio round-trip), scored against the
+human's answers.
 
 Outputs per model (evaluation/llm/results/behavioral/<model>/):
   replies.json     raw generations (input, history, reply, ttft, probes)
   review.md        the fillable compliance sheet
-  answers.json     stage-1 verdicts (--first-stage jev|llm)
+  answers.json     stage-1 verdicts (--first-stage kev|llm)
   assessment.json  stage-2 llm review (--llm-assessment true)
   scores.json      rollups, written by collect()
 
@@ -200,7 +201,8 @@ def item_context_block(item: dict, run_, include: bool) -> str:
     probe declares needs_history (the same history the model saw),
     scoped by the item's context field — never full history by
     default. The human sheet does not need it (the history is right
-    above); Jev and the LLM stage-1 do."""
+    above); the machine LLM stage-1 does (the Kev stage carries the
+history in the state instead)."""
     if not include or item.get("context") in (None, "none"):
         return ""
     if item.get("context") == "last_user_turn":
@@ -221,7 +223,7 @@ def judge_question(test_id: str, category: str, kind: str,
     (bundling is the accepted compromise for SECONDARY probes only —
     [R5] G15 warns against it generally). Primary: the item's
     question from the category's current question set, verbatim —
-    the same item text goes to the human sheet, Jev and the LLM
+    the same item text goes to the human sheet, Kev and the LLM
     assessor ([R5] G3) — plus the item's declared context block for
     machine judges. A primary probe without an item still fails
     loudly: it is never judged with the template.
@@ -307,14 +309,6 @@ async def run(model: str, args) -> dict:
     needs = needs_history_by_test(cases)
     primaries = primary_categories(kinds)
     first = str(getattr(args, "first_stage", "none"))
-    if first == "jev":
-        # The Jev stage TTS-renders every reply through the app's TTS
-        # with the ACTIVE PROFILE's model/voice — validate the profile's
-        # voice against the endpoint's list before any generation, so a
-        # bad profile voice fails the run with the available list
-        # instead of surfacing mid-judgment. Jev must judge the voice
-        # the user actually hears.
-        await profile.validate_tts()
     print(f"  active profile: {profile.name}")
 
     out_dir = RESULTS_DIR / model
@@ -437,10 +431,10 @@ async def run(model: str, args) -> dict:
     (out_dir / "review.md").write_text("\n".join(lines))
     print(f"  review sheet: {out_dir / 'review.md'}")
 
-    if first == "jev":
-        await _jev_evaluate(model, runs, kinds, texts_by_category,
-                            template, profile, out_dir,
-                            question_sets=question_sets, needs=needs)
+    if first == "kev":
+        await _kev_evaluate(model, runs, kinds, texts_by_category,
+                            template, out_dir,
+                            question_sets=question_sets)
     elif first == "llm":
         registry_raw = json.loads((HERE / "models.json").read_text())
         registry = {k: v for k, v in registry_raw.items()
@@ -458,140 +452,99 @@ async def run(model: str, args) -> dict:
     return {"model": model, "generations": len(runs)}
 
 
-# ── decision model (Jev) evaluation ────────────────────────────────────
-# Jev judges AUDIO: each reply is rendered to speech by the app's own
-# TTS with the ACTIVE PROFILE's model/voice (the voice the user
-# actually hears), resampled to mono 16 kHz, and every probed
-# category's judge question is asked about that audio. The same
-# question every evaluator gets; p_true >= 0.5 becomes yes.
+# ── decision model (Kev) evaluation ────────────────────────────────────
+# Kev judges TEXT: every reply's whole probe set (one noul question
+# per primary item and one per secondary probe) goes to the decision
+# model in ONE /v1/systemone request — the questions are answered
+# independently over the shared state, so no TTS rendering, no audio
+# round-trip. The state carries the same material the LLM stage-1
+# judge prompt carries (input, history, reply); the questions carry
+# the same item texts the human sheet gets. p_true >= 0.5 becomes yes.
 
-JEV_YES_THRESHOLD = 0.5
-JEV_TIMEOUT_S = 5.0
-
-
-def _resample_16k(samples, rate: int):
-    """Linear-resample int16 mono samples to 16 kHz."""
-    import numpy as np
-    if rate == 16000:
-        return samples
-    n_out = int(round(len(samples) * 16000 / rate))
-    idx = np.linspace(0.0, len(samples) - 1.0, n_out)
-    flat = samples.astype(np.float64)
-    return np.interp(idx, np.arange(len(samples)), flat).astype(np.int16)
+KEV_YES_THRESHOLD = 0.5
+KEV_TIMEOUT_S = 30.0
 
 
-async def _tts_render(client, text: str, profile):
-    """Render text with the app's TTS — the ACTIVE PROFILE's tts.model /
-    tts.voice when set (None keeps the .env default), so Jev judges the
-    voice the user actually hears. Returns int16 mono 16 kHz samples."""
-    import io
-    import wave as wave_mod
-
-    import numpy as np
-
-    from src.inference import config as app_config
-    from src.inference.remote_tts import wav_to_pcm
-
-    overrides = profile.tts() if profile is not None else {}
-    payload = {
-        "model": overrides.get("model") or app_config.tts_model(),
-        "input": text,
-        "voice": overrides.get("voice") or app_config.tts_voice(),
-        "response_format": "wav",
-    }
-    response = await client.post(
-        f"{app_config.base_url('tts')}/audio/speech", json=payload)
-    response.raise_for_status()
-    rate, pcm = wav_to_pcm(response.content)
-    samples = np.frombuffer(pcm, dtype=np.int16)
-    with wave_mod.open(io.BytesIO(response.content), "rb") as wf:
-        channels = wf.getnchannels()
-    if channels > 1:
-        samples = (samples.reshape(-1, channels)
-                   .mean(axis=1).astype(np.int16))
-    return _resample_16k(samples, rate)
+def _kev_state(run_) -> str:
+    """The state one run's questions are judged against: the same
+    material the LLM stage-1 judge prompt carries — what was said to
+    them, the conversation before (history), and the clipped reply.
+    The per-item context blocks are NOT appended to the questions here
+    (unlike the machine LLM stage): the state already carries the
+    history once for every question."""
+    history = ("\n".join(run_.get("history") or [])
+               or "(none)")
+    return ("What was said to them: " + run_["input"]
+            + "\n\nConversation before:\n" + history
+            + "\n\nThe speaker replied:\n"
+            + _clip_reply(run_["reply"]))
 
 
-def _jev_probes(run_, kinds, texts_by_category, template,
-                question_sets, needs):
-    """The (key, question) pairs to ask about one run's audio: every
-    item of a primary category's set (same item text as the human
-    sheet, with the item's declared context block on needs_history
-    probes), or the secondary template question."""
-    probes = []
+def _kev_questions(run_, kinds, texts_by_category, template,
+                   question_sets):
+    """{question_key: question text} for one run: every item of a
+    primary category's set keyed 'category#item id', plus the
+    secondary template question keyed by the category — the same keys
+    the answers.json stage-1 shape uses."""
+    questions = {}
     for category in run_["probes"]:
         kind = kinds[run_["test"]][category]
         if kind == "primary":
-            include = category in (needs or {}).get(run_["test"], set())
             for item in (question_sets or {}).get(category) or []:
-                key = f"{category}#{item['question_id']}"
-                question = judge_question(
-                    run_["test"], category, "primary",
-                    texts_by_category, template, item=item,
-                    context_block=item_context_block(item, run_, include))
-                probes.append((key, question, category))
+                questions[f"{category}#{item['question_id']}"] = item["question"]
         else:
-            question = judge_question(run_["test"], category, "secondary",
-                                      texts_by_category, template)
-            probes.append((category, question, category))
-    return probes
+            questions[category] = judge_question(
+                run_["test"], category, "secondary",
+                texts_by_category, template)
+    return questions
 
 
-async def _jev_evaluate(model: str, runs: list, kinds: dict,
+async def _kev_evaluate(model: str, runs: list, kinds: dict,
                         texts_by_category: dict, template: str,
-                        profile, out_dir: Path,
-                        question_sets: dict = None,
-                        needs: dict = None) -> None:
-    """Ask Jev every probed category's judge question over
-    TTS-rendered replies (the active profile's voice); one question
-    per primary ITEM; write answers.json (first stage 'jev')."""
-    from src.inference.jev_client import JevClientError, decide
+                        out_dir: Path,
+                        question_sets: dict = None) -> None:
+    """Ask Kev every probed question about each run's TEXT, one
+    /v1/systemone request per run; write answers.json (first stage
+    'kev')."""
+    from src.inference.kev_client import KevClientError, decide_text
 
     answers, probs, errors = {}, {}, []
-    async with httpx.AsyncClient(timeout=120.0) as client:
-        for run_ in runs:
-            try:
-                audio = await _tts_render(client, run_["reply"], profile)
-            except Exception as e:  # TTS failure kills the whole run's probes
-                errors.append({"test": run_["test"], "sample": run_["sample"],
-                               "stage": "tts", "error": str(e)[:200]})
-                print(f"  ! tts failed for {run_['test']} s{run_['sample']}: "
-                      f"{str(e)[:120]}")
-                continue
-            for key, question, category in _jev_probes(
-                    run_, kinds, texts_by_category, template,
-                    question_sets, needs):
-                try:
-                    d = await decide(audio, question, timeout=JEV_TIMEOUT_S)
-                except (JevClientError, httpx.HTTPError) as e:
-                    errors.append({"test": run_["test"],
-                                   "sample": run_["sample"],
-                                   "category": key, "stage": "jev",
-                                   "error": str(e)[:200]})
-                    print(f"  ! jev failed {run_['test']} s{run_['sample']} "
-                          f"[{key}]: {str(e)[:120]}")
-                    continue
-                ans = "yes" if d.p_true >= JEV_YES_THRESHOLD else "no"
-                sample_answers = (answers.setdefault(run_["test"], {})
-                                  .setdefault(str(run_["sample"]), {}))
-                sample_answers[key] = ans
-                sample_probs = (probs.setdefault(run_["test"], {})
-                                .setdefault(str(run_["sample"]), {}))
-                sample_probs[key] = d.p_true
-                print(f"  jev {run_['test']:22s} s{run_['sample']} "
-                      f"[{key}] p={d.p_true:.2f} -> {ans}")
+    for run_ in sorted(runs, key=lambda r: (r["test"], r["sample"])):
+        questions = _kev_questions(run_, kinds, texts_by_category,
+                                   template, question_sets)
+        if not questions:
+            continue  # thinly covered: no valid set this run
+        try:
+            p_by_qid = await decide_text(_kev_state(run_), questions,
+                                         timeout=KEV_TIMEOUT_S)
+        except (KevClientError, httpx.HTTPError) as e:
+            errors.append({"test": run_["test"], "sample": run_["sample"],
+                           "stage": "kev", "error": str(e)[:200]})
+            print(f"  ! kev failed {run_['test']} s{run_['sample']}: "
+                  f"{str(e)[:120]}")
+            continue
+        sample_answers = (answers.setdefault(run_["test"], {})
+                          .setdefault(str(run_["sample"]), {}))
+        sample_probs = (probs.setdefault(run_["test"], {})
+                        .setdefault(str(run_["sample"]), {}))
+        for key, p_true in p_by_qid.items():
+            ans = "yes" if p_true >= KEV_YES_THRESHOLD else "no"
+            sample_answers[key] = ans
+            sample_probs[key] = p_true
+            print(f"  kev {run_['test']:22s} s{run_['sample']} "
+                  f"[{key}] p={p_true:.2f} -> {ans}")
     out = {
-        "first_stage": "jev",
-        "evaluator": "jev",
+        "first_stage": "kev",
+        "evaluator": "kev",
         "model": model,
-        "yes_threshold": JEV_YES_THRESHOLD,
+        "yes_threshold": KEV_YES_THRESHOLD,
         "answers": answers,
         "probabilities": probs,
         "errors": errors,
     }
     (out_dir / "answers.json").write_text(json.dumps(out, indent=1))
     n = sum(len(c) for t in answers.values() for c in t.values())
-    print(f"  jev evaluation: {n} answers, {len(errors)} errors -> "
+    print(f"  kev evaluation: {n} answers, {len(errors)} errors -> "
           f"{out_dir / 'answers.json'}")
 
 
@@ -599,7 +552,7 @@ async def _jev_evaluate(model: str, runs: list, kinds: dict,
 # Stage 1 (--first-stage llm): the assessor answers every probed
 # category's judge question per reply — verdicts ONLY.
 # Stage 2 (--llm-assessment true): the assessor performs the FINAL
-# evaluation over the first stage's answers (Jev's or its own): a
+# evaluation over the first stage's answers (Kev's or its own): a
 # short note per reply ONLY where the stage-1 call is unclear or
 # looks wrong (with reasons), plus a written per-category assessment
 # and per-category notes. Stage 2 produces NO verdicts of its own —
@@ -685,7 +638,7 @@ def _category_verdict_messages(run_, category, texts_by_category,
     per call. Secondary probes judge the category's bundled effective
     texts ('; '-joined, trailing periods rstripped) against the
     template question. Primary probes judge ONE ITEM of the category's
-    question set: the same item text the human sheet and Jev get
+    question set: the same item text the human sheet and Kev get
     ([R5] G3), with the item's declared context block — context comes
     from the item's contract, never full history by default
     ([R5] G4/G5)."""
@@ -732,7 +685,7 @@ async def _llm_verdicts(client, target, runs, assessor, kinds,
     """Stage 1 (llm): ONE decision per call — each reply is asked
     about one probe at a time (ONE ITEM of the category's set for
     primary probes), never bundled. Writes answers.json, same format
-    as the jev stage (primary items keyed 'category#item id')."""
+    as the kev stage (primary items keyed 'category#item id')."""
     answers, errors = {}, []
     for run_ in sorted(runs, key=lambda r: (r["test"], r["sample"])):
         for category in run_["probes"]:
@@ -884,7 +837,7 @@ async def llm_assessment(args) -> int:
             stage1_path = model_dir / "answers.json"
             if not stage1_path.exists():
                 print(f"== {target}: no first-stage answers — run "
-                      "with --first-stage jev|llm first, skipped")
+                      "with --first-stage kev|llm first, skipped")
                 continue
             assessor = _resolve_assessor(args, target, registry_raw,
                                         registry)
@@ -1340,12 +1293,12 @@ def report(args) -> int:
                    + "".join(page) + "</body></html>")
             # file name: suite + model + method, so every report in
             # human_result/ is distinguishable. Method: the first
-            # stage (jev|llm) plus "-llm" when an assessment was made
+            # stage (kev|llm) plus "-llm" when an assessment was made
             # over it; the human sheet is its own method.
             if name == "human":
                 method = "human"
             else:
-                first = "jev" if name == "jev" else "llm"
+                first = "kev" if name == "kev" else "llm"
                 amain = model_dir / "answers.json"
                 if amain.exists():
                     doc_ = json.loads(amain.read_text())
@@ -1364,7 +1317,7 @@ def collect(args) -> int:
 
     Evaluators, per model directory:
       human    the A: lines filled in review.md (ground truth)
-      machine  answers.json (stage-1 verdicts: jev or the llm assessor)
+      machine  answers.json (stage-1 verdicts: kev or the llm assessor)
     Any legacy answers_<name>.json side file still counts as evaluator
     <name>. When two or more evaluators have answers for the same
     model, their agreement is reported per category — the 'does it

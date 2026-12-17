@@ -57,6 +57,19 @@ JEV_TASK_DELAY_S = 0.0
 # (and clear) this to assert what the client sent.
 JEV_TASK_REQUESTS = []
 
+# Request bodies seen by POST /v1/systemone, newest last.
+SYSTEMONE_REQUESTS = []
+# The p_true returned per question when SYSTEMONE_ANSWERS is None.
+SYSTEMONE_RESPONSE_P = 0.75
+# Per-qid answer override ({qid: answer object}); a qid missing from
+# the map gets NO answer (tests the client's missing-answer reject).
+SYSTEMONE_ANSWERS = None
+# When set, the route returns this raw JSON verbatim (malformed-body
+# tests) and ignores everything else.
+SYSTEMONE_RAW = None
+# When set, the route answers 400 with this message.
+SYSTEMONE_ERROR = None
+
 # Options the qwen_audio_jev model spec declares; anything else is a 400
 # on the real server, naming the option and the model spec file.
 JEV_TASK_OPTIONS = (
@@ -284,6 +297,33 @@ class _Handler(BaseHTTPRequestHandler):
                 },
                 "timing": {"wall_ms": JEV_TASK_WALL_MS},
             })
+
+        elif self.path == "/v1/systemone":
+            body = json.loads(raw)
+            SYSTEMONE_REQUESTS.append(body)
+            if SYSTEMONE_RAW is not None:
+                self._json(SYSTEMONE_RAW)
+                return
+            if SYSTEMONE_ERROR:
+                self._json({"error": {"message": SYSTEMONE_ERROR}},
+                           status=400)
+                return
+            if not isinstance(body.get("state"), str) or not body.get("questions"):
+                self._json({"error": {"message": "state and questions are required"}},
+                           status=400)
+                return
+            answers = {}
+            for qid in body["questions"]:
+                if SYSTEMONE_ANSWERS is not None:
+                    # per-qid override; a qid absent from the map gets
+                    # no answer at all (the client must reject that)
+                    if qid in SYSTEMONE_ANSWERS:
+                        answers[qid] = SYSTEMONE_ANSWERS[qid]
+                else:
+                    answers[qid] = {"type": "noul",
+                                    "noul": SYSTEMONE_RESPONSE_P}
+            self._json({"model": "kev-4b", "answers": answers,
+                        "usage": {"input_tokens": 10, "output_tokens": 0}})
 
         else:
             self._json({"error": {"message": f"unknown path {self.path}"}}, status=404)

@@ -342,9 +342,9 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
             lines.append("  A:")
     (model_dir / "review.md").write_text("\n".join(lines) + "\n")
 
-    # machine first-stage verdicts (jev), same shape as run() writes
+    # machine first-stage verdicts (kev), same shape as run() writes
     (model_dir / "answers.json").write_text(json.dumps({
-        "first_stage": "jev", "evaluator": "jev", "model": "test-model",
+        "first_stage": "kev", "evaluator": "kev", "model": "test-model",
         "answers": {test["id"]: {"0": {"identity": "yes",
                                        "energy": "no"}}},
     }))
@@ -354,7 +354,7 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
 
     # scores.json: per-category rollup only (per-unit scoring gone),
     # na marked never scored, hard gate recorded — this is the
-    # MACHINE evaluator's rollup (jev answered identity+energy)
+    # MACHINE evaluator's rollup (kev answered identity+energy)
     scores = json.loads((model_dir / "scores.json").read_text())
     assert "by_category" in scores
     assert "by_unit" not in scores

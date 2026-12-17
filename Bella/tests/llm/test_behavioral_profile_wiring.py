@@ -12,10 +12,8 @@ assert full runs — replies.json + review.md written, validate_tts
 called before any generation, question sets ensured before any
 generation.
 """
-import io
 import json
 import sys
-import wave
 from pathlib import Path
 
 import pytest
@@ -33,35 +31,6 @@ import behavioral  # noqa: E402
 from src.llm.profile_manager import ProfileConfig  # noqa: E402
 
 
-def _make_wav(rate=16000, samples=160):
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as wf:
-        wf.setnchannels(1)
-        wf.setsampwidth(2)
-        wf.setframerate(rate)
-        wf.writeframes(b"\x01\x00" * samples)
-    return buf.getvalue()
-
-
-class _FakeResponse:
-    def __init__(self, content):
-        self.content = content
-
-    def raise_for_status(self):
-        pass
-
-
-class _FakeTTSClient:
-    """httpx stand-in that records TTS payloads and returns a WAV."""
-
-    def __init__(self):
-        self.payloads = []
-
-    async def post(self, url, json=None):
-        self.payloads.append(json)
-        return _FakeResponse(_make_wav())
-
-
 def _profile_with_tts(tmp_path, tts):
     pdir = tmp_path / "profiles"
     pdir.mkdir(exist_ok=True)
@@ -69,48 +38,6 @@ def _profile_with_tts(tmp_path, tts):
         yaml.safe_dump({"name": "wiring-test", "active": True, "tts": tts}),
         encoding="utf-8")
     return ProfileConfig(profiles_dir=str(pdir))
-
-
-# -- TTS render payload ---------------------------------------------------
-
-@pytest.mark.asyncio
-async def test_tts_render_payload_honors_profile_overrides(tmp_path):
-    profile = _profile_with_tts(
-        tmp_path, {"model": "custom_tts", "voice": "alba"})
-    client = _FakeTTSClient()
-    samples = await behavioral._tts_render(client, "Hello there.", profile)
-    assert len(samples) == 160  # int16 samples from the rendered WAV
-    (payload,) = client.payloads
-    assert payload["model"] == "custom_tts"
-    assert payload["voice"] == "alba"
-    assert payload["input"] == "Hello there."
-    assert payload["response_format"] == "wav"
-
-
-@pytest.mark.asyncio
-async def test_tts_render_payload_keeps_env_when_profile_null(
-        tmp_path, monkeypatch):
-    monkeypatch.setenv("BELLA_TTS_MODEL", "env_tts")
-    monkeypatch.setenv("BELLA_TTS_VOICE", "env_voice")
-    profile = _profile_with_tts(tmp_path, {"model": None, "voice": None})
-    client = _FakeTTSClient()
-    await behavioral._tts_render(client, "Hi.", profile)
-    (payload,) = client.payloads
-    assert payload["model"] == "env_tts"
-    assert payload["voice"] == "env_voice"
-
-
-@pytest.mark.asyncio
-async def test_tts_render_partial_override_keeps_other_env_default(
-        tmp_path, monkeypatch):
-    # voice overridden, model left null -> the .env model stays
-    monkeypatch.setenv("BELLA_TTS_MODEL", "env_tts")
-    profile = _profile_with_tts(tmp_path, {"model": None, "voice": "alba"})
-    client = _FakeTTSClient()
-    await behavioral._tts_render(client, "Hi.", profile)
-    (payload,) = client.payloads
-    assert payload["model"] == "env_tts"
-    assert payload["voice"] == "alba"
 
 
 # -- run() wiring: validate_tts condition + profile name ------------------
@@ -175,27 +102,28 @@ def _mock_run_environment(tmp_path, monkeypatch, first_stage):
 
 
 @pytest.mark.asyncio
-async def test_run_validates_profile_tts_before_generation_when_jev_stage(
+async def test_run_reaches_the_kev_stage_after_generation(
         tmp_path, monkeypatch):
     args, validate_seen, results, generations = _mock_run_environment(
-        tmp_path, monkeypatch, "jev")
-    # the Jev stage itself is endpoint-bound; record it was reached
+        tmp_path, monkeypatch, "kev")
+    # the Kev stage itself is endpoint-bound; record it was reached
     # (after generation) rather than calling the real thing
-    jev_calls = []
+    kev_calls = []
 
-    async def fake_jev(*a, **kw):
-        jev_calls.append(len(generations))
+    async def fake_kev(*a, **kw):
+        kev_calls.append(len(generations))
 
-    monkeypatch.setattr(behavioral, "_jev_evaluate", fake_jev)
+    monkeypatch.setattr(behavioral, "_kev_evaluate", fake_kev)
     summary = await behavioral.run("Lexi_8B", args)
     assert summary["generations"] > 0        # the run completed
-    assert jev_calls == [len(generations)]   # jev stage reached, after gen
-    assert validate_seen == [0]  # validated BEFORE any generation
+    assert kev_calls == [len(generations)]   # kev stage reached, after gen
+    # the kev stage judges text: no TTS is ever rendered or validated
+    assert validate_seen == []
     assert (results / "Lexi_8B" / "review.md").exists()
 
 
 @pytest.mark.asyncio
-async def test_run_does_not_validate_tts_without_jev_stage(
+async def test_run_does_not_validate_tts_without_kev_stage(
         tmp_path, monkeypatch):
     args, validate_seen, results, generations = _mock_run_environment(
         tmp_path, monkeypatch, "llm")
