@@ -931,3 +931,29 @@ unwrapped per the PH4 obligation).
   results/behavioral/Lexi_8B/{replies,answers,scores,assessment}.json
   + review.md (untracked by design); report:
   human_result/behavioral_Lexi_8B_kev-llm.html.
+
+- UI REWORK BRIEF (tasks/ui-rework/): brief written for an external
+  model that receives the repo and delivers mockups + patch files.
+  spec.md covers: what the current UI actually is (PyQt5 floating
+  bubble as a separate process, 276 pre-rendered PNG wave frames +
+  per-frame PIL hue-shift pipeline = the performance problem; no
+  chat window anywhere), how it works, the voice-engine APIs a
+  fuller UI needs (extracted into tables so the external model does
+  not have to dig: env vars, list_models/list_voices, ProfileConfig
+  semantics incl. exactly-one-active-profile rule, tracer event
+  kinds for a status indicator, the audio→intensity contract),
+  design goals settled with the user (bubble + expandable panel;
+  FULL control in the UI: persona/profile switching, chat model,
+  TTS voice, visual settings, live status; waveform aesthetic kept,
+  implementation replaced; architecture open for the model to
+  propose), hard constraints (Wayland, CPU-light while GPU runs
+  LLMs, well-known libs only, 463 tests green, --no-visualizer
+  keeps working), and deliverables expected (mockups → design note
+  → patch files). Research pre-screened via two Hermes researcher
+  workers (cloud tier) into research/: waveform-rendering-options.md
+  + ui-toolkit-options.md — pre-screened conclusions: migrate to
+  PySide6 6.12 + Qt Widgets (PyQt5/Qt5 EOL), custom QPainter
+  paintEvent waveform with min/max per-pixel-column downsampling
+  (KDAB numbers in the file), Fusion+QSS styling, no QOpenGLWidget
+  (GPU busy). NOTE: docs/gui/*.md describe a stale Tkinter era —
+  flagged as untrustworthy in the brief.
