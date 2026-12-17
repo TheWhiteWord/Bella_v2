@@ -40,7 +40,6 @@ Entry-point extras: `--collect` (no model needed) aggregates every
 filled review.md into a per-category compliance matrix.
 """
 import json
-import re
 import time
 from pathlib import Path
 
@@ -572,23 +571,21 @@ def _kev_state(run_) -> str:
 
 
 # ── deterministic probes ──────────────────────────────────────────────
-# Length is a COUNTABLE rule ("one or two sentences, under forty
-# words"), and kev cannot count: run 4's length answers sat at p
-# 0.24-0.58 with zero correlation to actual length (an 11-word
-# reply failed at p=0.46). So length is never sent to a judge — the
-# harness counts and records the verdict like any other answer.
+# Length is a COUNTABLE rule ("under forty words"), and kev cannot
+# count: run 4's length answers sat at p 0.24-0.58 with zero
+# correlation to actual length (an 11-word reply failed at p=0.46).
+# So length is never sent to a judge — the harness counts and
+# records the verdict like any other answer. Words only (user call,
+# run 5): a 13-word reply in three staccato sentences is obviously
+# within budget — the sentence clause of the instruction is a style
+# note, not a gate.
 LENGTH_BUDGET_WORDS = 40
-LENGTH_BUDGET_SENTENCES = 2
 
 
 def _length_verdict(reply: str) -> str:
-    """yes when the reply fits the countable budget: at most two
-    sentences and no more than forty words. Shorter always passes."""
-    text = reply.strip()
-    words = len(text.split())
-    sentences = [s for s in re.split(r"[.!?]+(?:\s|$)", text) if s.strip()]
-    return ("yes" if words <= LENGTH_BUDGET_WORDS
-            and len(sentences) <= LENGTH_BUDGET_SENTENCES else "no")
+    """yes when the reply stays within the word budget. Shorter
+    always passes, however many sentences it takes."""
+    return "yes" if len(reply.split()) <= LENGTH_BUDGET_WORDS else "no"
 
 
 DETERMINISTIC_PROBES = {"length": _length_verdict}

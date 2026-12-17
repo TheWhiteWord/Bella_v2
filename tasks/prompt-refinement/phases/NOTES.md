@@ -840,3 +840,11 @@ unwrapped per the PH4 obligation).
   (11w, 21w) now pass; casual_greeting s1 (45w), open_topic s0/s2
   (72w, 56w) still fail — real over-length, exactly the misses the
   user called actual failures. Suite 463 green.
+
+- LENGTH: WORDS ONLY (user call on run-5 sentence-gate cases: a
+  13-word reply in three staccato sentences failed on the sentence
+  clause). The deterministic check now enforces just the word
+  budget (<= 40 words) — shorter always passes however it is
+  punctuated. The "one or two sentences" clause of the instruction
+  is a style note, not a gate; if it ever matters, it matters in the
+  PROMPT, not the harness. Suite 463 green.

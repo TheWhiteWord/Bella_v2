@@ -455,24 +455,26 @@ def test_collect_and_report_roll_up_per_category(tmp_path, monkeypatch):
 
 # -- deterministic probes (length is counted, never asked) --------------
 
-def test_length_verdict_counts_words_and_sentences():
+def test_length_verdict_counts_words_only():
     # the quick_preference case the user flagged: an 11-word reply
     # must pass — shorter is always a pass
     assert behavioral._length_verdict(
         "Coffee, of course. Anything else is just a waste of time."
     ) == "yes"
-    # over the word budget (43 words), two sentences
+    # words only (user call, run 5): a 13-word reply in three
+    # staccato sentences is within budget
+    assert behavioral._length_verdict(
+        "Not bad, just hanging around. You know, the usual. "
+        "What's new with you?"
+    ) == "yes"
+    # over the word budget fails however it is punctuated
     assert behavioral._length_verdict(
         "It's been a real treat, thanks for asking. I've been keeping "
         "my witty remarks sharp and my sass on high alert, waiting for "
         "someone worthy of the effort, and honestly the wait has been "
         "longer than I expected it to be tonight."
     ) == "no"
-    # within words (23) but three sentences fails
-    assert behavioral._length_verdict(
-        "Tea. Obviously. Coffee is a crime."
-    ) == "no"
-    # one word, one sentence passes
+    # one word passes
     assert behavioral._length_verdict("Coffee.") == "yes"
 
 
