@@ -209,3 +209,66 @@ Additional findings from TSK2:
   byte-identically; a varied test profile composes and validates; app
   runs on the active profile with validated TTS overrides; suite green
   at 360). PH2 is ready for the phase-level final brief and PH3 tasking.
+
+### PH4TSK1 — behavioral harness re-coupling (implemented 2026-12-18)
+
+- Executed per the pinned decisions; suite green at **372 passed, 3
+  deselected** (360 baseline − 4 old safety-net tests + 6 rewritten + 10
+  new). Probes speak category ids against the ACTIVE PROFILE's composed
+  categories; the profile map and judge_question are deleted;
+  secondary probes use the `secondary_template` ("; "-joined texts,
+  periods rstripped); primary probes raise the PH5 pointer; rollups are
+  per category with per-unit scoring deleted (scores.json loses
+  `by_unit`; assessment.json `unit_notes` -> `category_notes`; the
+  report's Unit-scores section is gone).
+- This closes the PH2TSK1-noted drift: probing now reads HEARD text
+  (the profile's effective texts), not catalog preset text.
+- Interpretation calls (all pinned by tests, reasoning in the task
+  brief): "present" = composed with >=1 effective text (a multi
+  category selected to zero units errors at case-load); primary/
+  secondary disjointness validated; needs_history declared+validated
+  but consumed only by PH5; the collect/report smoke test is an
+  in-scope addition covering the heavily reworked rollup flows.
+- Grep note for verification: core CATEGORY ids are byte-identical to
+  legacy core unit ids BY DESIGN (PH1 decision 1) — grep for unit ids
+  hits category references; the meaningful grep targets are the six
+  persona unit ids, which are gone from evaluation/llm/.
+
+### PH4 (phase-level, forward-looking)
+
+For PH4TSK2 (eval-side profile wiring) and PH5 (question builder):
+
+- **For PH5 — the exact seams:** `judge_question()` in behavioral.py is
+  THE single question-build point for template flows (review sheet,
+  jev stage); `_llm_verdicts` has its own stage-1 prompt builder but
+  shares the `_PRIMARY_NOT_BUILT` gate message. PH5 replaces the raise
+  with question-store lookups per (category, effective-texts hash).
+  `needs_history` is declared per probe and validated (subset of
+  primary+secondary) but NOT consumed by current flows — the builder
+  must include the same history the model saw for those probes.
+  Category texts for generation come from `composed_categories()`
+  (insertion-ordered dict, already validated non-empty per probed
+  category at case-load).
+- **For PH5 — bundle-vs-split:** secondary template probes bundle a
+  category's texts ("; "-joined) — the accepted compromise per
+  decision 4; primary probes must never bundle ([R5] G15). The
+  `qualities` category currently composes 5 texts; a primary
+  qualities question generated from all 5 texts bundled would be the
+  exact anti-pattern the primary/secondary split exists to avoid.
+- **For PH4TSK2:** the PH2 obligation stands — `await
+  ProfileConfig().validate_tts()` at the evaluation entry point, and
+  `_tts_render` in behavioral.py must honor the active profile's
+  tts.model/voice (it currently reads `.env` via app_config). Jev must
+  hear the persona the user hears.
+- **Stored results migration:** old `results/behavioral/*/` artifacts
+  (replies.json, review.md, answers.json, scores.json,
+  assessment.json) speak OLD unit ids. `report()`/`collect()` parse
+  them as "categories" silently — identity-mapping core ids make most
+  old data partially readable, but persona keys are stale. Archive the
+  old result dirs before the first live run of the re-coupled suite.
+- **PH6 sweep candidates:** `get_unit()` + `legacy_ids` are now
+  app-layer-only (nothing in evaluation/ calls them; PH1 phase exit
+  said the shim is "removed in PH4" — this task removed the CALLS, the
+  deletion of the shim itself touches app code and the golden-era
+  tests, so it belongs to the PH6 docs/wiring sweep together with the
+  prompts.yaml header rewrite).

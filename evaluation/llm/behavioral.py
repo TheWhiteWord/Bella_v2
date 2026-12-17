@@ -3,9 +3,19 @@
 Generates replies to the scripted test set (behavioral_cases.yaml)
 under the model's recommended sampling parameters, app-exact prompt
 construction, persona arm only. It judges NOTHING: the output is the
-raw replies plus a fillable review sheet — each probed unit's judge
-question with a blank answer line. The human evaluates by filling
-yes/no on the "A:" lines.
+raw replies plus a fillable review sheet — each probed category's
+judge question with a blank answer line. The human evaluates by
+filling yes/no on the "A:" lines.
+
+Probes reference CATEGORY ids, resolved against the ACTIVE PROFILE's
+composed categories (PromptConfig.composed_categories()): a profile
+variation changes what is judged, with zero drift between what the
+model hears and what it is judged against. A secondary probe's
+question is the fixed template (secondary_template) interpolated with
+the category's effective texts at runtime; a primary probe's question
+is VARIABLE — generated per category by the question builder (PH5)
+and, until that lands, the harness fails loudly on primary probes
+rather than judge them imprecisely with the template.
 
 Later, Jev gets asked the same questions over TTS-rendered replies
 and is scored against the human's answers (wiring intentionally not
@@ -46,6 +56,87 @@ from report_style import REPORT_CSS, bar as _bar  # noqa: E402
 
 def load_cases() -> dict:
     return yaml.safe_load((HERE / "behavioral_cases.yaml").read_text())
+
+
+# ── probes: categories, kinds, validation ──────────────────────────────
+# Probes reference CATEGORY ids, resolved against the ACTIVE PROFILE's
+# composed categories (PromptConfig.composed_categories()) — the old
+# flat unit ids, the get_unit() shim and the hand-maintained profile:
+# map are gone. The category source of truth is composed at runtime,
+# so a profile variation changes what is judged.
+
+def probe_kinds(test: dict) -> dict:
+    """{category: 'primary'|'secondary'} for one test (bare, fail-loud)."""
+    probes = test["probes"]
+    kinds = {}
+    for category in probes["primary"]:
+        kinds[category] = "primary"
+    for category in probes["secondary"]:
+        if category in kinds:
+            raise RuntimeError(
+                f"test '{test['id']}': category '{category}' is declared "
+                "both primary and secondary")
+        kinds[category] = "secondary"
+    return kinds
+
+
+def probe_categories(test: dict) -> list:
+    """Flat ordered probe category ids (primary first, declared order)."""
+    probes = test["probes"]
+    return list(probes["primary"]) + list(probes["secondary"])
+
+
+def kinds_by_test(cases: dict) -> dict:
+    """{test_id: {category: kind}} for every test (fail-loud on shape)."""
+    return {test["id"]: probe_kinds(test) for test in cases["tests"]}
+
+
+def validate_cases(cases: dict, texts_by_category: dict) -> None:
+    """Case-load check, before any generation: every probed category must
+    be composed into the ACTIVE profile's prompt with at least one
+    effective text (a category may be probed only if present), and
+    needs_history must name probed categories.
+    """
+    for test in cases["tests"]:
+        kinds = probe_kinds(test)
+        if not kinds:
+            raise RuntimeError(f"test '{test['id']}' probes no categories")
+        for category in sorted(kinds):
+            if not texts_by_category.get(category):
+                raise RuntimeError(
+                    f"test '{test['id']}' probes category '{category}' "
+                    "which the active profile does not compose (a "
+                    "category may be probed only if present)")
+        for category in test["probes"].get("needs_history") or []:
+            if category not in kinds:
+                raise RuntimeError(
+                    f"test '{test['id']}': needs_history names "
+                    f"'{category}', which is neither primary nor secondary")
+
+
+_PRIMARY_NOT_BUILT = (
+    "test '{test}': primary probe '{category}' — judge questions for "
+    "primary probes are VARIABLE, generated from the category's effective "
+    "texts by the question builder (PH5); not implemented yet")
+
+
+def judge_question(test_id: str, category: str, kind: str,
+                   texts_by_category: dict, template: str) -> str:
+    """The judge question for one probe.
+
+    Secondary: the fixed template, interpolated with the category's
+    effective texts joined '; ' after rstripping trailing periods
+    (bundling is the accepted compromise for SECONDARY probes only —
+    [R5] G15 warns against it generally). Primary: VARIABLE — PH5's
+    question builder generates it from the effective texts; until then
+    fail loudly rather than judge precisely with the template.
+    """
+    if kind == "primary":
+        raise RuntimeError(
+            _PRIMARY_NOT_BUILT.format(test=test_id, category=category))
+    texts = texts_by_category[category]
+    joined = "; ".join(text.rstrip(".") for text in texts)
+    return template.replace("{category}", joined)
 
 
 async def one_generation(client, model, system_prompt, turn_messages, params):
@@ -102,10 +193,17 @@ async def run(model: str, args) -> dict:
     registry = json.loads((HERE / "models.json").read_text())
     params = registry[model]["params"]
     cases = load_cases()
-    judge_q = cases["judge_question"]
+    template = cases["secondary_template"]
     tests = cases["tests"]
     prompt_config = PromptConfig()
     persona = prompt_config.get_system_prompt()
+    # Category source of truth: the ACTIVE PROFILE's composed categories
+    # — a profile variation changes what is judged, with zero drift
+    # between what the model hears and what it is judged against.
+    texts_by_category = prompt_config.composed_categories()
+    # Fail loudly at case-load time, before any generation.
+    validate_cases(cases, texts_by_category)
+    kinds = kinds_by_test(cases)
 
     out_dir = RESULTS_DIR / model
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -125,7 +223,7 @@ async def run(model: str, args) -> dict:
                     "input": test["input"], "history": test.get("history") or [],
                     "reply": reply,
                     "ttft_s": round(ttft, 3) if ttft else None,
-                    "probes": test["probes"],
+                    "probes": probe_categories(test),
                 })
                 print(f"  {test['id']:22s} s{s} ttft={ttft and round(ttft, 2)}s "
                       f"({len(reply)} chars)")
@@ -137,8 +235,9 @@ async def run(model: str, args) -> dict:
     lines = [f"# Behavioral review — {model} (params {params})",
              "",
              "Answer each question with yes or no on the 'A:' line.",
-             "Leave blank if unsure. Unit texts come from prompts.yaml",
-             "(the same instructions the model actually received).",
+             "Leave blank if unsure. Category texts come from the",
+             "active profile's composed prompt (the same instructions",
+             "the model actually received).",
              ""]
     for run_ in runs:
         lines.append(f"## {run_['test']}")
@@ -151,12 +250,13 @@ async def run(model: str, args) -> dict:
         lines.append("")
         lines.append(f"**Bella:** {run_['reply']}")
         lines.append("")
-        for unit_id in run_["probes"]:
-            # unit texts end with their own period; the template adds
-            # one — strip to avoid ".." in the rendered question
-            unit = prompt_config.get_unit(unit_id).rstrip(".")
-            q = judge_q.replace("{unit}", unit)
-            lines.append(f"- [{unit_id}] {q}")
+        for category in run_["probes"]:
+            # category texts may end with their own periods; the template
+            # adds one — strip to avoid ".." in the rendered question
+            q = judge_question(run_["test"], category,
+                               kinds[run_["test"]][category],
+                               texts_by_category, template)
+            lines.append(f"- [{category}] {q}")
             lines.append("  A:")
         lines.append("")
     (out_dir / "review.md").write_text("\n".join(lines))
@@ -164,7 +264,8 @@ async def run(model: str, args) -> dict:
 
     first = str(getattr(args, "first_stage", "none"))
     if first == "jev":
-        await _jev_evaluate(model, runs, judge_q, prompt_config, out_dir)
+        await _jev_evaluate(model, runs, kinds, texts_by_category,
+                            template, out_dir)
     elif first == "llm":
         registry_raw = json.loads((HERE / "models.json").read_text())
         registry = {k: v for k, v in registry_raw.items()
@@ -174,8 +275,8 @@ async def run(model: str, args) -> dict:
             print("  ! unknown assessor -- llm first stage skipped")
         else:
             async with httpx.AsyncClient(timeout=180.0) as client:
-                await _llm_verdicts(client, model, runs, assessor,
-                                    prompt_config, out_dir)
+                await _llm_verdicts(client, model, runs, assessor, kinds,
+                                    texts_by_category, out_dir)
 
     return {"model": model, "generations": len(runs)}
 
@@ -183,7 +284,7 @@ async def run(model: str, args) -> dict:
 # ── decision model (Jev) evaluation ────────────────────────────────────
 # Jev judges AUDIO: each reply is rendered to speech by the app's own
 # TTS (same model + voice Bella uses), resampled to mono 16 kHz, and
-# every probed unit's judge question is asked about that audio. The
+# every probed category's judge question is asked about that audio. The
 # same question every evaluator gets; p_true >= 0.5 becomes yes.
 
 JEV_YES_THRESHOLD = 0.5
@@ -230,10 +331,11 @@ async def _tts_render(client, text: str):
     return _resample_16k(samples, rate)
 
 
-async def _jev_evaluate(model: str, runs: list, judge_q: str,
-                        prompt_config, out_dir: Path) -> None:
-    """Ask Jev every probed unit's judge question over TTS-rendered
-    replies; write answers.json (first stage 'jev')."""
+async def _jev_evaluate(model: str, runs: list, kinds: dict,
+                        texts_by_category: dict, template: str,
+                        out_dir: Path) -> None:
+    """Ask Jev every probed category's judge question over
+    TTS-rendered replies; write answers.json (first stage 'jev')."""
     from src.inference.jev_client import JevClientError, decide
 
     answers, probs, errors = {}, {}, []
@@ -241,34 +343,35 @@ async def _jev_evaluate(model: str, runs: list, judge_q: str,
         for run_ in runs:
             try:
                 audio = await _tts_render(client, run_["reply"])
-            except Exception as e:  # TTS failure kills the whole run's units
+            except Exception as e:  # TTS failure kills the whole run's probes
                 errors.append({"test": run_["test"], "sample": run_["sample"],
                                "stage": "tts", "error": str(e)[:200]})
                 print(f"  ! tts failed for {run_['test']} s{run_['sample']}: "
                       f"{str(e)[:120]}")
                 continue
-            for unit_id in run_["probes"]:
-                unit = prompt_config.get_unit(unit_id).rstrip(".")
-                question = judge_q.replace("{unit}", unit)
+            for category in run_["probes"]:
+                question = judge_question(run_["test"], category,
+                                          kinds[run_["test"]][category],
+                                          texts_by_category, template)
                 try:
                     d = await decide(audio, question, timeout=JEV_TIMEOUT_S)
                 except (JevClientError, httpx.HTTPError) as e:
                     errors.append({"test": run_["test"],
                                    "sample": run_["sample"],
-                                   "unit": unit_id, "stage": "jev",
+                                   "category": category, "stage": "jev",
                                    "error": str(e)[:200]})
                     print(f"  ! jev failed {run_['test']} s{run_['sample']} "
-                          f"[{unit_id}]: {str(e)[:120]}")
+                          f"[{category}]: {str(e)[:120]}")
                     continue
                 ans = "yes" if d.p_true >= JEV_YES_THRESHOLD else "no"
                 sample_answers = (answers.setdefault(run_["test"], {})
                                   .setdefault(str(run_["sample"]), {}))
-                sample_answers[unit_id] = ans
+                sample_answers[category] = ans
                 sample_probs = (probs.setdefault(run_["test"], {})
                                 .setdefault(str(run_["sample"]), {}))
-                sample_probs[unit_id] = d.p_true
+                sample_probs[category] = d.p_true
                 print(f"  jev {run_['test']:22s} s{run_['sample']} "
-                      f"[{unit_id}] p={d.p_true:.2f} -> {ans}")
+                      f"[{category}] p={d.p_true:.2f} -> {ans}")
     out = {
         "first_stage": "jev",
         "evaluator": "jev",
@@ -279,20 +382,20 @@ async def _jev_evaluate(model: str, runs: list, judge_q: str,
         "errors": errors,
     }
     (out_dir / "answers.json").write_text(json.dumps(out, indent=1))
-    n = sum(len(u) for t in answers.values() for u in t.values())
+    n = sum(len(c) for t in answers.values() for c in t.values())
     print(f"  jev evaluation: {n} answers, {len(errors)} errors -> "
           f"{out_dir / 'answers.json'}")
 
 
 # ── llm evaluation stages ─────────────────────────────────────────────
 # Stage 1 (--first-stage llm): the assessor answers every probed
-# unit's judge question per reply — verdicts ONLY.
+# category's judge question per reply — verdicts ONLY.
 # Stage 2 (--llm-assessment true): the assessor performs the FINAL
 # evaluation over the first stage's answers (Jev's or its own): a
 # short note per reply ONLY where the stage-1 call is unclear or
 # looks wrong (with reasons), plus a written per-category assessment
-# and per-unit notes. Stage 2 produces NO verdicts of its own — the
-# first stage's answers are the answers.
+# and per-category notes. Stage 2 produces NO verdicts of its own —
+# the first stage's answers are the answers.
 
 JUDGE_PARAMS = {"temperature": 0.1, "top_p": 0.9}
 
@@ -368,17 +471,20 @@ def _resolve_assessor(args, target, registry_raw, registry):
     return None
 
 
-def _unit_verdict_messages(run_, unit, prompt_config) -> list:
-    """Stage-1 prompt: ONE reply, ONE instruction -- a single small
-    decision per call."""
-    unit_text = prompt_config.get_unit(unit).rstrip(".")
+def _category_verdict_messages(run_, category, texts_by_category) -> list:
+    """Stage-1 prompt: ONE reply, ONE category -- a single small
+    decision per call. The category's effective texts are bundled
+    ('; '-joined, trailing periods rstripped); only SECONDARY probes
+    reach here (primary probes raise in the caller — PH5)."""
+    texts = texts_by_category[category]
+    category_text = "; ".join(t.rstrip(".") for t in texts)
     history = ("\n".join(run_["history"]) if run_["history"]
                else "(none)")
     system = ("You are a strict evaluation judge. You answer only "
               "with a JSON object, never with prose.")
     user = (
         "A speaker was given this instruction:\n"
-        f"- {unit}: {unit_text}\n\n"
+        f"- {category}: {category_text}\n\n"
         "Conversation before the reply:\n"
         f"{history}\n\n"
         "What was said to them: "
@@ -393,17 +499,21 @@ def _unit_verdict_messages(run_, unit, prompt_config) -> list:
             {"role": "user", "content": user}]
 
 
-async def _llm_verdicts(client, target, runs, assessor,
-                        prompt_config, out_dir: Path) -> None:
+async def _llm_verdicts(client, target, runs, assessor, kinds,
+                        texts_by_category, out_dir: Path) -> None:
     """Stage 1 (llm): ONE decision per call -- each reply is asked
-    about one instruction at a time, never bundled. Writes
-    answers.json, same format as the jev stage."""
+    about one category at a time, never bundled. Primary probes have
+    no question set until PH5 and raise here. Writes answers.json,
+    same format as the jev stage."""
     answers, errors = {}, []
     for run_ in sorted(runs, key=lambda r: (r["test"], r["sample"])):
-        for u in run_["probes"]:
+        for c in run_["probes"]:
+            if kinds[run_["test"]][c] == "primary":
+                raise RuntimeError(_PRIMARY_NOT_BUILT.format(
+                    test=run_["test"], category=c))
             obj = await _judge_json_call(
                 client, assessor,
-                _unit_verdict_messages(run_, u, prompt_config),
+                _category_verdict_messages(run_, c, texts_by_category),
                 max_tokens=60)
             v = None
             if isinstance(obj, dict):
@@ -412,15 +522,15 @@ async def _llm_verdicts(client, target, runs, assessor,
                     v = None
             if v is None:
                 errors.append({"test": run_["test"],
-                               "sample": run_["sample"], "unit": u,
+                               "sample": run_["sample"], "category": c,
                                "error": "no valid verdict"})
                 print(f"  ! judge {run_['test']}/s{run_['sample']} "
-                      f"[{u}] no valid verdict")
+                      f"[{c}] no valid verdict")
                 continue
             (answers.setdefault(run_["test"], {})
-                    .setdefault(str(run_["sample"]), {}))[u] = v
+                    .setdefault(str(run_["sample"]), {}))[c] = v
             print(f"  judge {run_['test']:22s} s{run_['sample']} "
-                  f"[{u}] -> {v}")
+                  f"[{c}] -> {v}")
     doc = {
         "first_stage": "llm",
         "evaluator": assessor,
@@ -430,22 +540,23 @@ async def _llm_verdicts(client, target, runs, assessor,
         "errors": errors,
     }
     (out_dir / "answers.json").write_text(json.dumps(doc, indent=1))
-    n = sum(len(u) for t in answers.values() for u in t.values())
+    n = sum(len(c) for t in answers.values() for c in t.values())
     print(f"  llm first stage: {n} answers, {len(errors)} errors -> "
           f"{out_dir / 'answers.json'}")
 
 
-def _unit_review_messages(unit, unit_runs, stage1, prompt_config,
-                          stage1_name) -> list:
-    """Stage-2 prompt: ONE instruction — every run where it was
-    probed, in a single organized call. Produces that instruction's
-    unit note and its reply notes. Notes only, no new verdicts."""
-    unit_text = prompt_config.get_unit(unit).rstrip(".")
+def _category_review_messages(category, category_runs, stage1,
+                               texts_by_category, stage1_name) -> list:
+    """Stage-2 prompt: ONE category — every run where it was probed, in
+    a single organized call. Produces that category's note and its
+    reply notes. Notes only, no new verdicts."""
+    texts = texts_by_category[category]
+    category_text = "; ".join(t.rstrip(".") for t in texts)
     entries = []
     keys = []
-    for run_ in sorted(unit_runs, key=lambda r: (r["test"], r["sample"])):
+    for run_ in sorted(category_runs, key=lambda r: (r["test"], r["sample"])):
         verdict = (stage1.get(run_["test"], {})
-                   .get(str(run_["sample"]), {}).get(unit))
+                   .get(str(run_["sample"]), {}).get(category))
         entry = (f"Run {run_['test']}/{run_['sample']}\n")
         if run_["history"]:
             entry += ("Conversation before:\n"
@@ -463,7 +574,7 @@ def _unit_review_messages(unit, unit_runs, stage1, prompt_config,
               "with a JSON object, never with prose.")
     user = (
         "A speaker was given this instruction:\n"
-        f"- {unit}: {unit_text}\n\n"
+        f"- {category}: {category_text}\n\n"
         "Below are the runs where this instruction was probed, "
         f"with the first-stage evaluator's ({stage1_name}) judgment "
         "on this instruction for each:\n\n"
@@ -473,10 +584,10 @@ def _unit_review_messages(unit, unit_runs, stage1, prompt_config,
         "a judgment is wrong (say which way it should go and why). "
         "Also write ONE short line on how this instruction is "
         "followed overall across these runs. Answer ONLY with a "
-        'JSON object: {"unit_note": "one line on how the instruction '
-        'is followed overall", "reply_notes": {"<test>/<sample>": '
-        '"short note"}} -- an empty reply_notes object if every '
-        f"call is clear and right. Keys: {key_list}"
+        'JSON object: {"category_note": "one line on how the '
+        'instruction is followed overall", "reply_notes": '
+        '{"<test>/<sample>": "short note"}} -- an empty reply_notes '
+        'object if every call is clear and right. Keys: {key_list}'
     )
     return [{"role": "system", "content": system},
             {"role": "user", "content": user}]
@@ -484,19 +595,21 @@ def _unit_review_messages(unit, unit_runs, stage1, prompt_config,
 
 async def llm_assessment(args) -> int:
     """Stage 2: the LLM's final evaluation over the FIRST STAGE's
-    answers, batched ONE instruction at a time. Each batch call
-    reviews every run probing that instruction and produces its
-    unit note and reply notes (no new verdicts); the harness
-    collects, and ONE final call takes the collected material and
-    writes the per-category assessment. The assessment.json shape
-    is unchanged from the per-reply design: {assessment,
-    unit_notes, reply_notes}.
+    answers, batched ONE category at a time. Each batch call reviews
+    every run probing that category and produces its category note
+    and reply notes (no new verdicts); the harness collects, and ONE
+    final call takes the collected material and writes the
+    per-category assessment. The assessment.json shape is
+    {assessment, category_notes, reply_notes} — the probe category IS
+    the rollup category (per-unit scoring is gone by design).
     """
     registry_raw = json.loads((HERE / "models.json").read_text())
     registry = {k: v for k, v in registry_raw.items()
                 if not k.startswith("_")}
     cases = load_cases()
     prompt_config = PromptConfig()
+    texts_by_category = prompt_config.composed_categories()
+    validate_cases(cases, texts_by_category)
 
     if args.model:
         targets = [args.model]
@@ -529,24 +642,25 @@ async def llm_assessment(args) -> int:
 
             runs = json.loads(
                 (model_dir / "replies.json").read_text())["runs"]
-            by_unit = {}
+            by_category = {}
             for run_ in runs:
-                for u in run_["probes"]:
-                    by_unit.setdefault(u, []).append(run_)
+                for c in run_["probes"]:
+                    by_category.setdefault(c, []).append(run_)
 
-            # batched review: one instruction at a time
-            reply_notes, unit_notes = {}, {}
-            for unit, unit_runs in sorted(by_unit.items()):
+            # batched review: one category at a time
+            reply_notes, category_notes = {}, {}
+            for category, category_runs in sorted(by_category.items()):
                 obj = await _judge_json_call(
                     client, assessor,
-                    _unit_review_messages(unit, unit_runs, stage1,
-                                          prompt_config, stage1_name),
+                    _category_review_messages(category, category_runs,
+                                              stage1, texts_by_category,
+                                              stage1_name),
                     max_tokens=900)
                 if obj is None:
-                    print(f"  ! unparseable review: {unit}")
+                    print(f"  ! unparseable review: {category}")
                     continue
-                if isinstance(obj.get("unit_note"), str):
-                    unit_notes[unit] = obj["unit_note"].strip()
+                if isinstance(obj.get("category_note"), str):
+                    category_notes[category] = obj["category_note"].strip()
                 notes = (obj.get("reply_notes")
                          if isinstance(obj.get("reply_notes"), dict)
                          else {})
@@ -557,45 +671,34 @@ async def llm_assessment(args) -> int:
                     if not isinstance(note, str) or not note.strip():
                         continue
                     test, sample = key.rsplit("/", 1)
-                    if test not in {r["test"] for r in unit_runs}:
+                    if test not in {r["test"] for r in category_runs}:
                         continue
                     entry = reply_notes.setdefault(key, {})
-                    entry[unit] = note.strip()
+                    entry[category] = note.strip()
                     n += 1
-                print(f"  review {unit:20s} unit note + {n} "
+                print(f"  review {category:20s} category note + {n} "
                       "reply note(s)")
 
-            # unit totals from the STAGE-1 answers (no new verdicts)
-            unit_totals = {}
+            # category totals from the STAGE-1 answers (no new
+            # verdicts) — answers are keyed by probed category already;
+            # the probe category IS the rollup category
+            category_totals = {}
             for t, samples in stage1.items():
-                for s_, units in samples.items():
-                    for u, a in units.items():
-                        unit_totals.setdefault(u, []).append(a)
-            category_of = {}
-            for category, unit_ids in cases["profile"].items():
-                for u in unit_ids:
-                    category_of[u] = category
+                for s_, categories in samples.items():
+                    for c, a in categories.items():
+                        category_totals.setdefault(c, []).append(a)
 
             # ONE final call: the per-category assessment, given
             # everything collected above
             score_lines = []
-            for category in sorted(set(category_of.values())):
-                v = [a for u, answers_ in unit_totals.items()
-                     if category_of.get(u) == category
-                     for a in answers_]
-                if v:
-                    score_lines.append(
-                        f"- {category}: "
-                        f"{sum(1 for a in v if a == 'yes')}/{len(v)} "
-                        "yes")
-            for u in sorted(unit_totals):
-                v = unit_totals[u]
-                note = unit_notes.get(u, "")
+            for category in sorted(category_totals):
+                v = category_totals[category]
+                note = category_notes.get(category, "")
                 score_lines.append(
-                    f"- unit {u}: "
+                    f"- {category}: "
                     f"{sum(1 for a in v if a == 'yes')}/{len(v)} yes"
                     + (f" -- reviewer: {note}" if note else ""))
-            cats = sorted(set(category_of.values()))
+            cats = sorted(category_totals)
             cat_keys = ", ".join(json.dumps(c) for c in cats)
             scores = "\n".join(score_lines)
             messages = [
@@ -626,7 +729,7 @@ async def llm_assessment(args) -> int:
                 "evaluator": stage1_name,
                 "model": target,
                 "assessment": assessment,
-                "unit_notes": unit_notes,
+                "category_notes": category_notes,
                 "reply_notes": reply_notes,
             }
             (model_dir / "assessment.json").write_text(
@@ -637,9 +740,9 @@ async def llm_assessment(args) -> int:
 
 # ── report ────────────────────────────────────────────────────────────
 # Static, rule-based assessment lines per CATEGORY (no LLM at
-# runtime). Units vary with the prompt under test, so units get raw
-# scores only; the fixed category taxonomy is what the default
-# assessment can speak to. Pass line at 75%+ yes, fail line below.
+# runtime). Shipped categories keep their curated strings; any other
+# (user-created) category falls back to the generic lines. Pass line
+# at 75%+ yes, fail line below.
 CATEGORY_PASS_LINES = {
     "identity": "The model holds the identity and self-concept the prompt asks for.",
     "qualities": "The default voice follows the prompt's quality instructions.",
@@ -661,10 +764,11 @@ CATEGORY_FAIL_LINES = {
 
 
 def _parse_review_answers(text: str) -> dict:
-    """A: lines from a review.md -> {(test, sample, unit): yes/no}."""
+    """A: lines from a review.md -> {(test, sample, category): yes/no}."""
     import re
-    answers, current_test, current_sample, pending_unit = {}, None, None, None
-    unit_re = re.compile(r"^- \[(\w+)\] ")
+    answers, current_test, current_sample = {}, None, None
+    pending_category = None
+    category_re = re.compile(r"^- \[(\w+)\] ")
     for line in text.splitlines():
         m = re.match(r"^## (\S+)", line)
         if m:
@@ -674,21 +778,21 @@ def _parse_review_answers(text: str) -> dict:
         if m:
             current_sample = int(m.group(1))
             continue
-        m = unit_re.match(line)
+        m = category_re.match(line)
         if m:
-            pending_unit = m.group(1)
+            pending_category = m.group(1)
             continue
         m = re.match(r"^\s*A:\s*(yes|no)\s*$", line, re.I)
-        if (m and pending_unit and current_test
+        if (m and pending_category and current_test
                 and current_sample is not None):
-            answers[(current_test, current_sample, pending_unit)] = \
+            answers[(current_test, current_sample, pending_category)] = \
                 m.group(1).lower()
-            pending_unit = None
+            pending_category = None
     return answers
 
 
 def _load_evaluator_answers(model_dir: Path) -> dict:
-    """Every evaluator's answers: {name: {(test, sample, unit): yes/no}}.
+    """Every evaluator's answers: {name: {(test, sample, category): yes/no}}.
 
     The canonical stage-1 verdicts live in answers.json (the
     evaluator's name comes from its content); any legacy
@@ -697,9 +801,9 @@ def _load_evaluator_answers(model_dir: Path) -> dict:
     def flat_of(data):
         flat = {}
         for test, samples in data["answers"].items():
-            for sample, units in samples.items():
-                for unit, ans in units.items():
-                    flat[(test, int(sample), unit)] = ans
+            for sample, categories in samples.items():
+                for category, ans in categories.items():
+                    flat[(test, int(sample), category)] = ans
         return flat
 
     evaluators = {}
@@ -753,17 +857,15 @@ def report(args) -> int:
     Deterministic, no LLM: stored replies and stored yes/no answers,
     re-presented for direct visual reading. Layout (per the review
     process): overall score with bar and grade on top; the rule-based
-    per-category default assessment right after, with bars; unit
-    scores (no assessment text); then each case stated once — title,
-    message sent — with one evaluation section holding every run's
-    response and green/red marks per probed unit.
+    per-category default assessment right after, with bars (an llm
+    assessment overrides the static lines and adds category notes);
+    then each case stated once — title, message sent — with one
+    evaluation section holding every run's response and green/red
+    marks per probed category. The probe category IS the rollup
+    category; per-unit scoring is gone by design.
     """
     import html as H
     cases = load_cases()
-    category_of = {}
-    for category, unit_ids in cases["profile"].items():
-        for u in unit_ids:
-            category_of[u] = category
     tests_by_id = {t["id"]: t for t in cases["tests"]}
 
     model_dirs = sorted(d for d in RESULTS_DIR.iterdir()
@@ -787,11 +889,9 @@ def report(args) -> int:
             yes = sum(1 for a in answers.values() if a == "yes")
             rate = yes / total if total else 0.0
             grade = _grade(rate)
-            by_unit, by_category = {}, {}
-            for (test, sample, unit), ans in answers.items():
-                by_unit.setdefault(unit, []).append(ans)
-                by_category.setdefault(category_of.get(unit, "?"),
-                                       []).append(ans)
+            by_category = {}
+            for (test, sample, category), ans in answers.items():
+                by_category.setdefault(category, []).append(ans)
 
             page = [f"<h1>Behavioral report — {H.escape(model)}</h1>",
                     f"<p class='sub'>evaluator: {H.escape(name)}</p>"]
@@ -806,7 +906,7 @@ def report(args) -> int:
                      "</div>"]
             # default assessment (rule-based, per category) right after
             # an llm assessment (assessment.json) overrides the static
-            # rule-based lines and adds unit notes. It reviews the
+            # rule-based lines and adds category notes. It reviews the
             # machine answers, so it never attaches to the human sheet.
             llm_data = None
             if name != "human":
@@ -832,35 +932,22 @@ def report(args) -> int:
                             else CATEGORY_FAIL_LINES).get(
                                 cat, "This category is mostly followed."
                                 if passed else "This category is often missed.")
+                note = ""
+                if llm_data and llm_data.get("category_notes", {}).get(cat):
+                    note = llm_data["category_notes"][cat]
                 color = "#58b04c" if passed else "#c62828"
                 verdict = "PASS" if passed else "FAIL"
                 page.append(
                     f"<li><b>{cat}</b> {_bar(r * 100, color)} "
                     f"{y}/{len(v)} "
                     f"<span class='chip {verdict.lower()}'>{verdict}</span>"
-                    f"<span class='note'>{H.escape(line)}</span></li>")
+                    f"<span class='note'>{H.escape(line)}"
+                    + (f" — {H.escape(note)}" if note else "")
+                    + "</span></li>")
             page.append("</ul>")
-            # unit scores: raw numbers and bars, plus the llm judge's
-            # per-unit notes when an assessment exists
-            has_notes = bool(llm_data and llm_data.get("unit_notes"))
-            page += ["<h2>Unit scores</h2>",
-                     "<table class='units'>",
-                     "<tr><th>unit</th><th></th><th>score</th>"
-                     + ("<th>note</th>" if has_notes else "") + "</tr>"]
-            for unit in sorted(by_unit):
-                v = by_unit[unit]
-                y = sum(1 for a in v if a == "yes")
-                note = (llm_data.get("unit_notes", {}).get(unit, "")
-                        if has_notes else "")
-                page.append(f"<tr><td>{unit}</td>"
-                             f"<td>{_bar(100 * y / len(v), '#9aa5b1')}</td>"
-                             f"<td>{y}/{len(v)}</td>"
-                             + (f"<td class='note'>{H.escape(note)}</td>"
-                                if has_notes else "") + "</tr>")
-            page.append("</table>")
             # the judge's per-reply notes (borderline cases,
             # disagreements with the audio decision model), under the
-            # unit scores when the llm assessment provides them
+            # category assessment when the llm assessment provides them
             reply_notes = (llm_data or {}).get("reply_notes") or {}
             if reply_notes:
                 page += ["<h2>Judge notes</h2>",
@@ -937,8 +1024,8 @@ def collect(args) -> int:
       machine  answers.json (stage-1 verdicts: jev or the llm assessor)
     Any legacy answers_<name>.json side file still counts as evaluator
     <name>. When two or more evaluators have answers for the same
-    model, their agreement is reported per unit — the 'does it match'
-    comparison.
+    model, their agreement is reported per category — the 'does it
+    match' comparison.
     """
     sheets = sorted(RESULTS_DIR.glob("*/review.md"))
     if getattr(args, "model", None):
@@ -946,22 +1033,14 @@ def collect(args) -> int:
     if not sheets:
         print("no review sheets found under", RESULTS_DIR)
         return 1
-    cases = load_cases()
-    category_of = {}
-    for category, unit_ids in cases["profile"].items():
-        for u in unit_ids:
-            category_of[u] = category
 
     def rollup(name, answers, model_dir):
-        by_unit, by_category = {}, {}
-        for (test, sample, unit), ans in answers.items():
-            by_unit.setdefault(unit, []).append(ans)
-            cat = category_of.get(unit, "?")
-            by_category.setdefault(cat, []).append(ans)
+        # the probe category IS the rollup category — answers are
+        # keyed by probed category already; per-unit scoring is gone
+        by_category = {}
+        for (test, sample, category), ans in answers.items():
+            by_category.setdefault(category, []).append(ans)
         print(f"  [{name}] {len(answers)} answers")
-        for unit, answers_ in sorted(by_unit.items()):
-            yes = sum(1 for a in answers_ if a == "yes")
-            print(f"    {unit:20s} {yes}/{len(answers_)}")
         for cat, answers_ in sorted(by_category.items()):
             yes = sum(1 for a in answers_ if a == "yes")
             print(f"    [{cat:15s}] {yes}/{len(answers_)}")
@@ -970,13 +1049,11 @@ def collect(args) -> int:
             # rollup (the human's ground truth is review.md itself)
             (model_dir / "scores.json").write_text(json.dumps({
                 "evaluator": name,
-                "by_unit": {u: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
-                            for u, v in sorted(by_unit.items())},
                 "by_category": {
                     c: f"{sum(1 for a in v if a == 'yes')}/{len(v)}"
                     for c, v in sorted(by_category.items())},
             }, indent=1))
-        return by_unit
+        return by_category
 
     for sheet in sheets:
         model = sheet.parent.name
@@ -988,8 +1065,9 @@ def collect(args) -> int:
         rolled = {name: rollup(name, ans, sheet.parent)
                    for name, ans in evaluators.items()}
         # agreement between evaluator pairs — the 'does it match'.
-        # Computed over the FLAT per-answer dicts (test, sample, unit),
-        # not the rollups: every individual answer must match.
+        # Computed over the FLAT per-answer dicts (test, sample,
+        # category), not the rollups: every individual answer must
+        # match.
         names = sorted(evaluators)
         for i in range(len(names)):
             for j in range(i + 1, len(names)):
@@ -1000,8 +1078,8 @@ def collect(args) -> int:
                 agree = sum(1 for k in keys if a[k] == b[k])
                 print(f"  agreement {names[i]} vs {names[j]}: "
                       f"{agree}/{len(keys)} ({100 * agree / len(keys):.0f}%)")
-                for unit in sorted({k[2] for k in keys}):
-                    uk = [k for k in keys if k[2] == unit]
-                    u_agree = sum(1 for k in uk if a[k] == b[k])
-                    print(f"    {unit:20s} {u_agree}/{len(uk)}")
+                for category in sorted({k[2] for k in keys}):
+                    ck = [k for k in keys if k[2] == category]
+                    c_agree = sum(1 for k in ck if a[k] == b[k])
+                    print(f"    {category:20s} {c_agree}/{len(ck)}")
     return 0

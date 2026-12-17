@@ -1,18 +1,19 @@
-"""Offline safety net for the behavioral harness's legacy unit ids.
+"""Offline safety net: behavioral probes speak CATEGORY ids.
 
-evaluation/llm/behavioral.py still speaks OLD flat unit ids: each test's
-`probes:` list and the hand-maintained `profile:` map in
-behavioral_cases.yaml reference them, resolved at runtime through
-PromptConfig.get_unit() (the `legacy_ids:` shim over the PH1 category
-catalog in src/config/prompts.yaml). Until PH4 re-couples the harness
-to category ids, this test pins the contract offline: every unit id
-the harness can look up resolves to the catalog's own non-empty text.
-If it fails, the catalog and the test set have drifted apart — fix one
-or the other before running the behavioral suite.
+evaluation/llm/behavioral.py resolves every probe against the ACTIVE
+PROFILE's composed categories (PromptConfig.composed_categories()) —
+not against catalog presets, so a profile variation changes what is
+judged, with zero drift between what the model hears and what it is
+judged against. This test pins that contract offline: every test
+declares probes, every probed category is composed by the active
+profile with non-empty texts, the case-load validation passes, and
+the secondary template interpolates to non-empty text. If it fails,
+the cases file and the active profile have drifted apart — fix one
+or the other before running the suite.
 
 No live-endpoint code is executed: behavioral.py is imported only for
-load_cases() (module import defines functions and constants; it makes
-no network calls).
+load_cases()/validation/question helpers (module import defines
+functions and constants; it makes no network calls).
 """
 import sys
 from pathlib import Path
@@ -30,62 +31,77 @@ import behavioral  # noqa: E402  (self-bootstraps its repo paths)
 from src.llm.config_manager import PromptConfig  # noqa: E402
 
 
-def _catalog_text(config: PromptConfig, unit_id: str) -> str:
-    """The text the catalog holds for a legacy unit id."""
-    prompt = config.config["prompt"]
-    category_id, preset_id = prompt["legacy_ids"][unit_id]
-    if preset_id is None:
-        return prompt["core"][category_id]["text"]
-    return prompt["persona"][category_id]["presets"][preset_id]
+def _composed():
+    return PromptConfig().composed_categories()
 
 
-def _assert_resolves_to_catalog_text(config, unit_ids):
-    for unit_id in sorted(unit_ids):
-        text = config.get_unit(unit_id)  # KeyError => harness/catalog drift
-        assert text.strip(), f"unit {unit_id} resolves to empty text"
-        assert text == _catalog_text(config, unit_id), (
-            f"unit {unit_id}: get_unit() text does not match the catalog"
-        )
+def _probed_categories(cases):
+    ids = set()
+    for test in cases["tests"]:
+        ids.update(test["probes"]["primary"])
+        ids.update(test["probes"]["secondary"])
+    return ids
 
 
 def test_every_test_declares_probes():
     cases = behavioral.load_cases()
     assert cases["tests"], "behavioral_cases.yaml has no tests"
     for test in cases["tests"]:
-        assert test.get("probes"), f"test {test.get('id')} declares no probes"
+        primary = test["probes"]["primary"]
+        secondary = test["probes"]["secondary"]
+        assert set(primary) | set(secondary), (
+            f"test {test['id']} declares no probes"
+        )
 
 
-def test_profile_map_unit_ids_resolve_through_get_unit():
-    config = PromptConfig()
+def test_legacy_unit_machinery_is_gone():
     cases = behavioral.load_cases()
-    profile_ids = {
-        unit_id for units in cases["profile"].values() for unit_id in units
-    }
-    assert profile_ids, "profile map declares no unit ids"
-    _assert_resolves_to_catalog_text(config, profile_ids)
+    # the hand-maintained profile map and the per-unit template key are
+    # deleted by design (PH4); the secondary template speaks categories
+    assert "profile" not in cases
+    assert "judge_question" not in cases
+    assert "{category}" in cases["secondary_template"]
 
 
-def test_probe_unit_ids_resolve_through_get_unit():
-    config = PromptConfig()
+def test_probed_categories_exist_in_composed_set():
     cases = behavioral.load_cases()
-    probe_ids = {
-        unit_id for test in cases["tests"] for unit_id in test["probes"]
-    }
-    assert probe_ids, "no test probes any unit"
-    _assert_resolves_to_catalog_text(config, probe_ids)
+    composed = _composed()
+    for category in sorted(_probed_categories(cases)):
+        assert category in composed, (
+            f"probed category {category} is not composed by the active "
+            f"profile"
+        )
+        assert composed[category], (
+            f"probed category {category} composes no effective texts"
+        )
 
 
-def test_probed_units_are_declared_in_the_profile_map():
+def test_case_load_validation_passes_on_the_active_profile():
     cases = behavioral.load_cases()
-    profile_ids = {
-        unit_id for units in cases["profile"].values() for unit_id in units
-    }
-    probe_ids = {
-        unit_id for test in cases["tests"] for unit_id in test["probes"]
-    }
-    # collect() rolls verdicts up per category via the profile map; a probed
-    # unit missing from it would fall out of every rollup.
-    assert probe_ids <= profile_ids, (
-        f"units probed but absent from the profile map: "
-        f"{sorted(probe_ids - profile_ids)}"
-    )
+    # no raise — the shipped cases and the active profile agree
+    behavioral.validate_cases(cases, _composed())
+
+
+def test_needs_history_names_probed_categories():
+    cases = behavioral.load_cases()
+    for test in cases["tests"]:
+        declared = (set(test["probes"]["primary"])
+                    | set(test["probes"]["secondary"]))
+        for category in test["probes"].get("needs_history") or []:
+            assert category in declared, (
+                f"test {test['id']}: needs_history names unprobed "
+                f"category {category}"
+            )
+
+
+def test_secondary_template_interpolates_non_empty_text():
+    cases = behavioral.load_cases()
+    template = cases["secondary_template"]
+    composed = _composed()
+    for category, texts in composed.items():
+        question = behavioral.judge_question(
+            "any_test", category, "secondary", composed, template)
+        assert question.strip(), f"empty question for {category}"
+        assert "{category}" not in question
+        # the category's first text is part of the question
+        assert texts[0].rstrip(".") in question, category

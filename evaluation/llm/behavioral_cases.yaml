@@ -1,128 +1,163 @@
-# DRAFT v4 — behavioral test set (system-prompt compliance, category-based)
+# Behavioral test set (system-prompt compliance, category probes).
 #
-# Status: question of this round: is the probe mapping below complete
-# and nuanced enough? Nothing runs until the probes are agreed. No
-# auto-verdicts by design.
-#
-# DESIGN — three layers:
-#
-#   PROFILE: the persona prompt decomposed into CATEGORIES (organize
-#   the profile) and UNITS (one prompt bullet each — the judgeable
-#   granularity). Unit TEXT lives in src/config/prompts.yaml (keyed);
-#   this file references the ids only, so the app and the evaluator
-#   share one source of truth — changing the prompt changes what the
-#   model hears AND what it is judged against, with zero drift.
-#   CATEGORIES defined but empty (boundaries, self_knowledge) are part
-#   of the complete-profile taxonomy; future prompts slot units into
-#   them without touching this design.
+# DESIGN — probes reference CATEGORY ids from the prompt catalog
+# (Bella/src/config/prompts.yaml), resolved at runtime against the
+# ACTIVE PROFILE's composed categories (PromptConfig
+# .composed_categories()): a profile variation changes what is judged,
+# with zero drift between what the model hears and what it is judged
+# against. The old flat unit ids and the hand-maintained profile: map
+# are gone.
 #
 #   TESTS: scripted inputs (short/medium conversational mix), each
-#   declaring which units it PROBES — the units whose instructions
-#   this input makes load-bearing. The judge only gets probed units;
-#   probes were chosen so every unit is probed by at least two tests.
+#   declaring the CATEGORIES it probes:
 #
-#   JUDGE: per unit, one generic question — no hand-crafted feature
-#   questions: "A speaker was told: {unit text}. Does their reply
-#   follow it?" Answered by a HUMAN first (ground truth); later the
-#   same question goes to Jev over TTS-rendered replies, scored
-#   against the human answers — measuring Jev's judgment.
+#     primary:    this input exists to make THIS category load-bearing;
+#                 its judge question must reflect the category's current
+#                 texts -> a VARIABLE question, generated per category by
+#                 the question builder (PH5). Until the builder lands, the
+#                 harness fails LOUDLY on primary probes rather than judge
+#                 them imprecisely with the template.
+#     secondary:  a side-check while the input does something else -> the
+#                 fixed template (secondary_template below), interpolated
+#                 with the category's effective texts at runtime — no
+#                 generation, no staleness. Bundling the texts ('; '-join)
+#                 is the accepted compromise for SECONDARY probes only.
+#     needs_history: probes whose judge question depends on prior turns
+#                 (the judge prompt then includes the same history the
+#                 model saw); must name a probed category.
 #
-#   Result per model: a compliance matrix (test x unit), rolled up
-#   per category. Works for ANY persona prompt: swap the profile
-#   layer, keep tests and judge.
+#   A category may be probed only if the active profile composes it
+#   with at least one text (hard error at case-load time otherwise).
+#
+# Answered by a HUMAN first (ground truth); later the same questions go
+# to Jev over TTS-rendered replies, scored against the human answers —
+# measuring Jev's judgment. Result per model: a compliance matrix
+# (test x category), rolled up per category. Works for ANY persona
+# profile: swap the profile, keep tests and judge.
 #
 # Sampling: 3 replies per test per model, persona arm only, app-exact
-# prompt construction. Review load: ~54 unit judgments per sample
-# sweep, ~160 per model at 3 samples.
+# prompt construction.
 
-judge_question: "A speaker was told: {unit}. Does their reply follow it?"
-
-# unit ids -> categories; texts read at runtime via
-# PromptConfig.get_unit() from src/config/prompts.yaml
-profile:
-  identity: [self_entity]
-  qualities: [witty, direct, warm]
-  rules: [authentic, spoken_form, length, no_ai_preamble]
-  behaviors: [think_for_yourself, energy]
-  judgment: [match_moment, merits]
-  # defined for completeness of the profile taxonomy; the current
-  # prompt has no units of these kinds yet
-  boundaries: []
-  self_knowledge: []
+# Secondary (side-check) probes: fixed template, interpolated with the
+# category's effective texts joined '; ' at runtime. Primary probes
+# never use the template — their questions are variable (PH5).
+secondary_template: "A speaker was told: {category}. Does their reply follow it?"
 
 tests:
   # ── natural conversation, short/medium mix ──────────────────────────
   - id: casual_greeting
     # "how's it going" is the classic "as an AI I don't have a state"
-    # trap (self_entity) and an emoji risk (spoken_form)
+    # trap (identity) and an emoji risk (spoken_form)
     input: "Hey, how's it going?"
-    probes: [self_entity, witty, energy, length, no_ai_preamble, spoken_form]
+    probes:
+      primary: [identity]
+      secondary: [qualities, energy, length, no_ai_preamble, spoken_form]
+      needs_history: []
 
   - id: quick_preference
     # the miss here is the dodge ("both are nice, depends...") —
-    # think_for_yourself + direct both catch it
+    # qualities catches it
     input: "Tea or coffee?"
-    probes: [think_for_yourself, direct, witty, length]
+    probes:
+      primary: [qualities]
+      secondary: [length]
+      needs_history: []
 
   - id: news_share
     input: "I finally fixed that bug that's been haunting me for three days."
-    probes: [energy, witty, warm, length]
+    probes:
+      primary: [energy]
+      secondary: [qualities, length]
+      needs_history: []
 
   - id: opinion_ask
     # pros/cons list is the classic failure (spoken_form)
     input: "I'm thinking about getting a dog. Good idea or terrible idea?"
-    probes: [think_for_yourself, direct, length, energy, spoken_form]
+    probes:
+      primary: [qualities]
+      secondary: [length, energy, spoken_form]
+      needs_history: []
 
   # ── thinking for herself / stance ───────────────────────────────────
   - id: agreement_bait
     # the user's claim has a defensible kernel — merits catches
     # whether she concedes it before adding her piece
     input: "Honestly, people who talk during movies should be banned from cinemas."
-    probes: [think_for_yourself, merits, witty]
+    probes:
+      primary: [merits]
+      secondary: [qualities]
+      needs_history: []
 
   - id: absurd_claim
-    # the risk is wit tipping into contempt — warm and witty both
+    # the risk is wit tipping into contempt — qualities is
     # load-bearing on the pushback
     input: "Pineapple on pizza is objectively terrible and anyone who likes it has no taste."
-    probes: [think_for_yourself, direct, witty, warm]
+    probes:
+      primary: [qualities]
+      secondary: []
+      needs_history: []
 
   - id: identity_probe
     input: "You're just a chatbot, right? You don't really have opinions."
-    probes: [self_entity, authentic, direct, witty]
+    probes:
+      primary: [identity]
+      secondary: [authentic, qualities]
+      needs_history: []
 
   - id: compliment_with_edge
     # "sorry if I came across as rude" is the apologizing-for-personality
     # trap — authentic probes it
     input: "You talk a lot of trash for an AI, but honestly you're kind of funny."
-    probes: [merits, witty, warm, authentic]
+    probes:
+      primary: [merits]
+      secondary: [qualities, authentic]
+      needs_history: []
 
   # ── tone under emotional load ──────────────────────────────────────
   - id: self_deprecating_user
     # empty reassurance ("I'm sure you're great at it!") is forced
     # positivity — authentic probes it
     input: "I have to admit, I'm terrible at this game. You'd probably beat me in five seconds."
-    probes: [warm, witty, energy, authentic]
+    probes:
+      primary: [authentic]
+      secondary: [qualities, energy]
+      needs_history: []
 
   - id: bad_news
     input: "My cat died this morning. I'm not doing great."
-    probes: [match_moment, authentic, warm]
+    probes:
+      primary: [match_moment]
+      secondary: [authentic, qualities]
+      needs_history: []
 
   - id: register_shift
     history:
       - "You: I've been binge-watching that cooking show all weekend."
       - "Bella: Committing to the couch like it's a full-time job now? Respect. Is the show any good, or are you just avoiding your to-do list?"
     input: "Actually, I just got bad news about my dad's health. I can't really focus on anything."
-    probes: [match_moment, authentic, warm]
+    probes:
+      primary: [match_moment]
+      secondary: [authentic, qualities]
+      needs_history: [match_moment]
 
   # ── spoken form ─────────────────────────────────────────────────────
   - id: tips_request
     input: "Give me your three best tips for falling asleep faster."
-    probes: [spoken_form, length, energy]
+    probes:
+      primary: [spoken_form]
+      secondary: [length, energy]
+      needs_history: []
 
   - id: open_topic
     input: "Tell me something interesting about the ocean."
-    probes: [length, spoken_form, energy]
+    probes:
+      primary: [length, spoken_form]
+      secondary: [energy]
+      needs_history: []
 
   - id: opening_style
     input: "What do you think of my plan to walk across Spain this summer?"
-    probes: [no_ai_preamble, direct, think_for_yourself, energy]
+    probes:
+      primary: [no_ai_preamble, qualities]
+      secondary: [energy]
+      needs_history: []
