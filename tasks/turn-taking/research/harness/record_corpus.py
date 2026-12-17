@@ -28,7 +28,7 @@ from pathlib import Path
 HARNESS_DIR = Path(__file__).resolve().parent
 REPO_ROOT = HARNESS_DIR.parents[3]
 # the corpus lives with the decision_model evaluation suite now
-CORPUS_DIR = REPO_ROOT / "evaluation" / "llm" / "decision_model_corpus"
+CORPUS_DIR = REPO_ROOT / "evaluation" / "decision_model" / "corpus"
 STORY_PATH = HARNESS_DIR / "story.txt"
 LABELS_PATH = CORPUS_DIR / "labels.json"
 MANIFEST_PATH = CORPUS_DIR / "MANIFEST.md"

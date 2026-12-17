@@ -1,0 +1,6 @@
+{
+  "_comment": "decision-model ids: llama-swap models that make Bella's pipeline decisions. The turn_taking suite replays the corpus (no per-model axis today; a new decision model would add an id here and its own suite).",
+  "qwen_audio_jev": {
+    "note": "Jev \u2014 the app's turn-taking decision model (EOU + interrupt questions over audio)"
+  }
+}

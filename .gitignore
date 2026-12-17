@@ -115,5 +115,5 @@ memories/
 # Decision-model evaluation corpus: audio and raw results are
 # local-only; the manifest (MANIFEST.md, labels.json) and the summary
 # (evaluation_summary.json) are committed.
-evaluation/llm/decision_model_corpus/*.wav
-evaluation/llm/decision_model_corpus/evaluation_results.json
+evaluation/decision_model/corpus/*.wav
+evaluation/decision_model/results/evaluation_results.json

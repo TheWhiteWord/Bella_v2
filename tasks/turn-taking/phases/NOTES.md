@@ -1107,3 +1107,23 @@ are PH5's; the offline seams pin everything PH5 will observe.
   (sweep + timer baseline, window accuracy, best triggers).
 - The stored evaluation_summary.json numbers are unchanged — the
   live corpus replay was NOT rerun with this move.
+
+### PH5 (decision_model promoted to its own TYPE, 2026-12-18)
+
+- decision_model is no longer an llm suite: it is a TYPE
+  (evaluation/decision_model/), per the run_eval contract one
+  subpackage per slot. Layout now respects the conventions:
+  corpus/ holds the clips (labels.json, MANIFEST.md, wavs
+  local-only), results/ holds evaluation_results.json (local) +
+  evaluation_summary.json (committed), the suite module is
+  turn_taking.py, and models.json registers qwen_audio_jev for
+  reference.
+- run_eval.py: SUITES is per-type now (llm: technical/behavioral/
+  mechanics; decision_model: turn_taking), and run_suite detects
+  the model axis from the module's run() signature — run(args)
+  runs once (no model axis), run(model, args) per registered
+  model. The three suite-module loaders deduped into
+  load_suite_module().
+- Report regenerated via --type decision_model --suite turn_taking
+  --report (report_style imported from the llm package — shared).
+  Self-test green under uv. README documents the new type.

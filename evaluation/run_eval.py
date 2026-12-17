@@ -3,13 +3,15 @@
 Evaluates candidate models against the llama-swap plane, one axis for
 the model slot and one for the test set:
 
-  --type   which slot to evaluate. `llm` today; `tts`, `stt`, `decision`
-           are future slots — each gets its own subpackage.
+  --type   which slot to evaluate. `llm` (chat models) or
+           `decision_model` (the Jev turn-taking decision model);
+           `tts`, `stt` are future slots — each its own subpackage.
   --suite  which test set: `technical` (boot time, TTFT, tokens/s,
            VRAM), `behavioral` (system-prompt compliance; generates +
            emits a fillable human review sheet), `mechanics`
-           (Bella-pipeline cases), `decision_model` (Jev turn-taking
-           decisions over the recorded corpus), or `all`.
+           (Bella-pipeline cases), or `all`. The `decision_model` type has
+           its own suite: `turn_taking` (Jev decisions replayed over
+           the recorded corpus).
 
 Run from the repo root:
 
@@ -23,8 +25,9 @@ cold start.
 
 Extension contracts (see evaluation/README.md):
   - add a MODEL: llama-swap config entry + models.json record, no code.
-  - add a TYPE: evaluation/<type>/ package whose technical.py and/or
-    behavioral.py expose `async def run(models, args) -> summary dict`.
+  - add a TYPE: evaluation/<type>/ package whose suites expose
+    `async def run(model, args)` (per-model) or `async def run(args)`
+    (no model axis, e.g. the decision-model corpus replay).
 """
 import argparse
 import asyncio
@@ -36,7 +39,11 @@ EVAL_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = EVAL_ROOT.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-SUITES = ("technical", "behavioral", "mechanics", "decision_model")
+SUITES = {
+    "llm": ("technical", "behavioral", "mechanics"),
+    "decision_model": ("turn_taking",),
+}
+ALL_SUITES = sorted({s_ for suites in SUITES.values() for s_ in suites})
 
 
 def load_registry(model_type: str) -> dict:
@@ -51,18 +58,33 @@ def load_registry(model_type: str) -> dict:
     return {k: v for k, v in registry.items() if not k.startswith("_")}
 
 
-async def run_suite(model_type: str, suite: str, models: list, args) -> list:
-    """Import evaluation/<type>/<suite>.py and run it over the models."""
+def load_suite_module(model_type: str, suite: str):
+    """Import evaluation/<type>/<suite>.py, or None if missing."""
+    import importlib.util
     module_path = EVAL_ROOT / model_type / f"{suite}.py"
     if not module_path.exists():
-        print(f"suite '{suite}' not implemented for type '{model_type}' "
-              f"({module_path} missing) — skipped")
-        return []
-    import importlib.util
+        return None
     spec = importlib.util.spec_from_file_location(
         f"evaluation.{model_type}.{suite}", module_path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+async def run_suite(model_type: str, suite: str, models: list, args) -> list:
+    """Run one suite. run(model, args) runs per registered model;
+    run(args) means no model axis (e.g. the decision-model corpus
+    replay) and runs once."""
+    import inspect
+    module = load_suite_module(model_type, suite)
+    if module is None:
+        print(f"suite '{suite}' not implemented for type '{model_type}' "
+              f"({EVAL_ROOT / model_type / (suite + '.py')} missing) — "
+              "skipped")
+        return []
+    if len(inspect.signature(module.run).parameters) == 1:
+        print(f"\n==== [{model_type}/{suite}]")
+        return [await module.run(args)]
     summaries = []
     for model in models:
         print(f"\n==== [{model_type}/{suite}] {model}")
@@ -75,7 +97,7 @@ async def main():
     ap.add_argument("--type", default="llm",
                     help="model slot to evaluate (default: llm)")
     ap.add_argument("--suite", default="all",
-                    choices=(*SUITES, "all"),
+                    choices=(*ALL_SUITES, "all"),
                     help="test set to run (default: all)")
     ap.add_argument("--model", default=None,
                     help="one model id from models.json (default: all)")
@@ -115,17 +137,13 @@ async def main():
 
     if args.llm_assessment == "true":
         # dispatch to whichever loaded suite exposes stage 2
-        import importlib.util
-        suites = (args.suite,) if args.suite != "all" else SUITES
+        suites = ((args.suite,) if args.suite != "all"
+                  else SUITES.get(args.type, ()))
         status = 0
         for suite in suites:
-            module_path = EVAL_ROOT / args.type / f"{suite}.py"
-            if not module_path.exists():
+            module = load_suite_module(args.type, suite)
+            if module is None:
                 continue
-            spec = importlib.util.spec_from_file_location(
-                f"evaluation.{args.type}.{suite}", module_path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
             if hasattr(module, "llm_assessment"):
                 status = (await module.llm_assessment(args)) or status
         return status
@@ -133,17 +151,13 @@ async def main():
     if args.collect or args.report:
         # dispatch to whichever loaded suite exposes the hook:
         # technical -> report, behavioral -> collect + report
-        import importlib.util
-        suites = (args.suite,) if args.suite != "all" else SUITES
+        suites = ((args.suite,) if args.suite != "all"
+                  else SUITES.get(args.type, ()))
         status = 0
         for suite in suites:
-            module_path = EVAL_ROOT / args.type / f"{suite}.py"
-            if not module_path.exists():
+            module = load_suite_module(args.type, suite)
+            if module is None:
                 continue
-            spec = importlib.util.spec_from_file_location(
-                f"evaluation.{args.type}.{suite}", module_path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
             if args.collect and hasattr(module, "collect"):
                 status = module.collect(args) or status
             if args.report and hasattr(module, "report"):
@@ -163,19 +177,9 @@ async def main():
     else:
         models = sorted(registry)
 
-    suites = SUITES if args.suite == "all" else (args.suite,)
+    suites = ((args.suite,) if args.suite != "all"
+              else SUITES.get(args.type, ()))
     for suite in suites:
-        if suite == "decision_model":
-            # one decision model, no chat-model axis: run once
-            import importlib.util
-            module_path = EVAL_ROOT / args.type / f"{suite}.py"
-            spec = importlib.util.spec_from_file_location(
-                f"evaluation.{args.type}.{suite}", module_path)
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            print(f"\n==== [{args.type}/{suite}] decision model")
-            await module.run(args)
-            continue
         await run_suite(args.type, suite, models, args)
     return 0
 

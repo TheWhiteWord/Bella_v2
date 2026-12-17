@@ -1,7 +1,7 @@
 # Model evaluation
 
 Reusable harness for evaluating candidate models for Bella's slots
-(chat LLM today; TTS, STT and the audio-decision model are future
+(chat LLM and the audio decision model today; TTS, STT are future
 types). One entry point, two choices:
 
 ```
@@ -11,8 +11,8 @@ env -u LD_LIBRARY_PATH uv run python evaluation/run_eval.py \
 
 | flag | values | meaning |
 |---|---|---|
-| `--type` | `llm` (only one today) | which slot to evaluate; one subpackage per type |
-| `--suite` | `technical`, `behavioral`, `mechanics`, `all` | which test set to run |
+| `--type` | `llm`, `decision_model` | which slot to evaluate; one subpackage per type |
+| `--suite` | llm: `technical`, `behavioral`, `mechanics`; decision_model: `turn_taking`; or `all` | which test set to run (per type) |
 | `--model` | id from `models.json`, or omit for all | which model |
 | `--samples` | int (default 3) | samples per latency probe / per case |
 | `--cold` | flag | technical: kill a resident model first so boot time is a true cold start |
@@ -103,6 +103,25 @@ Results per model:
 answers.json, assessment.json, scores.json}`; reports land in
 `evaluation/human_result/mechanics_<model>_<method>.html`.
 
+### decision_model — turn-taking decisions (Jev)
+
+The decision-model type evaluates the model that makes Bella's
+turn-taking decisions (Jev, `qwen_audio_jev`). The `turn_taking`
+suite replays the recorded corpus (`decision_model/corpus/`, 40
+labeled takes in 5 classes; see its MANIFEST.md) through Jev and
+produces the metrics that decide the EOU parameters and the
+stage-1 detector: stage 2 sweeps the EOU commit threshold against
+the fixed 1.5 s timer (premature cuts on pause takes vs median
+commit delay on turn takes), stage 1 measures window accuracy and
+the best interrupt trigger. Audio and the raw decision cache are
+local-only; the summary is committed. Results:
+`decision_model/results/{evaluation_results.json,
+evaluation_summary.json}`; report:
+`evaluation/human_result/decision_model.html`. The standalone CLI
+keeps trial knobs: `turn_taking.py --self-test/--limit/--reuse/
+--full-windows`. No model axis — one run covers the decision
+model; `models.json` registers it for reference.
+
 ## Contracts
 
 **Add a model** — no code: register it in llama-swap's `config.yaml`
@@ -116,6 +135,7 @@ modules. Each suite module must expose:
 
 ```python
 async def run(model: str, args) -> dict   # one model; prints its summary
+async def run(args) -> dict               # no model axis; runs once
 ```
 
 The entry point discovers `evaluation/<type>/<suite>.py` by name, so

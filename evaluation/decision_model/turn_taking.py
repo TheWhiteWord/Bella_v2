@@ -14,9 +14,16 @@ the metrics that decide the EOU parameters and the stage-1 detector:
   webrtcvad-marked user speech, and sweeps trigger settings for the
   reaction false-trigger rate and interrupt delay.
 
-Suite interface (run_eval.py):
-    --type llm --suite decision_model            fresh run
-    --type llm --suite decision_model --report   HTML from the summary
+Suite interface (run_eval.py) — this is the `decision_model` TYPE,
+its own category, not an llm suite:
+    --type decision_model --suite turn_taking            fresh run
+    --type decision_model --suite turn_taking --report   HTML from
+    the stored summary
+
+Layout (same conventions as the other types):
+    evaluation/decision_model/corpus/    the clips (labels, MANIFEST)
+    evaluation/decision_model/results/   evaluation_results.json,
+                                         evaluation_summary.json
 
 Standalone (trials, cached decisions, plumbing self-test):
     env -u LD_LIBRARY_PATH uv run python \
@@ -39,7 +46,8 @@ import numpy as np
 import webrtcvad
 
 HERE = Path(__file__).resolve().parent
-CORPUS_DIR = HERE / "decision_model_corpus"
+CORPUS_DIR = HERE / "corpus"
+RESULTS_DIR = HERE / "results"
 REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(REPO_ROOT / "Bella"))
 
@@ -419,9 +427,10 @@ def load_corpus(out_dir: Path):
     return files
 
 
-async def evaluate(out_dir: Path, window_configs, limit, reuse) -> dict:
-    results_path = out_dir / "evaluation_results.json"
-    corpus = load_corpus(out_dir)
+async def evaluate(corpus_dir: Path, results_dir: Path,
+                   window_configs, limit, reuse) -> dict:
+    results_path = results_dir / "evaluation_results.json"
+    corpus = load_corpus(corpus_dir)
     stage2_files = [f for f in corpus if f["class"] in TURN_CLASSES]
     playback_files = [f for f in corpus if f["class"] in PLAYBACK_CLASSES]
     print(f"Corpus: {len(corpus)} takes "
@@ -463,7 +472,8 @@ async def evaluate(out_dir: Path, window_configs, limit, reuse) -> dict:
         "stage2": stage2,
         "stage1": stage1,
     }
-    (out_dir / "evaluation_summary.json").write_text(
+    results_dir.mkdir(parents=True, exist_ok=True)
+    (results_dir / "evaluation_summary.json").write_text(
         json.dumps(summary, indent=2) + "\n")
     if not cached:
         results = {"generated": summary["generated"],
@@ -472,7 +482,7 @@ async def evaluate(out_dir: Path, window_configs, limit, reuse) -> dict:
                                           "first_speech_s") if key in f}
                              for f in stage2_files + playback_files}}
         results_path.write_text(json.dumps(results, indent=2) + "\n")
-    print(f"\nSummary: {out_dir / 'evaluation_summary.json'}")
+    print(f"\nSummary: {results_dir / 'evaluation_summary.json'}")
     return summary
 
 
@@ -561,7 +571,8 @@ def self_test() -> None:
         original = decide
         decide = fake_decide
         try:
-            summary = asyncio.run(evaluate(out_dir, WINDOW_CONFIGS,
+            summary = asyncio.run(evaluate(out_dir, out_dir,
+                                           WINDOW_CONFIGS,
                                            limit=None, reuse=False))
         finally:
             decide = original
@@ -594,8 +605,8 @@ async def run(args) -> dict:
     """Suite entry: replay the whole corpus through Jev with fresh
     decisions and rewrite the summary. The standalone CLI offers
     --reuse / --limit / --full-windows for trial runs."""
-    print(f"\n==== [llm/decision_model] corpus at {CORPUS_DIR}")
-    return await evaluate(CORPUS_DIR, WINDOW_CONFIGS,
+    print(f"\n==== [decision_model/turn_taking] corpus at {CORPUS_DIR}")
+    return await evaluate(CORPUS_DIR, RESULTS_DIR, WINDOW_CONFIGS,
                           limit=None, reuse=False)
 
 
@@ -604,10 +615,10 @@ def report(args) -> int:
     -> evaluation/human_result/decision_model.html."""
     import html as H
     import sys
-    sys.path.insert(0, str(HERE))
+    sys.path.insert(0, str(HERE.parent / "llm"))  # shared report style
     from report_style import REPORT_CSS, human_dir
 
-    summary_path = CORPUS_DIR / "evaluation_summary.json"
+    summary_path = RESULTS_DIR / "evaluation_summary.json"
     if not summary_path.exists():
         print(f"no evaluation summary at {summary_path} — run first")
         return 1
@@ -619,7 +630,7 @@ def report(args) -> int:
     page = ["<h1>Decision model evaluation (Jev)</h1>",
             "<p class='sub'>turn-taking decisions replayed over the "
             "recorded corpus — machine facts, no opinions; the corpus "
-            "manifest is at evaluation/llm/decision_model_corpus/"
+            "manifest is at evaluation/decision_model/corpus/"
             "MANIFEST.md</p>"]
 
     # stage 2: EOU vs fixed timer
@@ -735,7 +746,8 @@ def main() -> None:
                         help="add the finer-hop window config (more decisions)")
     parser.add_argument("--reuse", action="store_true",
                         help="reuse cached decisions from a previous run")
-    parser.add_argument("--out-dir", type=Path, default=CORPUS_DIR)
+    parser.add_argument("--out-dir", type=Path, default=RESULTS_DIR,
+                        help="results dir (the corpus is fixed)")
     parser.add_argument("--self-test", action="store_true",
                         help="synthetic plumbing test (no plane, no claims)")
     args = parser.parse_args()
@@ -745,7 +757,8 @@ def main() -> None:
         return
 
     window_configs = WINDOW_CONFIGS_FULL if args.full_windows else WINDOW_CONFIGS
-    asyncio.run(evaluate(args.out_dir, window_configs, args.limit, args.reuse))
+    asyncio.run(evaluate(CORPUS_DIR, args.out_dir, window_configs,
+                         args.limit, args.reuse))
 
 
 if __name__ == "__main__":
