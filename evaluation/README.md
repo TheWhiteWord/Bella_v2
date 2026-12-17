@@ -82,7 +82,8 @@ unanchored intensifiers, prohibitions as separate positive-observable
 items) from the category's effective texts plus 2-4 hand-written
 calibration examples (`question_examples.yaml`, hashed into the build
 inputs — never replies under judgment). A validator model (a
-different registry model when available, `Lexi_8B`) screens every
+different registry model when available — `Gemma-4-E2B` while the
+builder is the default assessor `Lexi_8B`) screens every
 candidate; <3 valid after one retry quarantines the category (thinly
 covered, reported, the run continues without it). Offline with no
 valid set and generation unavailable, the run fails loudly, naming

@@ -187,11 +187,11 @@ async def test_run_validates_profile_tts_before_generation_when_jev_stage(
         jev_calls.append(len(generations))
 
     monkeypatch.setattr(behavioral, "_jev_evaluate", fake_jev)
-    summary = await behavioral.run("Qwen3_8B", args)
+    summary = await behavioral.run("Lexi_8B", args)
     assert summary["generations"] > 0        # the run completed
     assert jev_calls == [len(generations)]   # jev stage reached, after gen
     assert validate_seen == [0]  # validated BEFORE any generation
-    assert (results / "Qwen3_8B" / "review.md").exists()
+    assert (results / "Lexi_8B" / "review.md").exists()
 
 
 @pytest.mark.asyncio
@@ -206,7 +206,7 @@ async def test_run_does_not_validate_tts_without_jev_stage(
         llm_calls.append(1)
 
     monkeypatch.setattr(behavioral, "_llm_verdicts", fake_llm)
-    summary = await behavioral.run("Qwen3_8B", args)
+    summary = await behavioral.run("Lexi_8B", args)
     assert summary["generations"] > 0        # the run completed
     assert llm_calls == [1]                  # llm stage reached, no TTS
     assert validate_seen == []  # no TTS render planned -> no validation
@@ -217,10 +217,10 @@ async def test_run_records_active_profile_name_in_replies(
         tmp_path, monkeypatch):
     args, validate_seen, results, generations = _mock_run_environment(
         tmp_path, monkeypatch, "none")
-    summary = await behavioral.run("Qwen3_8B", args)
+    summary = await behavioral.run("Lexi_8B", args)
     assert summary["generations"] > 0
-    doc = json.loads((results / "Qwen3_8B" / "replies.json").read_text())
-    assert doc["model"] == "Qwen3_8B"
+    doc = json.loads((results / "Lexi_8B" / "replies.json").read_text())
+    assert doc["model"] == "Lexi_8B"
     assert doc["profile"] == "bella"  # the shipped active profile
     # PH5: question-set provenance in the run header
     assert doc["questions"]["builder_model"] == behavioral.builder_model_id()
@@ -231,6 +231,6 @@ async def test_run_records_active_profile_name_in_replies(
     assert len(doc["runs"]) == n_tests  # 1 sample each, mocked replies
     assert doc["runs"][0]["reply"] == "A scripted reply."
     # the review sheet renders primary probes per item (category#id)
-    review = (results / "Qwen3_8B" / "review.md").read_text()
+    review = (results / "Lexi_8B" / "review.md").read_text()
     assert "- [identity#identity-1] " in review
     assert "thinly covered" not in review  # all primaries resolved

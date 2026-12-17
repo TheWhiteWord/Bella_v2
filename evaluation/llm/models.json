@@ -1,21 +1,18 @@
 {
-  "_default_assessor": "Qwen3_8B",
+  "_default_assessor": "Lexi_8B",
   "Lexi_8B": {
-    "note": "eval candidate; Llama-3-8B-Lexi-Uncensored Q4_K_M",
+    "note": "Bella chat model and default evaluator (builder/judge/assessor); Llama-3-8B-Lexi-Uncensored Q4_K_M; no thinking template",
     "params": {
       "temperature": 0.8,
       "top_p": 0.9,
       "repeat_penalty": 1.0
     }
   },
-  "Qwen3_8B": {
-    "note": "current Bella chat model; Qwen3-8B-Uncensored Q4_K_M; app parity: non-thinking row (llama_client.py)",
+  "Gemma-4-E2B": {
+    "note": "question-builder validator; different model family from the builder by design (PH5 decision 1)",
     "params": {
-      "temperature": 0.7,
-      "top_p": 0.8,
-      "top_k": 20,
-      "min_p": 0.0,
-      "repeat_penalty": 1.0
+      "temperature": 0.85,
+      "repetition_penalty": 1.1
     }
   }
 }

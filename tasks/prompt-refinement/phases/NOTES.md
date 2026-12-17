@@ -594,3 +594,20 @@ unwrapped per the PH4 obligation).
   is its correct state). The behavioral suite's first run should
   target Lexi_8B — the question sets are model-agnostic (keyed on
   composed texts), nothing to rebuild.
+
+- Evaluator registry settled (user decision): Qwen3_8B REMOVED from
+  evaluation/llm/models.json — no longer a chat or eval model anywhere
+  in this repo. _default_assessor is Lexi_8B (builder + judge +
+  assessor; its registry params 0.8/0.9/rp1.0 kept). Gemma-4-E2B
+  added as the question-builder VALIDATOR — a different model family
+  from the builder by design (PH5 decision 1); without it the
+  registry would hold one model and the validator would degrade to
+  self-screening. Params mirror the router's Gemma filter row
+  (temp 0.85, repetition_penalty 1.1). Test labels swapped
+  Qwen3_8B->Lexi_8B; validator-preference tests updated to the new
+  pair (builder Lexi -> validator Gemma). No question store exists
+  yet, so nothing is keyed to the old builder model. Remaining Qwen
+  mentions in code are factual provenance only (sampling-row source
+  attribution in llama_client, the budget measurement note in
+  config, the Qwen-Audio Jev client which is a different component
+  still in use) — not model selection.

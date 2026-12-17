@@ -106,12 +106,12 @@ async def test_run_resolves_primary_probes_from_store(tmp_path,
     _seed_store(tmp_path, monkeypatch)
     _mock_generation(monkeypatch)
     results = _mock_results(tmp_path, monkeypatch)
-    summary = await behavioral.run("Qwen3_8B", _RunArgs())
+    summary = await behavioral.run("Lexi_8B", _RunArgs())
     n_tests = len(behavioral.load_cases()["tests"])
     assert summary["generations"] == n_tests
 
     # the review sheet renders one A: line per item (category#item id)
-    review = (results / "Qwen3_8B" / "review.md").read_text()
+    review = (results / "Lexi_8B" / "review.md").read_text()
     assert "- [identity#identity-1] " in review
     assert "Does the reply show behavior number 1 of the identity " \
            "category" in review
@@ -119,7 +119,7 @@ async def test_run_resolves_primary_probes_from_store(tmp_path,
     assert "thinly covered" not in review
 
     # provenance in the run header: statuses + items (hard flags)
-    doc = json.loads((results / "Qwen3_8B" / "replies.json").read_text())
+    doc = json.loads((results / "Lexi_8B" / "replies.json").read_text())
     cats = doc["questions"]["categories"]
     assert set(cats) == set(_primaries())
     assert cats["identity"]["status"] == "bypass"
@@ -141,7 +141,7 @@ async def test_ensure_runs_before_any_generation(tmp_path, monkeypatch):
         return await real_ensure(primary_composed, client, args)
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", spy)
-    await behavioral.run("Qwen3_8B", _RunArgs())
+    await behavioral.run("Lexi_8B", _RunArgs())
     assert events[0] == "ensure"
     assert events.count("ensure") == 1
     assert events.count("gen") > 1  # warm-up + every test x sample
@@ -172,12 +172,12 @@ async def test_build_questions_mode_exits_before_generation(tmp_path,
     results = _mock_results(tmp_path, monkeypatch)
     args = _RunArgs()
     args.build_questions = True
-    summary = await behavioral.run("Qwen3_8B", args)
+    summary = await behavioral.run("Lexi_8B", args)
     assert calls == []                       # no generation at all
     assert summary["generations"] == 0
     assert set(summary["questions"]) == set(_primaries())
     assert summary["questions"]["identity"]["status"] == "bypass"
-    assert not (results / "Qwen3_8B" / "replies.json").exists()
+    assert not (results / "Lexi_8B" / "replies.json").exists()
 
 
 @pytest.mark.asyncio
@@ -197,7 +197,7 @@ async def test_build_questions_mode_reports_quarantine_without_raising(
     monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)
     args = _RunArgs()
     args.build_questions = True
-    summary = await behavioral.run("Qwen3_8B", args)   # no raise
+    summary = await behavioral.run("Lexi_8B", args)   # no raise
     assert summary["questions"]["energy"]["status"] == "quarantined"
 
 
@@ -219,7 +219,7 @@ async def test_run_raises_when_offline_without_a_set(tmp_path,
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)
     with pytest.raises(RuntimeError) as excinfo:
-        await behavioral.run("Qwen3_8B", _RunArgs())
+        await behavioral.run("Lexi_8B", _RunArgs())
     message = str(excinfo.value)
     assert "identity" in message
     assert "question_sets" in message       # names the store path
@@ -244,13 +244,13 @@ async def test_online_quarantine_marks_thinly_covered_and_continues(
         return {c: statuses[c] for c in primary_composed}
 
     monkeypatch.setattr(behavioral, "ensure_question_sets", fake_ensure)
-    summary = await behavioral.run("Qwen3_8B", _RunArgs())
+    summary = await behavioral.run("Lexi_8B", _RunArgs())
     assert summary["generations"] > 0
-    review = (results / "Qwen3_8B" / "review.md").read_text()
+    review = (results / "Lexi_8B" / "review.md").read_text()
     assert "[energy] (thinly covered: no valid question set this run)" \
         in review
     assert "- [identity#identity-1]" in review   # others still judged
-    doc = json.loads((results / "Qwen3_8B" / "replies.json").read_text())
+    doc = json.loads((results / "Lexi_8B" / "replies.json").read_text())
     energy = doc["questions"]["categories"]["energy"]
     assert energy["status"] == "quarantined"
     assert "items" not in energy
@@ -300,7 +300,7 @@ def test_collect_and_report_roll_up_items_with_hard_gate(tmp_path,
              "probes": ["identity", "qualities"]}]
     (model_dir / "replies.json").write_text(json.dumps(
         {"model": "test-model", "params": {},
-         "questions": {"builder_model": "Qwen3_8B",
+         "questions": {"builder_model": "Lexi_8B",
                         "categories": {"identity": {
                             "status": "bypass", "items": items}}},
          "runs": runs}))
@@ -362,7 +362,7 @@ async def test_llm_stage_judges_each_item(tmp_path, monkeypatch):
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     await behavioral._llm_verdicts(
-        None, "Qwen3_8B", runs, "Lexi_8B", kinds, _composed(), out_dir,
+        None, "Lexi_8B", runs, "Lexi_8B", kinds, _composed(), out_dir,
         question_sets=sets, needs=needs)
     doc = json.loads((out_dir / "answers.json").read_text())
     keys = list(doc["answers"]["t1"]["0"])
@@ -401,7 +401,7 @@ async def test_llm_stage_item_context_block_on_needs_history(monkeypatch):
     import tempfile
     out_dir = Path(tempfile.mkdtemp())
     await behavioral._llm_verdicts(
-        None, "Qwen3_8B", [run_], "Lexi_8B", kinds, _composed(), out_dir,
+        None, "Lexi_8B", [run_], "Lexi_8B", kinds, _composed(), out_dir,
         question_sets=sets, needs=needs)
     # the item's declared context rides in the judge prompt — the
     # same history the model saw ([R5] G4/G5)
@@ -443,7 +443,7 @@ async def test_jev_stage_asks_each_item_over_audio(tmp_path, monkeypatch):
     out_dir.mkdir()
     profile = PromptConfig().profile
     await behavioral._jev_evaluate(
-        "Qwen3_8B", [run_], kinds, _composed(),
+        "Lexi_8B", [run_], kinds, _composed(),
         behavioral.load_cases()["secondary_template"], profile, out_dir,
         question_sets=sets, needs=needs)
     doc = json.loads((out_dir / "answers.json").read_text())

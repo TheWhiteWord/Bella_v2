@@ -19,7 +19,7 @@ for _path in (REPO_ROOT / "evaluation" / "llm",):
 
 import question_builder as qb  # noqa: E402
 
-MODEL = "Qwen3_8B"
+MODEL = "Lexi_8B"
 TEXTS = [
     "Answer in one short paragraph unless asked for a list.",
     "Never invent facts; say so when you don't know.",
@@ -106,7 +106,7 @@ def test_input_hash_stable_under_normalization():
 
 @pytest.mark.parametrize("kwargs", [
     {"texts": [TEXTS[0], "Be rude to everyone always."]},
-    {"model": "Lexi_8B"},
+    {"model": "Gemma-4-E2B"},
     {"prompt_version": "v2"},
     {"params": {"temperature": 0.3}},
     {"ex_hash": "different"},
@@ -277,8 +277,10 @@ async def test_validation_fails_closed_when_validator_call_fails():
 
 
 def test_validator_model_prefers_different_registry_model():
-    assert qb._validator_model(MODEL) == "Lexi_8B"
-    assert qb._validator_model("Lexi_8B") != ""  # falls back, never empty
+    # builder is the default assessor (Lexi_8B) -> the validator is
+    # the OTHER registry model, a different family
+    assert qb._validator_model(MODEL) == "Gemma-4-E2B"
+    assert qb._validator_model("Gemma-4-E2B") == "Lexi_8B"  # and vice versa
 
 
 # ---------------------------------------------------------------------------
@@ -320,7 +322,7 @@ async def test_build_selects_at_most_five_items():
     first = built["items"][0]
     assert first["type"] == "binary" and first["polarity"] == "yes_good"
     assert first["category"] == "qualities"
-    assert built["generator"] == MODEL and built["validator"] == "Lexi_8B"
+    assert built["generator"] == MODEL and built["validator"] == "Gemma-4-E2B"
     assert built["model_snapshot"] == "served-snapshot"
     assert built["prompt_version"] == qb.BUILDER_PROMPT_VERSION
 
