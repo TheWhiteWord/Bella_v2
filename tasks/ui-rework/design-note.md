@@ -98,8 +98,13 @@ Approved mockups: bubble states, expanded panel, context menu.
 - **Ribbon** (5th, `ripple_themes.Ribbon`): stone-drops rings for
   LOADING/LISTENING/rest; the one-body drop<->stream morph for SPEAKING,
   ported from ribbon-work into the live `BubbleWidget` (envelope history,
-  turn-hold latch, eased expand over EXPAND_SECONDS, ploop retract at
+  onset-gated eased expand over EXPAND_SECONDS, ploop retract at
   RETRACT_RATE=4.0/s — same base speed as ribbon-work's RETRACT_SECONDS).
+  The line expands once on voice onset and HOLDS for the whole SPEAKING
+  mode — the engine state is the turn signal, so Bella's inter-chunk audio
+  gaps only flatten the wave, they never retract the line (ribbon-work's
+  fader held the same way; its audio-silence latch was the demo bench's
+  turn-end proxy). Contracts once when the mode leaves speaking.
   The dormant `RibbonBubbleWidget` duplicate was removed; `RibbonFader`
   stays preserved in wave_math.py for the deferred rings-gather-into-point
   transition choreography (a later refinement pass with previews).

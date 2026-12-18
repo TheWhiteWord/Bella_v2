@@ -16,7 +16,7 @@ from endpoint_catalog import Catalog
 from ripple_themes import THEMES, VoiceState, get_theme
 from ui_settings import UiSettings
 from voice_visualizer import VoiceVisualizerWindow
-from wave_math import TURN_SILENCE_SECONDS, VisualMode
+from wave_math import VisualMode
 
 
 @pytest.fixture(scope="session")
@@ -167,21 +167,24 @@ class TestRibbonPath:
         assert not b._turn_active
         b.close()
 
-    def test_onset_expands_the_line_and_short_pauses_hold_it(self, app):
+    def test_no_voice_means_no_line_even_in_speaking(self, app):
+        """The onset gate: SPEAKING with no voice yet never expands."""
+        b = stepped("ribbon", VisualMode.SPEAKING)
+        drive(b, 1.0, lambda t: 0.0)
+        assert b._audio_extent == pytest.approx(0.0)
+        assert not b._turn_active
+        b.close()
+
+    def test_onset_expands_once_and_the_line_holds_through_silence(self, app):
+        """The mode is the turn: expand once on voice onset, then hold for
+        the whole SPEAKING mode — pauses flatten the wave, they do not
+        retract the line (Bella's inter-chunk gaps must not drop it)."""
         b = stepped("ribbon", VisualMode.SPEAKING)
         drive(b, 0.5, speech(1.0))
         assert b._audio_extent > 0.9                  # expanded on the onset
         assert b._turn_active
-        drive(b, 0.5, lambda t: 0.0)                  # a short pause: the line holds
-        assert b._audio_extent > 0.9 and b._turn_active
-        b.close()
-
-    def test_long_silence_ends_the_turn_and_retracts(self, app):
-        b = stepped("ribbon", VisualMode.SPEAKING)
-        drive(b, 0.5, speech(1.0))
-        drive(b, TURN_SILENCE_SECONDS + 1.5, lambda t: 0.0)
-        assert not b._turn_active
-        assert b._audio_extent < 0.01                 # fully retracted
+        drive(b, 5.0, lambda t: 0.0)                  # long silence mid-turn
+        assert b._audio_extent > 0.9 and b._turn_active   # still holding
         b.close()
 
     def test_leaving_speaking_retracts(self, app):
@@ -190,6 +193,7 @@ class TestRibbonPath:
         b.set_mode(VisualMode.IDLE)
         drive(b, 1.0, lambda t: 0.0)
         assert b._audio_extent < 0.01
+        assert not b._turn_active
         b.close()
 
     def test_body_renders_while_speaking(self, app):

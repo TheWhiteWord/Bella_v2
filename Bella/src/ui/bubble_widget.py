@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QWidget
 
 from ripple_themes import Curve, Dot, Glow, Ring, VoiceState, get_theme
 from ui_settings import UiSettings
-from wave_math import (TURN_SILENCE_SECONDS, EXPAND_BLEND_RATE, EXPAND_SECONDS,
+from wave_math import (EXPAND_BLEND_RATE, EXPAND_SECONDS,
                        RETRACT_BLEND_RATE, EnvelopeHistory, StateFader,
                        VisualMode, body_profile, retract_rate,
                        ribbon_amplitudes, ribbon_centre, scale_intensity,
@@ -39,11 +39,11 @@ RIBBON_GLOW_STROKES = ((0.016, 0.16), (0.009, 0.40))
 BODY_HALF_MIN_PX = 0.7       # stream half-thickness floor, px
 BODY_HALF_UNITS = 0.002      # stream half-thickness, diameter units
 
-# Speaking extent: the wave grows out of the centre point when the voice
-# starts and then HOLDS for the whole turn — pauses only flatten the wave
-# (loudness shapes the amplitude, not the length).  The line contracts only
-# when the turn ends: a silence longer than TURN_SILENCE_SECONDS, or the
-# mode leaving speaking.  Intensity at or below EXTENT_FLOOR counts as silence.
+# Speaking extent: the wave grows out of the centre point on voice onset
+# and then HOLDS for the whole turn — pauses only flatten the wave
+# (loudness shapes the amplitude, not the length).  The line contracts
+# only when the mode leaves speaking (the engine's turn end).
+# Intensity at or below EXTENT_FLOOR counts as no voice yet (onset gate).
 EXTENT_FLOOR = 0.08
 RETRACT_RATE = 4.0     # reach units per second at full retract speed; inside
                        # the ploop zone (retract_rate) it drops to a constant
@@ -83,8 +83,7 @@ class BubbleWidget(QWidget):
         self._anim_t = 0.0          # seconds of animation time (drives the wave phase)
         self._audio_extent = 0.0    # speaking: voice-driven reach of the wave
         self._turn_active = False   # the line holds while a turn is live
-        self._silence_t = 0.0       # silence accumulated within the turn
-        self._extent_level = 0.0    # fast-release follower of the voice, for the reach
+        self._extent_level = 0.0    # fast-release follower of the voice, for the onset
         self._expand_t = 0.0        # eased expand progress (0..1 over EXPAND_SECONDS)
         self._retract_w = 0.0       # 0 = expand drop profile, 1 = retract profile
         self._prev_e_eff = 0.0      # last frame's extent, for direction
@@ -150,36 +149,31 @@ class BubbleWidget(QWidget):
             self._advance_ribbon(dt)
 
     def _advance_ribbon(self, dt: float) -> None:
-        """Step the ribbon path: envelope history, turn latch, extent morph.
+        """Step the ribbon path: envelope history, onset latch, extent morph.
 
-        Ported from ribbon-work's widget; the mode transitions themselves
-        are crossfaded by the StateFader (the rings-gather-into-point
-        choreography stays dormant in RibbonFader for a later pass).
+        The mode IS the turn: the engine emits SPEAKING when delivery
+        starts and leaves it when the turn ends.  So the line expands once
+        on voice onset, HOLDS for the whole turn — pauses only flatten the
+        wave (the envelope shapes amplitude, not reach) — and contracts
+        once when the mode leaves speaking.  Ribbon-work held the line the
+        same way (its fader pinned the extent to the mode); the
+        audio-silence latch there was the demo bench's turn-end proxy,
+        which the live engine's state replaces — measured against Bella's
+        own audio gaps it retracted mid-turn.
         """
         self._anim_t += dt
         # the ribbon samples this history per point (centre first, tips last)
         self._env.push(self._anim_t, self._intensity)
-        # the reach follows the voice through its own fast-release follower
-        # (the amplitude's slower release would leave short inputs stuck
-        # mid-morph)
+        # fast-release follower of the voice, for the onset detection
         lrate = 18.0 if self._target_intensity > self._extent_level else 25.0
         self._extent_level += ((self._target_intensity - self._extent_level)
                                * min(1.0, dt * lrate))
         if self._mode is VisualMode.SPEAKING:
-            # the line is the turn: onset expands it, pauses only flatten
-            # the wave (amplitude follows the voice), and only a long
-            # silence ends the turn and lets the line contract
-            if self._extent_level > EXTENT_FLOOR:
-                self._turn_active = True
-                self._silence_t = 0.0
-            elif self._turn_active:
-                self._silence_t += dt
-                if self._silence_t >= TURN_SILENCE_SECONDS:
-                    self._turn_active = False
+            if not self._turn_active and self._extent_level > EXTENT_FLOOR:
+                self._turn_active = True       # voice onset: expand once
             target = 1.0 if self._turn_active else 0.0
         else:
-            self._turn_active = False
-            self._silence_t = 0.0
+            self._turn_active = False          # turn end: contract once
             target = 0.0
         # extend: eased over EXPAND_SECONDS — ribbon-work's approved pacing
         # (the dormant fader eased the point->line stretch with smoothstep).
