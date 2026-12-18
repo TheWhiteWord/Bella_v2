@@ -162,8 +162,8 @@ class TestRibbonCentre:
 
 class TestCoreLens:
     """The dot->line lens (reference: mocks/Circle-to-Line Morph Animation.gif):
-    circle at rest, pointed tips leading the extension, central bulge
-    holding through the middle and collapsing into the line only late."""
+    a COMPACT mass — the circle stays round and shrinks as it feeds the
+    line, stretching elastically only late at the edges (user-settled)."""
 
     def test_circle_at_rest(self):
         u = np.linspace(-1, 1, 51)
@@ -171,6 +171,7 @@ class TestCoreLens:
         prof = wm.core_lens_profile(0.0, u)
         assert np.allclose(prof, np.sqrt(np.clip(1 - u * u, 0, 1)))   # ellipse
         assert wm.core_lens_height(0.0) == pytest.approx(wm.DOT_HALF)
+        assert wm.core_lens_half_width(0.0) == pytest.approx(wm.DOT_HALF)  # round
 
     def test_exponents_are_monotone_and_reach_their_targets(self):
         ps, qs = [], []
@@ -185,21 +186,37 @@ class TestCoreLens:
         assert wm.core_lens_exponents(-1.0) == wm.core_lens_exponents(0.0)
         assert wm.core_lens_exponents(2.0) == wm.core_lens_exponents(1.0)
 
-    def test_height_holds_then_collapses_late(self):
+    def test_exponents_stay_near_circle_values_early(self):
+        """Late-acting schedules: the silhouette is still ~a circle at
+        e=0.3; the warp only bites near full reach."""
+        p, q = wm.core_lens_exponents(0.3)
+        assert p < 2.5 and q < 0.7
+        p, q = wm.core_lens_exponents(0.9)
+        assert p > 4.0 and q > 1.0
+
+    def test_height_shrinks_steadily_as_the_line_pulls(self):
         hs = [wm.core_lens_height(e) for e in np.linspace(0, 1, 11)]
         assert all(a >= b for a, b in zip(hs, hs[1:]))          # monotone
-        assert hs[5] > 0.9 * wm.DOT_HALF                        # circle mass kept mid-morph
-        assert hs[8] > 0.6 * wm.DOT_HALF                        # and still late
+        assert hs[2] > 0.7 * wm.DOT_HALF                        # holds early
+        assert hs[5] < 0.5 * wm.DOT_HALF                        # mass given away mid-morph
         assert wm.core_lens_height(1.0) == pytest.approx(wm.LINE_HALF)
 
-    def test_central_mass_stays_full_while_tails_extend(self):
-        """Higher p keeps the profile near full height over more of the
-        width: the circle's mass is maintained as the tails stretch."""
-        u = np.array([0.5])
-        early = wm.core_lens_profile(0.3, u)[0]
-        late = wm.core_lens_profile(0.8, u)[0]
-        assert early > 0.8      # still nearly full height at half-width, early
-        assert late > early     # and fuller still later (p keeps climbing)
+    def test_the_lens_stays_compact_and_round_early(self):
+        """The lens has its OWN width, decoupled from the line's reach:
+        round (width ~= height) and small through the early morph, never
+        smeared along the wave."""
+        for e in (0.1, 0.2, 0.3):
+            w, h = wm.core_lens_half_width(e), wm.core_lens_height(e)
+            assert 0.8 < w / h < 1.25                   # still round
+            assert w < 0.5 * wm.ribbon_half_width(e)     # compact vs the line
+        assert wm.core_lens_half_width(1.0) == pytest.approx(wm.LENS_W_MAX)
+
+    def test_the_stretch_is_late_and_elastic(self):
+        """Width barely grows early, then stretches near full reach."""
+        ws = [wm.core_lens_half_width(e) for e in np.linspace(0, 1, 11)]
+        assert ws[3] < 1.2 * wm.DOT_HALF                # barely wider at e=0.3
+        assert ws[-1] > 3 * wm.DOT_HALF                 # stretched at full reach
+        assert all(a <= b + 1e-12 for a, b in zip(ws[5:], ws[6:]))  # grows late
 
     def test_tips_become_pointed(self):
         u = np.linspace(-1, 1, 51)

@@ -20,9 +20,9 @@ from PySide6.QtWidgets import QWidget
 from ui_settings import UiSettings
 from wave_math import (RIBBON_POINTS, TURN_SILENCE_SECONDS, EnvelopeHistory,
                        StateFader, VisualMode, core_lens_height,
-                       core_lens_profile, ribbon_amplitudes, ribbon_centre,
-                       ribbon_centre_at, ribbon_half_width, ripple_rings,
-                       scale_intensity)
+                       core_lens_half_width, core_lens_profile,
+                       ribbon_amplitudes, ribbon_centre, ribbon_centre_at,
+                       ripple_rings, scale_intensity)
 
 FPS = 30
 DRAG_THRESHOLD_PX = 6
@@ -248,17 +248,17 @@ class BubbleWidget(QWidget):
 
     def _paint_core(self, p: QPainter, d: float, rgb, lens_e: float,
                     line_e: float) -> None:
-        """The dot<->line lens: a filled bulge riding the wave's centre line.
+        """The dot<->line lens: a compact filled mass riding the wave's
+        centre line (reference: mocks/Circle-to-Line Morph Animation.gif).
 
-        Circle at rest; as the reach grows its pointed tips lead the
-        extension while the central bulge holds and collapses into the
-        line's own thickness only at full reach — the dot becomes the
-        line instead of vanishing (reference: mocks/Circle-to-Line
-        Morph Animation.gif).  Constant ink, shape only.
+        The circle stays ROUND and shrinks as it feeds the line — its
+        own half-width (core_lens_half_width) is decoupled from the
+        line's reach, so the mass never smears into a long oval along
+        the wave; the elastic stretch only bites late, at the edges
+        where the line pulls out.  Constant ink, shape only.
 
-        The bulge rides the LINE's curve (sampled over its own lagging
-        reach), so lens and line are one wave — thick where the mass
-        lags, thin at the leading tips — never two lines.
+        The mass rides the LINE's curve (sampled over its own lagging
+        reach), so lens and line are one wave — never two lines.
         """
         h_center = core_lens_height(lens_e)
         if h_center * d < 0.75:          # thinner than the line itself: done
@@ -266,7 +266,7 @@ class BubbleWidget(QWidget):
         prof = self._env.profile(self._anim_t)
         amp = ribbon_amplitudes(prof) * line_e ** 1.5
         phase = 2 * math.pi * 0.6 * self._anim_t
-        half_w = ribbon_half_width(lens_e)
+        half_w = core_lens_half_width(lens_e)
         x = 0.5 + np.linspace(-1.0, 1.0, RIBBON_POINTS + 1) * half_w
         centre = ribbon_centre_at(amp, phase, line_e, x)
         u = (x - 0.5) / half_w

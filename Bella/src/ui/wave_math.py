@@ -46,12 +46,21 @@ TURN_SILENCE_SECONDS = 2.0   # silence that ends a speaking turn: the line
                              # the wave) and contracts after this
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
 LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diameter units)
-LENS_COLLAPSE = 5.0          # exponent: the central bulge holds longer, collapses late
+# The dot->line lens is a COMPACT mass at the centre, decoupled from the
+# line's reach (user-settled: "the circle shrinking as the line pulls, a
+# bit elastic" — not a circle smearing into a long oval along the wave).
+# Height and the circle term of the width share the (1-e)^LENS_SHRINK
+# schedule, so the lens stays round and shrinks as it feeds the line; the
+# width's e^LENS_W_EXP term adds the elastic stretch only late, at the
+# edges where the line pulls out.
+LENS_SHRINK = 1.5            # how fast the circle gives its mass to the line
+LENS_W_MAX = 0.09            # late stretch: max extra half-width (diameter units)
+LENS_W_EXP = 2.5             # late-acting: the stretch only bites near full reach
 # Lens profile h(u) = (1 - |u|^p)^q, u in -1..1 (parametric morph family:
-# p shapes the central mass, q the tips).  Schedules run from circle at
-# rest (p=2, q=0.5 -> ellipse) to a fuller central mass with pointed,
-# needle-like tips at full reach (q >= 1).  p climbs high so the circle's
-# mass is maintained while the tails stretch out of it.
+# p shapes the central mass, q the tips).  The schedules are late-acting
+# (e^LENS_SHAPE_EXP), so the silhouette stays a circle (p=2, q=0.5) through
+# the early morph and only warps at the edges near full reach.
+LENS_SHAPE_EXP = 2.0
 LENS_P0 = 2.0
 LENS_P1 = 5.0
 LENS_Q0 = 0.5
@@ -166,26 +175,34 @@ def core_lens_height(e: float) -> float:
     """Central half-height of the dot->line lens (diameter units).
 
     DOT_HALF at rest, LINE_HALF (the line's own thickness) at full
-    reach.  The e**LENS_COLLAPSE curve keeps the bulge near full height
-    through the middle of the morph and collapses it only late, so the
-    dot reads as a thickening on the line rather than vanishing early.
+    reach, shrinking steadily as the circle feeds its mass to the line.
     """
     e = min(max(e, 0.0), 1.0)
-    k = e ** LENS_COLLAPSE
-    return DOT_HALF * (1.0 - k) + LINE_HALF * k
+    return LINE_HALF + (DOT_HALF - LINE_HALF) * (1.0 - e) ** LENS_SHRINK
+
+
+def core_lens_half_width(e: float) -> float:
+    """Half-width of the lens (diameter units) — its OWN compact reach,
+    decoupled from the line's.  Starts as the circle's radius (round at
+    rest), shrinks with the mass, then stretches elastically late.
+    """
+    e = min(max(e, 0.0), 1.0)
+    return (DOT_HALF * (1.0 - e) ** LENS_SHRINK
+            + LENS_W_MAX * e ** LENS_W_EXP)
 
 
 def core_lens_exponents(e: float) -> tuple[float, float]:
     """``(p, q)`` of the lens profile at reach ``e``.
 
-    ``p`` shapes the central mass (2 at rest -> ``LENS_P1``: a rounder,
-    fuller centre that keeps its character while the ends taper);
-    ``q`` shapes the tips (0.5 at rest: blunt ellipse -> ``LENS_Q1``:
-    pointed needle, crossing 1 = pointed).  Both monotone in ``e``.
+    Late-acting schedules: the silhouette stays a circle (p=2, q=0.5)
+    through the early morph; p climbs to ``LENS_P1`` (a fuller central
+    mass) and q to ``LENS_Q1`` (pointed tips) only near full reach, so
+    the warp happens at the edges where the line pulls out.
     """
     e = min(max(e, 0.0), 1.0)
-    p = LENS_P0 + (LENS_P1 - LENS_P0) * e
-    q = LENS_Q0 + (LENS_Q1 - LENS_Q0) * e
+    k = e ** LENS_SHAPE_EXP
+    p = LENS_P0 + (LENS_P1 - LENS_P0) * k
+    q = LENS_Q0 + (LENS_Q1 - LENS_Q0) * k
     return p, q
 
 

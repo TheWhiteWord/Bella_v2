@@ -697,12 +697,12 @@ class TestLineLensSeam:
         b.close()
         arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
             img.height(), img.width(), 4).astype(int)
-        disk = arr[97:104, 97:104, :3].sum(axis=2)   # 7x7 inside the circle
+        disk = arr[98:103, 98:103, :3].sum(axis=2)   # 5x5 inside the circle
         # the core stroke crosses this disk horizontally; before the fix its
         # pixels were brighter than the lens body.  Now: one uniform ink.
         assert disk.max() - disk.min() < 25
-        centre_row = disk[3, :].mean()      # the row the line crosses
-        off_rows = (disk[0, :].mean() + disk[6, :].mean()) / 2
+        centre_row = disk[2, :].mean()      # the row the line crosses
+        off_rows = (disk[0, :].mean() + disk[4, :].mean()) / 2
         assert abs(centre_row - off_rows) < 12
 
 
