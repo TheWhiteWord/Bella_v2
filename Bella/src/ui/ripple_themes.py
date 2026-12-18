@@ -345,11 +345,31 @@ class SpectrumPond(Theme):
 
 
 # --------------------------------------------------------------------------
+# E. Ribbon — the one-body drop <-> stream morph
+# --------------------------------------------------------------------------
+
+class Ribbon(StoneDrops):
+    """Stone-drop rings for loading / listening / rest; the one-body morph
+    for speaking is painted by the bubble widget itself (a filled body is
+    not expressible as ring/dot/glow/curve primitives), so this theme's
+    speaking layer is empty — the widget draws the body instead."""
+
+    key = "ribbon"
+    label = "Ribbon"
+    description = ("Stone-drop rings while loading and listening; when Bella speaks, "
+                   "a single drop stretches into a streaming line that follows her voice.")
+
+    def speaking(self, voice, w):
+        return []
+
+
+# --------------------------------------------------------------------------
 # Registry
 # --------------------------------------------------------------------------
 
 THEMES: Dict[str, Theme] = {t.key: t for t in
-                            (StoneDrops(), RadialTimeline(), DotRippleField(), SpectrumPond())}
+                            (StoneDrops(), RadialTimeline(), DotRippleField(),
+                             SpectrumPond(), Ribbon())}
 
 
 def get_theme(key: str) -> Theme:

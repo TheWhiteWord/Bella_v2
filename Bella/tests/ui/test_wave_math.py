@@ -1,14 +1,14 @@
 import pytest
 
 import wave_math as wm
-from wave_math import (LISTENING_RGB, THINKING_RGB, StateFader, VisualMode, ease_out,
+from wave_math import (LISTENING_RGB, LOADING_RGB, StateFader, VisualMode, ease_out,
                        mode_for_state, scale_intensity, smoothstep)
 
 
 class TestStateMapping:
     @pytest.mark.parametrize("state,mode", [
-        ("LISTENING", VisualMode.LISTENING), ("THINKING", VisualMode.THINKING),
-        ("SPEAKING", VisualMode.SPEAKING), ("WARMUP", VisualMode.IDLE),
+        ("LISTENING", VisualMode.LISTENING), ("THINKING", VisualMode.IDLE),
+        ("SPEAKING", VisualMode.SPEAKING), ("WARMUP", VisualMode.LOADING),
         ("listening", VisualMode.LISTENING), ("???", VisualMode.IDLE),
         (None, VisualMode.IDLE), (3, VisualMode.IDLE)])
     def test_mode_for_state(self, state, mode):
@@ -49,10 +49,10 @@ class TestFader:
 
     def test_weights_always_sum_to_one(self):
         f = StateFader()
-        for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.SPEAKING):
+        for mode in (VisualMode.LISTENING, VisualMode.LOADING, VisualMode.SPEAKING):
             for _ in range(20):
                 f.update(1 / 30, mode)
-                assert f.speaking + f.listening + f.thinking == pytest.approx(1.0)
+                assert f.speaking + f.listening + f.loading == pytest.approx(1.0)
 
     def test_starts_calm_as_the_speaking_layer(self):
         f = StateFader()
@@ -62,36 +62,36 @@ class TestFader:
         f = StateFader(fade_seconds=0.4)
         self.run(f, VisualMode.LISTENING, 0.4)
         assert f.listening > 0.93
-        self.run(f, VisualMode.THINKING, 0.4)
-        assert f.thinking > 0.93 and f.listening < 0.07
+        self.run(f, VisualMode.LOADING, 0.4)
+        assert f.loading > 0.93 and f.listening < 0.07
 
     def test_fade_is_gradual_not_instant(self):
         f = StateFader(fade_seconds=0.4)
-        f.update(1 / 30, VisualMode.THINKING)
-        assert 0.0 < f.thinking < 0.5
+        f.update(1 / 30, VisualMode.LOADING)
+        assert 0.0 < f.loading < 0.5
 
     def test_idle_and_speaking_share_the_speaking_layer(self):
-        f = self.settle(VisualMode.THINKING)
+        f = self.settle(VisualMode.LOADING)
         self.run(f, VisualMode.IDLE, 1.5)
         assert f.speaking > 0.98
 
-    def test_flow_is_inward_for_listening_outward_for_thinking(self):
+    def test_flow_is_inward_for_listening_outward_for_loading(self):
         assert self.settle(VisualMode.LISTENING).flow == pytest.approx(0.0, abs=1e-6)
-        assert self.settle(VisualMode.THINKING).flow == pytest.approx(1.0, abs=1e-6)
+        assert self.settle(VisualMode.LOADING).flow == pytest.approx(1.0, abs=1e-6)
 
-    def test_phase_moves_inward_for_listening_outward_for_thinking(self):
+    def test_phase_moves_inward_for_listening_outward_for_loading(self):
         f = self.settle(VisualMode.LISTENING)
         p0 = f.phase
         self.run(f, VisualMode.LISTENING, 0.5)
         assert f.phase < p0
-        f = self.settle(VisualMode.THINKING)
+        f = self.settle(VisualMode.LOADING)
         p0 = f.phase
-        self.run(f, VisualMode.THINKING, 0.5)
+        self.run(f, VisualMode.LOADING, 0.5)
         assert f.phase > p0
 
-    def test_listening_to_thinking_reverses_smoothly_through_a_hover(self):
+    def test_listening_to_loading_reverses_smoothly_through_a_hover(self):
         f = self.settle(VisualMode.LISTENING)
-        trace = self.run(f, VisualMode.THINKING, 1.5)
+        trace = self.run(f, VisualMode.LOADING, 1.5)
         flows = [t[0] for t in trace]
         assert all(b >= a for a, b in zip(flows, flows[1:])) and flows[-1] > 0.99
         assert all(abs(t[2] - 1.0) < 1e-4 for t in trace)         # the ring layer never drops out
@@ -101,18 +101,18 @@ class TestFader:
         assert min(abs(v) for v in velocity) < 0.1 * abs(velocity[0])      # passes a hover
         assert max(abs(b - a) for a, b in zip(velocity, velocity[1:])) < 0.25 * abs(velocity[0])
 
-    def test_speaking_to_thinking_rings_arrive_already_outward(self):
+    def test_speaking_to_loading_rings_arrive_already_outward(self):
         f = self.settle(VisualMode.LISTENING)
         trace = self.run(f, VisualMode.SPEAKING, 2.0)
         assert trace[-1][2] < 0.02                                  # rings gone
-        trace = self.run(f, VisualMode.THINKING, 1.0)
+        trace = self.run(f, VisualMode.LOADING, 1.0)
         first = next(t for t in trace if t[2] > 0.05)
         assert first[0] > 0.95                                      # no inward->outward replay
 
     def test_shape_state_is_continuous_frame_to_frame(self):
         f = self.settle(VisualMode.LISTENING)
         prev = None
-        for mode in (VisualMode.SPEAKING, VisualMode.THINKING, VisualMode.LISTENING):
+        for mode in (VisualMode.SPEAKING, VisualMode.LOADING, VisualMode.LISTENING):
             for t in self.run(f, mode, 1.0):
                 if prev:
                     assert abs(t[2] - prev[2]) < 0.1 and abs(t[3] - prev[3]) < 0.1
@@ -125,12 +125,12 @@ class TestFader:
         amb, _ = f.layer_colors(0.0)
         assert all(abs(a - b) <= 3 for a, b in zip(amb, LISTENING_RGB))
         assert f.layer_colors(0.05, saturation=0.2)[0] == amb       # fixed hue
-        self.run(f, VisualMode.THINKING, 0.2)
+        self.run(f, VisualMode.LOADING, 0.2)
         mid, _ = f.layer_colors(0.0)
-        assert mid != amb and mid != THINKING_RGB
-        self.run(f, VisualMode.THINKING, 2.0)
+        assert mid != amb and mid != LOADING_RGB
+        self.run(f, VisualMode.LOADING, 2.0)
         amb, _ = f.layer_colors(0.0)
-        assert all(abs(a - b) <= 3 for a, b in zip(amb, THINKING_RGB))
+        assert all(abs(a - b) <= 3 for a, b in zip(amb, LOADING_RGB))
 
     def test_speaking_colour_follows_hue_and_saturation(self):
         f = StateFader()

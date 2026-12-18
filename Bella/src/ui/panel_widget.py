@@ -12,19 +12,16 @@ from endpoint_catalog import Catalog
 from pending_changes import PendingChanges
 from ripple_themes import THEMES
 from ui_settings import LIMITS, UiSettings
-from wave_math import LISTENING_RGB, THINKING_RGB, VisualMode
+from wave_math import LISTENING_RGB, LOADING_RGB, VisualMode
 
 PANEL_WIDTH = 340
 
 STATUS = {  # mode -> (label, colour)
-    VisualMode.IDLE: ("Starting up", "#8a90a6"),
+    VisualMode.LOADING: ("Loading", "#%02x%02x%02x" % LOADING_RGB),
+    VisualMode.IDLE: ("Idle", "#8a90a6"),
     VisualMode.LISTENING: ("Listening", "#%02x%02x%02x" % LISTENING_RGB),
-    VisualMode.THINKING: ("Thinking", "#%02x%02x%02x" % THINKING_RGB),
     VisualMode.SPEAKING: ("Speaking", "#ff5d73"),
 }
-
-# Dormant variant preserved from ribbon-work (deferred thinking-state decision):
-#     VisualMode.IDLE: ("Idle", "#%02x%02x%02x" % IDLE_RGB),   # amber, no THINKING entry
 
 QSS = """
 QFrame#panel { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #171925, stop:1 #12131b);
@@ -103,7 +100,7 @@ class PanelWidget(QFrame):
         collapse.clicked.connect(self.collapse_requested)
         head.addWidget(collapse)
         root.addLayout(head)
-        self.set_mode(VisualMode.IDLE)
+        self.set_mode(VisualMode.LOADING)
 
         # session: picks are session-only and apply after an engine restart
         root.addSpacing(10)

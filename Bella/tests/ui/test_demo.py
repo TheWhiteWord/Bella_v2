@@ -2,7 +2,8 @@
 import pytest
 from PySide6.QtWidgets import QApplication
 
-import ribbon_demo as demo
+import demo
+from ripple_themes import THEMES
 from wave_math import VisualMode
 
 
@@ -54,18 +55,38 @@ class TestControls:
     def test_speaking_sits_between_the_other_two(self, app):
         c = demo.DemoControls(mic_source=None)
         order = [m for m, _ in c.buttons()]
-        assert order.index(VisualMode.SPEAKING) == 1        # between listening and idle
-        assert order == [VisualMode.LISTENING, VisualMode.SPEAKING,
-                          VisualMode.IDLE]
+        assert order.index(VisualMode.SPEAKING) == 1
+        assert order == [VisualMode.LOADING, VisualMode.SPEAKING,
+                         VisualMode.LISTENING]
+
+    def test_every_theme_has_a_button(self, app):
+        c = demo.DemoControls(mic_source=None)
+        assert [k for k, _ in c.theme_buttons()] == list(THEMES)
 
     def test_selecting_a_mode_emits_and_highlights(self, app):
         c = demo.DemoControls(mic_source=None)
         caught = []
         c.mode_selected.connect(caught.append)
-        c.buttons()[2][1].click()      # Idle
-        assert caught[-1] is VisualMode.IDLE
+        c.buttons()[2][1].click()      # Listening
+        assert caught[-1] is VisualMode.LISTENING
         assert c.buttons()[2][1].isChecked()
         assert not c.buttons()[0][1].isChecked()
+
+    def test_selecting_a_theme_emits_and_highlights(self, app):
+        c = demo.DemoControls(mic_source=None)
+        caught = []
+        c.theme_selected.connect(caught.append)
+        c.theme_buttons()[1][1].click()
+        assert caught[-1] == list(THEMES)[1]
+        assert c.theme_buttons()[1][1].isChecked()
+        assert not c.theme_buttons()[0][1].isChecked()
+
+    def test_cycle_theme_wraps_around(self, app):
+        c = demo.DemoControls(mic_source=None, theme=list(THEMES)[-1])
+        caught = []
+        c.theme_selected.connect(caught.append)
+        c.cycle_theme()
+        assert caught[-1] == list(THEMES)[0]
 
     def test_manual_pick_stops_the_auto_cycle(self, app):
         c = demo.DemoControls(mic_source=None)

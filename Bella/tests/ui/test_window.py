@@ -13,10 +13,10 @@ import voice_visualizer as vv
 from audio_processor import AudioProcessor
 from bubble_widget import BubbleWidget
 from endpoint_catalog import Catalog
-from ripple_themes import THEMES
+from ripple_themes import THEMES, VoiceState, get_theme
 from ui_settings import UiSettings
 from voice_visualizer import VoiceVisualizerWindow
-from wave_math import VisualMode
+from wave_math import TURN_SILENCE_SECONDS, VisualMode
 
 
 @pytest.fixture(scope="session")
@@ -111,10 +111,10 @@ class TestBubble:
 
     def test_ambient_states_look_different_from_each_other_and_from_calm(self, app, theme):
         listening = snapshot(theme, VisualMode.LISTENING)
-        thinking = snapshot(theme, VisualMode.THINKING)
+        loading = snapshot(theme, VisualMode.LOADING)
         calm = snapshot(theme, VisualMode.IDLE)
-        assert changed_pixels(listening, thinking) > 20
-        assert changed_pixels(listening, calm) > 20 and changed_pixels(thinking, calm) > 20
+        assert changed_pixels(listening, loading) > 20
+        assert changed_pixels(listening, calm) > 20 and changed_pixels(loading, calm) > 20
 
     def test_frame_paint_is_cheap(self, app, theme):
         b = stepped(theme, VisualMode.SPEAKING, size=400)
@@ -131,22 +131,75 @@ class TestBubble:
 
 
 class TestBubbleColours:
-    def test_listening_is_teal_thinking_is_amber_speaking_is_rose(self, app):
+    def test_listening_is_teal_loading_is_amber_speaking_is_rose(self, app):
         r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.LISTENING))
         assert g > r and b > r * 0.9                              # teal
-        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.THINKING))
+        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.LOADING))
         assert r > b and r > g * 0.9                              # amber
         r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.SPEAKING, 1.0))
         assert r > g and r > b * 0.9                              # rose
 
     def test_mode_change_crossfades_over_frames(self, app):
         b = stepped()
-        b.set_mode(VisualMode.THINKING)
+        b.set_mode(VisualMode.LOADING)
         drive(b, 0.08)
-        assert 0.0 < b._fader.thinking < 0.95
+        assert 0.0 < b._fader.loading < 0.95
         drive(b, 0.9)
-        assert b._fader.thinking > 0.95
+        assert b._fader.loading > 0.95
         b.close()
+
+
+class TestRibbonPath:
+    """The ribbon theme's speaking look: the one-body morph, live in the
+    bubble widget (ported from ribbon-work)."""
+
+    def test_ambient_is_the_stone_drops_look(self):
+        ribbon, stone = get_theme("ribbon"), get_theme("stone_drops")
+        assert ribbon.ambient(0.3, 0.7, 1.0) == stone.ambient(0.3, 0.7, 1.0)
+        assert ribbon.ambient(0.3, 0.0, 1.0) == stone.ambient(0.3, 0.0, 1.0)
+        # the speaking layer is empty: the widget paints the body itself
+        assert ribbon.speaking(VoiceState(), 1.0) == []
+
+    def test_latch_stays_closed_outside_speaking(self, app):
+        b = stepped("ribbon", VisualMode.IDLE)
+        drive(b, 1.0, speech(1.0))
+        assert b._audio_extent == pytest.approx(0.0)
+        assert not b._turn_active
+        b.close()
+
+    def test_onset_expands_the_line_and_short_pauses_hold_it(self, app):
+        b = stepped("ribbon", VisualMode.SPEAKING)
+        drive(b, 0.5, speech(1.0))
+        assert b._audio_extent > 0.9                  # expanded on the onset
+        assert b._turn_active
+        drive(b, 0.5, lambda t: 0.0)                  # a short pause: the line holds
+        assert b._audio_extent > 0.9 and b._turn_active
+        b.close()
+
+    def test_long_silence_ends_the_turn_and_retracts(self, app):
+        b = stepped("ribbon", VisualMode.SPEAKING)
+        drive(b, 0.5, speech(1.0))
+        drive(b, TURN_SILENCE_SECONDS + 1.5, lambda t: 0.0)
+        assert not b._turn_active
+        assert b._audio_extent < 0.01                 # fully retracted
+        b.close()
+
+    def test_leaving_speaking_retracts(self, app):
+        b = stepped("ribbon", VisualMode.SPEAKING)
+        drive(b, 0.5, speech(1.0))
+        b.set_mode(VisualMode.IDLE)
+        drive(b, 1.0, lambda t: 0.0)
+        assert b._audio_extent < 0.01
+        b.close()
+
+    def test_body_renders_while_speaking(self, app):
+        b = stepped("ribbon", VisualMode.SPEAKING, size=200)
+        drive(b, 1.0, speech(1.0))
+        img = b.grab().toImage()
+        b.close()
+        # the extended line crosses the glass centre row with opaque ink
+        row = [img.pixelColor(x, 100).alpha() for x in range(40, 160, 4)]
+        assert max(row) > 200
 
 
 class TestThemes:
@@ -237,16 +290,42 @@ class TestWindow:
         monkeypatch.setenv("BELLA_TRACE_FILE", str(trace))
         w = make_window(trace=True)
         w.show()
-        trace.write_text(json.dumps({"kind": "state", "state": "THINKING"}) + "\n")
+        assert w.mode is VisualMode.LOADING          # boots into loading
+        trace.write_text(json.dumps({"kind": "state", "state": "WARMUP"}) + "\n")
         pump(app, 0.35)
-        assert w.mode is VisualMode.THINKING and w.bubble.mode is VisualMode.THINKING
+        assert w.mode is VisualMode.LOADING
+        with open(trace, "a") as f:
+            # the engine thinks too fast to visualize: rest while it thinks
+            f.write(json.dumps({"kind": "state", "state": "THINKING"}) + "\n")
+        pump(app, 0.35)
+        assert w.mode is VisualMode.IDLE
         with open(trace, "a") as f:
             f.write(json.dumps({"kind": "state", "state": "SPEAKING"}) + "\n")
         pump(app, 0.35)
         assert w.mode is VisualMode.SPEAKING
         trace.write_text("")                       # new engine run truncates the file
         pump(app, 0.35)
-        assert w.mode is VisualMode.IDLE
+        assert w.mode is VisualMode.LOADING         # warming up again
+        w.close()
+
+    def test_listening_state_waits_for_user_speech(self, app, tmp_path, monkeypatch):
+        """The LISTENING look is the 'I hear you' feedback: it comes on
+        only while the recorder's VAD says the user is speaking."""
+        trace = tmp_path / "trace.jsonl"
+        monkeypatch.setenv("BELLA_TRACE_FILE", str(trace))
+        w = make_window(trace=True)
+        w.show()
+        trace.write_text(json.dumps({"kind": "state", "state": "LISTENING"}) + "\n")
+        pump(app, 0.35)
+        assert w.mode is VisualMode.IDLE             # mic open, user silent: rest
+        with open(trace, "a") as f:
+            f.write(json.dumps({"kind": "user_speech", "active": True}) + "\n")
+        pump(app, 0.35)
+        assert w.mode is VisualMode.LISTENING        # the user is speaking
+        with open(trace, "a") as f:
+            f.write(json.dumps({"kind": "user_speech", "active": False}) + "\n")
+        pump(app, 0.35)
+        assert w.mode is VisualMode.IDLE             # and stops: back to rest
         w.close()
 
     def test_without_trace_loud_audio_means_speaking(self, app, tmp_path, monkeypatch):

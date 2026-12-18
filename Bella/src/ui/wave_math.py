@@ -30,11 +30,11 @@ import numpy as np
 
 RGB = Tuple[int, int, int]
 
-# Fixed hues for the two non-speaking states (the app fades to these).
+# Fixed hues for the non-speaking states (the app fades to these).
 LISTENING_RGB: RGB = (0x5E, 0xE0, 0xD0)  # teal
-IDLE_RGB: RGB = (0xF5, 0xB8, 0x4B)       # amber (idle: outward rings)
-THINKING_RGB: RGB = (0xF5, 0xB8, 0x4B)   # amber (main/0005 thinking layer;
-# same value as IDLE_RGB — the thinking-state question is deferred)
+IDLE_RGB: RGB = (0xF5, 0xB8, 0x4B)       # amber (ribbon-work idle: outward rings)
+LOADING_RGB: RGB = (0xF5, 0xB8, 0x4B)   # amber (boot/warmup; same value as
+# IDLE_RGB — the old patch-0005 thinking layer, repurposed as the loading look)
 # Speaking starts from this hue (coral) and drifts with the hue-speed setting.
 SPEAKING_BASE_HUE = 0.975
 SPEAKING_BASE_SAT = 0.64
@@ -103,17 +103,19 @@ LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 class VisualMode(enum.Enum):
     """What the bubble is showing."""
-    IDLE = "idle"
-    LISTENING = "listening"
-    THINKING = "thinking"
-    SPEAKING = "speaking"
+    IDLE = "idle"          # resting: mic open, nobody talking
+    LOADING = "loading"   # boot/warmup, until voice recording is ready
+    LISTENING = "listening"  # the user is speaking (gated on voice detection)
+    SPEAKING = "speaking"    # Bella is talking
 
 
 # Engine state names (tracer "state" events) -> visual mode.
+# THINKING maps to IDLE: the models answer too fast to visualize that
+# stage, so the bubble rests while the engine thinks.
 _STATE_TO_MODE = {
-    "WARMUP": VisualMode.IDLE,
+    "WARMUP": VisualMode.LOADING,
     "LISTENING": VisualMode.LISTENING,
-    "THINKING": VisualMode.THINKING,
+    "THINKING": VisualMode.IDLE,
     "SPEAKING": VisualMode.SPEAKING,
 }
 
@@ -134,11 +136,9 @@ def scale_intensity(raw: float, sensitivity: float = 2.0) -> float:
 
 
 
-# Dormant alternative mapping preserved from ribbon-work (THINKING -> IDLE;
-# the thinking-state decision is deferred — not used by mode_for_state).
-# Engine state names (tracer "state" events) -> visual mode.  THINKING maps
-# to IDLE: the model thinks too fast to capture, so the amber outward rings
-# are the idle look and there is no separate thinking state.
+# Dormant alternative mapping preserved from ribbon-work (kept for the
+# preserved ribbon test suite; not used by mode_for_state).  Differs from
+# the live mapping only in WARMUP -> IDLE (ribbon-work had no LOADING mode).
 RIBBON_STATE_TO_MODE = {
     "WARMUP": VisualMode.IDLE,
     "LISTENING": VisualMode.LISTENING,
@@ -433,30 +433,31 @@ def blend_rgb(colors: List[RGB], weights: List[float]) -> RGB:
 
 
 class StateFader:
-    """Crossfades the three states and drives the ambient ring motion.
+    """Crossfades the states and drives the ambient ring motion.
 
-    Three weights (``listening`` / ``thinking`` / ``speaking``, always summing
+    Three weights (``listening`` / ``loading`` / ``speaking``, always summing
     to 1) ease toward the target mode with a ~``fade_seconds`` fade.  The
-    *ambient* layer (listening + thinking) shows rings whose direction is
-    ``flow``: 0 = inward (listening), 1 = outward (thinking).  ``flow`` is
-    derived from the weights, so going listening <-> thinking makes the rings
+    *ambient* layer (listening + loading) shows rings whose direction is
+    ``flow``: 0 = inward (listening), 1 = outward (loading).  ``flow`` is
+    derived from the weights, so going listening <-> loading makes the rings
     slow to a hover and reverse while the colour slides teal <-> amber.  The
     *speaking* layer is driven by the voice (see :mod:`ripple_themes`).
+    IDLE counts as the (calm, silent) speaking layer.
     """
 
     def __init__(self, fade_seconds: float = FADE_SECONDS):
         self.tau = max(fade_seconds, 0.01) / 3.0
         self.speaking = 1.0       # IDLE counts as the (calm, silent) speaking layer
         self.listening = 0.0
-        self.thinking = 0.0
+        self.loading = 0.0
         self.mode = VisualMode.IDLE
         self.phase = 0.0          # accumulated ambient ring phase (ring periods)
         self._flow = 0.0
 
     @property
     def ambient(self) -> float:
-        """Combined weight of the listening + thinking ring layer."""
-        return self.listening + self.thinking
+        """Combined weight of the listening + loading ring layer."""
+        return self.listening + self.loading
 
     @property
     def flow(self) -> float:
@@ -468,12 +469,12 @@ class StateFader:
         k = 1.0 - math.exp(-dt / self.tau)
         t_speak = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
         t_listen = 1.0 if mode is VisualMode.LISTENING else 0.0
-        t_think = 1.0 if mode is VisualMode.THINKING else 0.0
+        t_load = 1.0 if mode is VisualMode.LOADING else 0.0
         self.speaking += (t_speak - self.speaking) * k
         self.listening += (t_listen - self.listening) * k
-        self.thinking += (t_think - self.thinking) * k
+        self.loading += (t_load - self.loading) * k
         if self.ambient > 1e-3:           # otherwise hold the last direction
-            self._flow = self.thinking / self.ambient
+            self._flow = self.loading / self.ambient
         self.phase += (2.0 * self._flow - 1.0) * dt / RING_PERIOD
 
     # ---- colour -----------------------------------------------------------
@@ -485,7 +486,7 @@ class StateFader:
         the speaking colour follows ``hue`` and ``saturation``.
         """
         s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
-        ambient = blend_rgb([LISTENING_RGB, THINKING_RGB], [self.listening, self.thinking])
+        ambient = blend_rgb([LISTENING_RGB, LOADING_RGB], [self.listening, self.loading])
         return ambient, hsv_rgb(SPEAKING_BASE_HUE + hue, s)
 
     def colors(self, hue: float, saturation: float = 1.0,
@@ -494,9 +495,9 @@ class StateFader:
         s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
         speak_main = hsv_rgb(SPEAKING_BASE_HUE + hue, s)
         speak_end = hsv_rgb(SPEAKING_BASE_HUE + hue - hue_offset, s)
-        weights = [self.speaking, self.listening, self.thinking]
-        main = blend_rgb([speak_main, LISTENING_RGB, THINKING_RGB], weights)
-        end = blend_rgb([speak_end, LISTENING_RGB, THINKING_RGB], weights)
+        weights = [self.speaking, self.listening, self.loading]
+        main = blend_rgb([speak_main, LISTENING_RGB, LOADING_RGB], weights)
+        end = blend_rgb([speak_end, LISTENING_RGB, LOADING_RGB], weights)
         return main, end
 
 

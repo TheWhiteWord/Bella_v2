@@ -70,3 +70,51 @@ Approved mockups: bubble states, expanded panel, context menu.
 
 ## Try it
 `make ui-demo` cycles all states with a synthetic voice (no engine needed).
+
+---
+
+# Modes & themes rework (dev/ui-modes-themes, 2026-12-19, user-settled)
+
+## Modes (was: IDLE / LISTENING / THINKING / SPEAKING)
+- **LOADING** (renamed from THINKING, same amber outward rings): shown from
+  the first frame at boot and through engine WARMUP, until the mic is ready
+  (first LISTENING state). Engine restart (trace truncation) returns to it.
+- **THINKING visual retired**: the engine still emits the THINKING trace
+  event (the trace panel uses it), but the bubble rests (IDLE) while the
+  models think — they answer too fast to visualize the stage.
+- **LISTENING gated on the user's voice**: the look is the "I hear you"
+  feedback and comes on only while the user speaks. The signal is a new
+  `user_speech` trace event emitted by the recorder's existing WebRTC VAD
+  (`buffered_recorder.py`): on at speech detection (after its debounce),
+  off after 0.5 s continuous silence (`USER_SPEECH_RELEASE_S`), and on
+  resets. The UI reads it via `TraceTail.user_speaking`; engine LISTENING
+  + user silent maps to IDLE (the resting look, unchanged for now).
+- Resting look refinements (what shows while nobody talks) deferred by
+  user decision — "one thing at a time".
+
+## Themes (now five)
+- The four concentric themes keep their per-theme LOADING (old thinking)
+  and LISTENING looks.
+- **Ribbon** (5th, `ripple_themes.Ribbon`): stone-drops rings for
+  LOADING/LISTENING/rest; the one-body drop<->stream morph for SPEAKING,
+  ported from ribbon-work into the live `BubbleWidget` (envelope history,
+  turn-hold latch, eased expand over EXPAND_SECONDS, ploop retract at
+  RETRACT_RATE=4.0/s — same base speed as ribbon-work's RETRACT_SECONDS).
+  The dormant `RibbonBubbleWidget` duplicate was removed; `RibbonFader`
+  stays preserved in wave_math.py for the deferred rings-gather-into-point
+  transition choreography (a later refinement pass with previews).
+
+## Demo (`make ui-demo` -> demo.py)
+- Ribbon-work's assessment bench is the template: theme buttons (one per
+  theme, key `t` cycles), mode buttons Loading/Speaking/Listening
+  (speaking in the middle; keys 1/2/3), auto-cycle, mic checkbox.
+- With the mic on, LISTENING and SPEAKING are gated to the user's voice
+  (speak -> armed mode on; 0.6 s silence -> rest) — the user mocks both
+  sides. Loading is static. Without a mic: manual modes + synthetic voice.
+
+## Known edge cases (deferred)
+- Barge-in promoted turns: the recorder's monitor mode does not emit
+  `user_speech`, so during a promoted turn the gate shows rest even while
+  the user speaks. `interrupt.detect` covers barge-in itself.
+- Ribbon theme transitions are StateFader crossfades + the latch morph;
+  the rings-gather-into-point choreography is not wired yet.

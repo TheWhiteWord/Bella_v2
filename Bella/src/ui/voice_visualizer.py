@@ -74,7 +74,7 @@ class VoiceVisualizerWindow(QWidget):
         if size:
             self.settings = replace(self.settings, size=size).clamped()
         self._persist = persist
-        self._mode = VisualMode.IDLE
+        self._mode = VisualMode.LOADING   # boot: warming up until the mic is ready
         self._panel_open = False
         self._have_trace_state = False
         self._last_voice_t = time.monotonic()   # no-trace turn hold
@@ -151,15 +151,16 @@ class VoiceVisualizerWindow(QWidget):
         self.bubble.set_intensity(intensity)
         # No trace (BELLA_TRACE=0): fall back to "loud audio means speaking".
         if self._tail is not None and not self._have_trace_state:
-            if intensity > 0.03 and self._mode is VisualMode.IDLE:
+            if intensity > 0.03 and self._mode in (VisualMode.IDLE, VisualMode.LOADING):
                 self.bubble.set_mode(VisualMode.SPEAKING)
             elif intensity <= 0.03 and self.bubble.mode is VisualMode.SPEAKING:
                 self.bubble.set_mode(VisualMode.IDLE)
 
     # Dormant variant preserved from ribbon-work (not called): the no-trace
     # fallback with the ribbon's turn hold — short pauses keep the line, only
-    # a long silence (TURN_SILENCE_SECONDS) ends the turn.  Deferred until the
-    # ribbon theme integration.
+    # a long silence (TURN_SILENCE_SECONDS) ends the turn.  Superseded by the
+    # turn latch now living in the bubble widget's ribbon path; kept for
+    # reference.
     # def set_voice_intensity(self, intensity: float) -> None:
     #     self.bubble.set_intensity(intensity)
     #     if self._tail is not None and not self._have_trace_state:
@@ -181,10 +182,14 @@ class VoiceVisualizerWindow(QWidget):
         if self._tail.state is None:
             if self._have_trace_state:       # trace was reset by a new engine run
                 self._have_trace_state = False
-                self.set_mode(VisualMode.IDLE)
+                self.set_mode(VisualMode.LOADING)   # the engine is warming up again
             return
         self._have_trace_state = True
         mode = mode_for_state(self._tail.state)
+        if mode is VisualMode.LISTENING and not self._tail.user_speaking:
+            # Mic open but the user is silent: rest, not listening.  The
+            # LISTENING look is the "I hear you" feedback while they speak.
+            mode = VisualMode.IDLE
         if mode is not self._mode or mode is not self.bubble.mode:
             self.set_mode(mode)
 

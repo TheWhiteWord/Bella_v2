@@ -22,6 +22,11 @@ import subprocess
 
 from .tracer import tracer
 
+# Continuous silence after which the "user is speaking" trace signal
+# releases (the UI gates its LISTENING look on these events).  Word gaps
+# are shorter; the EOU candidate pacing starts at 0.4 s.
+USER_SPEECH_RELEASE_S = 0.5
+
 
 def _normalize_int16(audio):
     """Zero-mean, peak-scaled int16 — the clip-save normalization."""
@@ -60,6 +65,7 @@ class BufferedRecorder:
         self.should_stop = False
         self.is_recording = False
         self.voice_detected = False
+        self._user_speech_emitted = False   # last user_speech trace value
         self.last_debug_time = time.time()
         self.debug_interval = 0.5
         
@@ -127,6 +133,7 @@ class BufferedRecorder:
         self.is_recording = True
         self.should_stop = False
         self.voice_detected = False
+        self._emit_user_speech(False)
         self.recording_buffer = []
         self.valid_frame_count = 0
         self.silence_start_time = None
@@ -209,6 +216,17 @@ class BufferedRecorder:
                 # Trigger stop which handles saving
                 await self.stop_recording()
 
+    def _emit_user_speech(self, active: bool) -> None:
+        """Trace the VAD speech signal for the UI (only on change).
+
+        The visualizer gates its LISTENING look on these events: they fire
+        when the recorder's own VAD detects speech (after its debounce) and
+        release after USER_SPEECH_RELEASE_S of continuous silence.
+        """
+        if active != self._user_speech_emitted:
+            self._user_speech_emitted = active
+            tracer.event("user_speech", active=active)
+
     def _process_audio_chunk(self, audio_bytes):
         """Process a chunk of audio data with WebRTC VAD."""
         if len(audio_bytes) == 0:
@@ -266,6 +284,7 @@ class BufferedRecorder:
             if self.valid_frame_count >= (max(self.min_valid_frames, 10)):
                 if not self.voice_detected:
                     self.voice_detected = True
+                    self._emit_user_speech(True)
                     if self.debug_mode:
                         print("\nVoice detected!")
                 
@@ -284,6 +303,8 @@ class BufferedRecorder:
                     self._eou_polls_done = 0
 
                 silence = time.time() - self.silence_start_time
+                if silence >= USER_SPEECH_RELEASE_S:
+                    self._emit_user_speech(False)
                 if self._eou_decider_active():
                     # Raise a candidate at the first 0.4 s of silence
                     # and every further 0.4 s while the decider holds;
@@ -312,6 +333,7 @@ class BufferedRecorder:
         self.monitor_mode = True
         self.should_stop = False
         self.voice_detected = False
+        self._emit_user_speech(False)
         self.valid_frame_count = 0
         self.silence_start_time = None
         self.speech_start_idx = None
@@ -497,6 +519,7 @@ class BufferedRecorder:
             return None
             
         self.is_recording = False # Prevent re-entry
+        self._emit_user_speech(False)
         
         try:
             # Cancel the processing task if it's running (and if we're not inside it)
@@ -613,6 +636,7 @@ class BufferedRecorder:
         """Reset state variables."""
         self.is_recording = False
         self.voice_detected = False
+        self._emit_user_speech(False)
         self.valid_frame_count = 0
         self.silence_start_time = None
         self.should_stop = False

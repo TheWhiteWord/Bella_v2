@@ -77,6 +77,29 @@ def test_truncation_resets_state(tmp_path):
     assert tail.state == "WARMUP"
 
 
+def test_tracks_user_speech(tmp_path):
+    p = tmp_path / "t.jsonl"
+    tail = TraceTail(str(p))
+    assert tail.user_speaking is False
+    write(p, {"kind": "user_speech", "active": True})
+    tail.poll()
+    assert tail.user_speaking is True
+    write(p, {"kind": "user_speech", "active": False})
+    tail.poll()
+    assert tail.user_speaking is False
+
+
+def test_truncation_resets_user_speech(tmp_path):
+    p = tmp_path / "t.jsonl"
+    tail = TraceTail(str(p))
+    write(p, {"kind": "user_speech", "active": True}, {"kind": "state", "state": "LISTENING"})
+    tail.poll()
+    assert tail.user_speaking is True
+    write(p, mode="w")
+    tail.poll()
+    assert tail.user_speaking is False and tail.state is None
+
+
 def test_default_path_honours_env(monkeypatch, tmp_path):
     monkeypatch.setenv("BELLA_TRACE_FILE", str(tmp_path / "x.jsonl"))
     assert TraceTail().path == str(tmp_path / "x.jsonl")

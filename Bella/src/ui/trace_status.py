@@ -34,11 +34,17 @@ def parse_trace_line(line: bytes | str) -> Optional[dict]:
 
 
 class TraceTail:
-    """Incrementally read new trace events and remember the latest state."""
+    """Incrementally read new trace events and remember the latest state.
+
+    ``state`` is the latest engine pipeline state (WARMUP/LISTENING/
+    THINKING/SPEAKING); ``user_speaking`` tracks the recorder's VAD
+    ``user_speech`` events (True while the user's voice is detected).
+    """
 
     def __init__(self, path: Optional[str] = None):
         self.path = path or trace_path()
         self.state: Optional[str] = None
+        self.user_speaking: bool = False
         self._pos = 0
         self._partial = b""
 
@@ -52,6 +58,7 @@ class TraceTail:
             self._pos = 0
             self._partial = b""
             self.state = None
+            self.user_speaking = False
         if size == self._pos:
             return []
         try:
@@ -71,4 +78,6 @@ class TraceTail:
             events.append(event)
             if event.get("kind") == "state" and isinstance(event.get("state"), str):
                 self.state = event["state"]
+            elif event.get("kind") == "user_speech":
+                self.user_speaking = bool(event.get("active", False))
         return events

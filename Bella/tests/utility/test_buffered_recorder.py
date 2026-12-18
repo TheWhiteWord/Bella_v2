@@ -74,3 +74,42 @@ def test_silence_timeout_from_env(monkeypatch):
     assert BufferedRecorder().silence_timeout == 0.8
     monkeypatch.delenv("BELLA_TURN_SILENCE")
     assert BufferedRecorder().silence_timeout == 1.5
+
+
+def test_user_speech_events_follow_the_vad(tmp_path, monkeypatch):
+    """The UI gates its LISTENING look on these events: on when the VAD
+    detects speech (after its debounce), off after USER_SPEECH_RELEASE_S
+    of continuous silence, and silent on resets that change nothing."""
+    from src.utility.buffered_recorder import USER_SPEECH_RELEASE_S
+
+    monkeypatch.setenv("BELLA_TRACE", "1")
+    monkeypatch.setenv("BELLA_TRACE_FILE", str(tmp_path / "trace.jsonl"))
+    tracer_module.tracer.path = str(tmp_path / "trace.jsonl")
+    tracer_module.tracer.enabled = True
+
+    recorder = BufferedRecorder()
+    recorder.vad = FakeVad([True] * 12 + [False] * 30)
+    recorder.is_recording = True
+    frame = np.full(480, 300, dtype=np.int16).tobytes()
+
+    def user_events():
+        events = [json.loads(l) for l in open(tracer_module.tracer.path)]
+        return [e["active"] for e in events if e["kind"] == "user_speech"]
+
+    for _ in range(12):
+        recorder._process_audio_chunk(frame)
+    assert recorder.voice_detected
+    assert user_events() == [True]           # one activation, at the debounce
+
+    # silence below the release threshold: nothing yet
+    recorder._process_audio_chunk(frame)
+    assert user_events() == [True]
+
+    # push the silence clock past the release threshold: the signal drops
+    recorder.silence_start_time -= USER_SPEECH_RELEASE_S + 0.1
+    recorder._process_audio_chunk(frame)
+    assert user_events() == [True, False]
+
+    # resets that change nothing emit nothing extra
+    recorder.reset_state()
+    assert user_events() == [True, False]

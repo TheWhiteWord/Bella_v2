@@ -37,8 +37,9 @@ def check_valid(shapes):
 
 
 class TestRegistry:
-    def test_four_themes_with_stone_drops_as_default(self):
-        assert list(THEMES) == ["stone_drops", "radial_timeline", "dot_field", "spectrum_pond"]
+    def test_five_themes_with_stone_drops_as_default(self):
+        assert list(THEMES) == ["stone_drops", "radial_timeline", "dot_field",
+                                "spectrum_pond", "ribbon"]
         assert DEFAULT_THEME == "stone_drops" == next(iter(THEMES))
 
     def test_every_theme_is_described(self):
@@ -154,6 +155,11 @@ class TestEveryTheme:
         assert shapes and all(s.speak == 0.0 for s in shapes)
 
     def test_speaking_layer_uses_the_speaking_colour(self, key):
+        if key == "ribbon":
+            # the ribbon's speaking look is the widget-painted one-body
+            # morph, not primitives — its speaking layer is empty by design
+            assert get_theme(key).speaking(one_syllable(0.8), 1.0) == []
+            return
         voice = one_syllable(0.8)
         shapes = get_theme(key).primitives(0.0, 0.0, 0.0, voice, 1.0)
         assert shapes and all(s.speak == 1.0 for s in shapes)
