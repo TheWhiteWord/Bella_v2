@@ -160,93 +160,64 @@ class TestRibbonCentre:
         assert beyond[0] == pytest.approx(0.0)
 
 
-class TestCoreLens:
-    """The dot->line lens (reference: mocks/Circle-to-Line Morph Animation.gif):
-    a COMPACT mass — the circle stays round and shrinks as it feeds the
-    line, stretching elastically only late at the edges (user-settled)."""
+class TestBody:
+    """The one body (user-settled model): a single element with two rest
+    forms — the drop (circle) and the stream (line).  Pipes approach from
+    both sides, the drop deforms slightly (necks form), the deformation
+    freezes, and the flow drains the drop while the stream extends."""
 
-    def test_circle_at_rest(self):
+    S = 0.0035   # stream half-thickness used in these tests
+
+    def test_drop_is_a_circle_at_rest(self):
         u = np.linspace(-1, 1, 51)
-        assert wm.core_lens_exponents(0.0) == (pytest.approx(2.0), pytest.approx(0.5))
-        prof = wm.core_lens_profile(0.0, u)
-        assert np.allclose(prof, np.sqrt(np.clip(1 - u * u, 0, 1)))   # ellipse
-        assert wm.core_lens_height(0.0) == pytest.approx(wm.DOT_HALF)
-        assert wm.core_lens_half_width(0.0) == pytest.approx(wm.DOT_HALF)  # round
+        h = wm.body_profile(0.0, u, self.S, wm.DOT_HALF)
+        # (h - s) / (DOT_HALF - s) is the unit circle profile
+        prof = (h - self.S) / (wm.DOT_HALF - self.S)
+        assert np.allclose(prof, np.sqrt(np.clip(1 - u * u, 0, 1)), atol=1e-9)
+        assert h[len(u) // 2] == pytest.approx(wm.DOT_HALF)
 
-    def test_exponents_are_monotone_and_reach_their_targets(self):
-        ps, qs = [], []
-        for e in np.linspace(0, 1, 11):
-            p, q = wm.core_lens_exponents(e)
-            ps.append(p)
-            qs.append(q)
-        assert all(a <= b for a, b in zip(ps, ps[1:]))   # fuller central mass
-        assert all(a <= b for a, b in zip(qs, qs[1:]))   # sharper tips
-        assert ps[-1] == pytest.approx(wm.LENS_P1)
-        assert qs[-1] == pytest.approx(wm.LENS_Q1)
-        assert wm.core_lens_exponents(-1.0) == wm.core_lens_exponents(0.0)
-        assert wm.core_lens_exponents(2.0) == wm.core_lens_exponents(1.0)
+    def test_deformation_phase_holds_the_drop_full(self):
+        """Until the drain starts, the drop keeps its full radius."""
+        for e in (0.1, 0.2, wm.BODY_DRAIN_AT):
+            assert wm.body_drop_radius(e, self.S) == pytest.approx(wm.DOT_HALF)
 
-    def test_exponents_stay_near_circle_values_early(self):
-        """Late-acting schedules: the silhouette is still ~a circle at
-        e=0.3; the warp only bites near full reach."""
-        p, q = wm.core_lens_exponents(0.3)
-        assert p < 2.5 and q < 0.7
-        p, q = wm.core_lens_exponents(0.9)
-        assert p > 4.0 and q > 1.0
+    def test_neck_eases_then_freezes(self):
+        """The deformation eases from the circle to the neck shape over
+        the deformation phase, then stops changing."""
+        assert wm.body_neck_exponents(0.0) == (pytest.approx(2.0), pytest.approx(0.5))
+        p_mid, q_mid = wm.body_neck_exponents(wm.BODY_DRAIN_AT / 2)
+        assert 2.0 < p_mid < wm.BODY_NECK_P
+        assert 0.5 < q_mid < wm.BODY_NECK_Q
+        for e in (wm.BODY_DRAIN_AT, 0.7, 1.0):
+            assert wm.body_neck_exponents(e) == (pytest.approx(wm.BODY_NECK_P),
+                                                 pytest.approx(wm.BODY_NECK_Q))
 
-    def test_height_shrinks_steadily_as_the_line_pulls(self):
-        hs = [wm.core_lens_height(e) for e in np.linspace(0, 1, 11)]
-        assert all(a >= b for a, b in zip(hs, hs[1:]))          # monotone
-        assert hs[2] > 0.7 * wm.DOT_HALF                        # holds early
-        assert hs[5] < 0.5 * wm.DOT_HALF                        # mass given away mid-morph
-        assert wm.core_lens_height(1.0) == pytest.approx(wm.LINE_HALF)
+    def test_drain_empties_the_drop(self):
+        """Past the drain point the drop shrinks monotonically to the
+        stream thickness — fully drained at full extension."""
+        rs = [wm.body_drop_radius(e, self.S) for e in np.linspace(0, 1, 21)]
+        assert all(a >= b for a, b in zip(rs, rs[1:]))          # monotone
+        assert rs[7] == pytest.approx(wm.DOT_HALF)              # still full at the threshold (e=0.35)
+        assert rs[-1] == pytest.approx(self.S)                   # drained at full extension
+        assert wm.body_drop_radius(2.0, self.S) == pytest.approx(self.S)   # clamped
+        assert wm.body_drop_radius(-1.0, self.S) == pytest.approx(wm.DOT_HALF)
 
-    def test_the_lens_stays_compact_and_round_early(self):
-        """The lens has its OWN width, decoupled from the line's reach:
-        round (width ~= height) and small through the early morph, never
-        smeared along the wave."""
-        for e in (0.1, 0.2, 0.3):
-            w, h = wm.core_lens_half_width(e), wm.core_lens_height(e)
-            assert 0.8 < w / h < 1.25                   # still round
-            assert w < 0.5 * wm.ribbon_half_width(e)     # compact vs the line
-        assert wm.core_lens_half_width(1.0) == pytest.approx(wm.LENS_W_MAX)
-
-    def test_the_stretch_is_late_and_elastic(self):
-        """Width barely grows early, then stretches near full reach."""
-        ws = [wm.core_lens_half_width(e) for e in np.linspace(0, 1, 11)]
-        assert ws[3] < 1.2 * wm.DOT_HALF                # barely wider at e=0.3
-        assert ws[-1] > 3 * wm.DOT_HALF                 # stretched at full reach
-        assert all(a <= b + 1e-12 for a, b in zip(ws[5:], ws[6:]))  # grows late
-
-    def test_tips_become_pointed(self):
+    def test_stream_and_drop_are_one_outline(self):
+        """At the sides the body is exactly the stream thickness; in the
+        middle it rises to the drop — one continuous profile."""
         u = np.linspace(-1, 1, 51)
-        # q >= 1 gives a finite/zero slope at the tips (pointed), q < 1 a
-        # vertical tangent (blunt); q crosses 1 during the morph
-        _, q_mid = wm.core_lens_exponents(0.5)
-        _, q_end = wm.core_lens_exponents(1.0)
-        assert q_mid < 1.0 < q_end
-        mid = wm.core_lens_profile(0.5, u)
-        end = wm.core_lens_profile(1.0, u)
-        assert mid[0] == pytest.approx(0.0) and end[0] == pytest.approx(0.0)
-        # near the tip the late profile hugs the axis (needle), the early
-        # one stands tall (blunt ellipse tip)
-        assert end[3] < mid[3]
+        half_w = wm.DOT_HALF + (0.43 - wm.DOT_HALF) * 0.6
+        h = wm.body_profile(0.6, u, self.S, half_w)
+        assert h[0] == pytest.approx(self.S)                     # stream at the tips
+        assert h[-1] == pytest.approx(self.S)
+        assert h[len(u) // 2] > self.S                          # drop in the middle
+        assert np.all(h >= self.S - 1e-12)                      # never thinner than the stream
 
-    def test_central_mass_stays_rounded(self):
-        """p >= 2 keeps a zero slope at the centre: the bulge never
-        develops a cusp, it stays rounded while the ends taper."""
+    def test_full_extension_is_pure_stream(self):
+        """Drained drop + full reach: the body is a uniform stream."""
         u = np.linspace(-1, 1, 51)
-        for e in (0.0, 0.5, 1.0):
-            prof = wm.core_lens_profile(e, u)
-            mid = len(u) // 2
-            assert prof[mid] == pytest.approx(1.0)               # full height at centre
-            assert prof[mid - 1] > prof[mid - 2] > prof[mid - 3]  # smooth rounded top
-
-    def test_clamped(self):
-        assert wm.core_lens_height(-1.0) == pytest.approx(wm.DOT_HALF)
-        assert wm.core_lens_height(2.0) == pytest.approx(wm.LINE_HALF)
-        u = np.array([-2.0, 0.0, 2.0])
-        assert np.all(wm.core_lens_profile(0.7, u) >= 0.0)
+        h = wm.body_profile(1.0, u, self.S, 0.43)
+        assert np.allclose(h, self.S)
 
 
 class TestRipples:

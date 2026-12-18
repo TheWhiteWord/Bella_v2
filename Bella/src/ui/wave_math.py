@@ -46,25 +46,18 @@ TURN_SILENCE_SECONDS = 2.0   # silence that ends a speaking turn: the line
                              # the wave) and contracts after this
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
 LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diameter units)
-# The dot->line lens is a COMPACT mass at the centre, decoupled from the
-# line's reach (user-settled: "the circle shrinking as the line pulls, a
-# bit elastic" — not a circle smearing into a long oval along the wave).
-# Height and the circle term of the width share the (1-e)^LENS_SHRINK
-# schedule, so the lens stays round and shrinks as it feeds the line; the
-# width's e^LENS_W_EXP term adds the elastic stretch only late, at the
-# edges where the line pulls out.
-LENS_SHRINK = 1.5            # how fast the circle gives its mass to the line
-LENS_W_MAX = 0.09            # late stretch: max extra half-width (diameter units)
-LENS_W_EXP = 2.5             # late-acting: the stretch only bites near full reach
-# Lens profile h(u) = (1 - |u|^p)^q, u in -1..1 (parametric morph family:
-# p shapes the central mass, q the tips).  The schedules are late-acting
-# (e^LENS_SHAPE_EXP), so the silhouette stays a circle (p=2, q=0.5) through
-# the early morph and only warps at the edges near full reach.
-LENS_SHAPE_EXP = 2.0
-LENS_P0 = 2.0
-LENS_P1 = 5.0
-LENS_Q0 = 0.5
-LENS_Q1 = 1.2
+# The ONE body (user-settled model): a single element with two rest
+# forms — the drop (circle) and the stream (line).  The line is the
+# drop's own material: two straight pipes approach from both sides,
+# water starts flowing into them (the drop deforms slightly at the
+# contact points — necks form), then the deformation FREEZES and the
+# flow drains the drop — the stream extends while the drop shrinks,
+# coupled — until the drop is fully drained at full extension and only
+# the stream (the line) remains.  Retract runs the same idea back.
+BODY_DRAIN_AT = 0.35         # extent where the deformation freezes and the drain starts
+BODY_DRAIN_EXP = 1.2         # drain curve
+BODY_NECK_P = 3.0            # frozen neck exponents (reached at BODY_DRAIN_AT)
+BODY_NECK_Q = 1.5
 LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 
@@ -171,48 +164,38 @@ def ribbon_half_thickness(intensity: float) -> float:
     return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
 
 
-def core_lens_height(e: float) -> float:
-    """Central half-height of the dot->line lens (diameter units).
-
-    DOT_HALF at rest, LINE_HALF (the line's own thickness) at full
-    reach, shrinking steadily as the circle feeds its mass to the line.
-    """
+def body_drop_radius(e: float, s: float) -> float:
+    """Radius of the drop at line extent ``e`` (diameter units):
+    DOT_HALF while the deformation phase runs, then draining to the
+    stream thickness ``s`` as the flow empties it — fully drained at
+    full extension."""
     e = min(max(e, 0.0), 1.0)
-    return LINE_HALF + (DOT_HALF - LINE_HALF) * (1.0 - e) ** LENS_SHRINK
+    if e <= BODY_DRAIN_AT:
+        return DOT_HALF
+    k = ((e - BODY_DRAIN_AT) / (1.0 - BODY_DRAIN_AT)) ** BODY_DRAIN_EXP
+    return DOT_HALF + (s - DOT_HALF) * k
 
 
-def core_lens_half_width(e: float) -> float:
-    """Half-width of the lens (diameter units) — its OWN compact reach,
-    decoupled from the line's.  Starts as the circle's radius (round at
-    rest), shrinks with the mass, then stretches elastically late.
-    """
+def body_neck_exponents(e: float) -> tuple[float, float]:
+    """``(p, q)`` of the drop profile: eases from the circle (2, 0.5)
+    to the frozen neck shape over the deformation phase, then stays
+    frozen — the deformation stops when the drain starts."""
     e = min(max(e, 0.0), 1.0)
-    return (DOT_HALF * (1.0 - e) ** LENS_SHRINK
-            + LENS_W_MAX * e ** LENS_W_EXP)
+    k = min(e / BODY_DRAIN_AT, 1.0)
+    return (2.0 + (BODY_NECK_P - 2.0) * k, 0.5 + (BODY_NECK_Q - 0.5) * k)
 
 
-def core_lens_exponents(e: float) -> tuple[float, float]:
-    """``(p, q)`` of the lens profile at reach ``e``.
-
-    Late-acting schedules: the silhouette stays a circle (p=2, q=0.5)
-    through the early morph; p climbs to ``LENS_P1`` (a fuller central
-    mass) and q to ``LENS_Q1`` (pointed tips) only near full reach, so
-    the warp happens at the edges where the line pulls out.
-    """
-    e = min(max(e, 0.0), 1.0)
-    k = e ** LENS_SHAPE_EXP
-    p = LENS_P0 + (LENS_P1 - LENS_P0) * k
-    q = LENS_Q0 + (LENS_Q1 - LENS_Q0) * k
-    return p, q
-
-
-def core_lens_profile(e: float, u: np.ndarray) -> np.ndarray:
-    """Relative half-height of the lens at normalised positions u (-1..1):
-    ``(1 - |u|^p)^q`` with the reach-dependent exponents.  At rest this
-    is an ellipse (a circle, since height == half-width); late it keeps
-    a rounded central mass while the extremities taper to points."""
-    p, q = core_lens_exponents(e)
-    return np.power(np.clip(1.0 - np.power(np.abs(u), p), 0.0, 1.0), q)
+def body_profile(e: float, u: np.ndarray, s: float, half_w: float) -> np.ndarray:
+    """Per-point half-thickness of the one body at normalised positions
+    ``u`` (-1..1 across the reach): the stream thickness ``s`` at the
+    sides, the drop's arc in the middle, joined by the neck.
+    ``half_w`` is the reach half-width (diameter units)."""
+    r = body_drop_radius(e, s)
+    u_drop = min(r / half_w, 1.0) if half_w > 1e-9 else 1.0
+    p, q = body_neck_exponents(e)
+    v = np.minimum(np.abs(u) / max(u_drop, 1e-9), 1.0)
+    drop = np.power(np.clip(1.0 - np.power(v, p), 0.0, 1.0), q)
+    return s + (r - s) * drop
 
 
 def smoothstep(x: float) -> float:

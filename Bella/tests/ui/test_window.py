@@ -56,11 +56,8 @@ def render(app, mode, intensity=0.0, seconds=1.0):
 
 
 def pin_reach(b, ext):
-    """Pin the wave reach for a pixel grab: line and lens together.  In live
-    dynamics the lens lags the line (LENS_LAG_RATE), so a test that pins the
-    reach must pin both or the grab shows a stale lens."""
+    """Pin the wave reach (the one body shares it) for a pixel grab."""
     b._audio_extent = ext
-    b._lens_extent = ext
 
 
 class TestBubble:
@@ -532,25 +529,6 @@ class TestAudioExtent:
             self.settle(b, 1.0)
             assert b._audio_extent == pytest.approx(1.0)
 
-    def test_the_lens_lags_the_line(self, app):
-        """On expand the line leads the mass (the pull look); on retract the
-        mass stays wider than the stub, so the line hides inside it."""
-        b = BubbleWidget(UiSettings(size=200))
-        b.set_mode(VisualMode.SPEAKING)
-        b.set_intensity(0.0)
-        self.settle(b, 2.0)
-        b.set_intensity(1.0)                # loud jump: expand
-        for _ in range(3):
-            b._advance(1 / 30)
-        assert b._lens_extent < b._audio_extent     # line leads on expand
-        self.settle(b, 1.5)                 # settled loud
-        b.set_intensity(0.0)                # silence: retract
-        b._extent_level = 0.0
-        b._turn_active = False              # end of turn: the latch releases
-        b._advance(1 / 30)
-        assert b._lens_extent > b._audio_extent     # mass wider than the stub
-        b.close()
-
     def test_rendered_silence_is_the_dot_voice_is_the_wave(self, app):
         def bright_columns(img):
             arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
@@ -635,7 +613,7 @@ class TestDotVolume:
         pin_reach(b, 0.0)
         full = b.grab().toImage()
         full = full.convertToFormat(full.Format.Format_RGBA8888)
-        pin_reach(b, 0.15)          # still visible, mid-stretch
+        pin_reach(b, 0.8)           # mid-drain: smaller drop, same ink
         half = b.grab().toImage()
         half = half.convertToFormat(half.Format.Format_RGBA8888)
         b.close()
@@ -707,19 +685,18 @@ class TestLineLensSeam:
 
 
 class TestLensRidesLine:
-    """With the lens lagging the line there is still ONE wave: the lens
-    band is centred on the line's curve, so no column shows two separate
-    lit bands (before, the lens drew its own smaller wave — two lines)."""
+    """One body, one wave: the drop is part of the same outline as the
+    stream, so no column shows two separate lit bands (before, the lens
+    drew its own smaller wave — two lines)."""
 
-    def test_no_second_wave_while_the_lens_lags(self, app):
+    def test_no_second_wave_while_the_drop_is_out(self, app):
         b = BubbleWidget(UiSettings(size=200))
         b.show()
         b.set_mode(VisualMode.SPEAKING)
         b._target_intensity = b._intensity = 1.0
         for _ in range(45):
             b._advance(1 / 30)          # settled loud: a full sine
-        b._audio_extent = 1.0
-        b._lens_extent = 0.5            # lagging: mass at half reach
+        pin_reach(b, 0.65)              # mid-drain: drop visible on the stream
         img = b.grab().toImage()
         img = img.convertToFormat(img.Format.Format_RGBA8888)
         b.close()
