@@ -17,7 +17,7 @@ import asyncio
 import threading
 from typing import Optional, Callable, Dict, List, Union, Tuple
 from queue import Queue, Empty
-from PyQt5.QtCore import QObject, pyqtSignal, QTimer
+from PySide6.QtCore import QObject, Signal, QTimer
 
 class AudioProcessor(QObject):
     """
@@ -26,7 +26,7 @@ class AudioProcessor(QObject):
     """
     
     # Signal emitted when audio intensity changes
-    intensity_updated = pyqtSignal(float)
+    intensity_updated = Signal(float)
     
     def __init__(self, 
                  smoothing_factor: float = 0.3, 
@@ -234,7 +234,7 @@ class BellaAudioIntegration:
 # Example usage (would be integrated with your voice assistant system)
 if __name__ == "__main__":
     import sys
-    from PyQt5.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
     
     # Create app for Qt signals
     app = QApplication(sys.argv)
@@ -277,4 +277,4 @@ if __name__ == "__main__":
     
     # Exit after 1 second to see final intensity values
     QTimer.singleShot(1000, app.quit)
-    sys.exit(app.exec_())
+    sys.exit(app.exec())

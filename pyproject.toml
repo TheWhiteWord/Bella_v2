@@ -10,9 +10,7 @@ dependencies = [
     "numpy>=2.2.4",
     "webrtcvad>=2.0.10",
     "setuptools<70",  # webrtcvad imports pkg_resources at runtime (removed in newer setuptools)
-    "PyQt5>=5.15.11",
-    "Pillow>=11.0.0",
-    "matplotlib>=3.10.0",
+    "PySide6>=6.8",
     # remote inference clients
     "httpx>=0.28.1",
     "openai>=2.24.0",
@@ -31,12 +29,18 @@ dev = [
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
 ]
+# Offline helper utilities only (not used by the running app):
+# wave_frame_generator.py (legacy art pipeline) and voice_intensity_meter.py.
+tools = [
+    "Pillow>=11.0.0",
+    "matplotlib>=3.10.0",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["Bella/tests"]
 # Make the Bella project directory importable (src package) without sys.path
 # hacks; tests/inference holds the shared mock endpoint library.
-pythonpath = ["Bella", "Bella/tests/inference"]
+pythonpath = ["Bella", "Bella/src/ui", "Bella/tests/inference"]
 asyncio_mode = "strict"
 asyncio_default_fixture_loop_scope = "function"
 # Live tests need a running inference endpoint, so they are deselected by

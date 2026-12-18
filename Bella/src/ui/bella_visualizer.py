@@ -11,9 +11,6 @@ Usage:
 Options:
     --size SIZE           Set the size (diameter) of the visualizer in pixels
     --position X,Y        Position the visualizer at specific screen coordinates
-    --always-on-top       Keep the visualizer on top of other windows (default)
-    --frames-dir DIR      Directory containing wave frame images
-    --no-simulation       Disable audio simulation and use real audio input
 """
 
 import sys
@@ -47,234 +44,70 @@ def fix_cuda_paths():
 fix_cuda_paths()
 
 import argparse
-import asyncio
-import threading
 
-from PyQt5.QtWidgets import QApplication
-from PyQt5.QtCore import pyqtSignal, QObject
+from PySide6.QtWidgets import QApplication
 
-# Import visualizer components
-from voice_visualizer import VoiceVisualizerWindow, DEFAULT_SIZE, DEFAULT_POSITION
-from audio_processor import AudioProcessor, BellaAudioIntegration
+from audio_monitor import detect_monitor_source
+from audio_processor import AudioProcessor
 from system_audio_listener import SystemAudioListener
-
-# Set default paths
-DEFAULT_FRAMES_DIR = os.path.join(os.path.dirname(__file__), "wave_frames")
-
-class AsyncHelper(QObject):
-    """Helper class to run asyncio methods from a Qt application"""
-    
-    finished = pyqtSignal(object)
-    
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self.loop = asyncio.new_event_loop()
-        self.thread = threading.Thread(target=self._run_loop, daemon=True)
-        self.thread.start()
-    
-    def _run_loop(self):
-        """Run the asyncio event loop in a separate thread"""
-        asyncio.set_event_loop(self.loop)
-        self.loop.run_forever()
-    
-    def run_coroutine(self, coro, callback=None):
-        """
-        Run a coroutine in the asyncio event loop
-        
-        Args:
-            coro: Coroutine to run
-            callback: Optional callback to call with the result
-        """
-        future = asyncio.run_coroutine_threadsafe(coro, self.loop)
-        
-        if callback:
-            future.add_done_callback(
-                lambda fut: self.finished.emit((callback, fut.result()))
-            )
-        
-        return future
-    
-    def stop(self):
-        """Stop the asyncio event loop"""
-        self.loop.call_soon_threadsafe(self.loop.stop)
-        self.thread.join(timeout=1.0)
+from voice_visualizer import DEFAULT_POSITION, DEFAULT_SIZE, VoiceVisualizerWindow
 
 
 class BellaVisualizer:
-    """
-    Main class that integrates the voice visualizer with Bella's audio system
-    """
-    
-    def __init__(self, frames_dir=DEFAULT_FRAMES_DIR,
-                 size=DEFAULT_SIZE, position=DEFAULT_POSITION):
-        """
-        Initialize the Bella Visualizer integration
-        
-        Args:
-            frames_dir: Directory containing wave frame images
-            size: Size (diameter) of the visualizer window
-            position: Position (x, y) of the visualizer window
-        """
-        self.frames_dir = frames_dir
-        self.size = size
-        self.position = position
-        
-        # Create application
+    """Wires Bella's output audio (monitor source) to the bubble window."""
+
+    def __init__(self, size=None, position=DEFAULT_POSITION):
         self.app = QApplication(sys.argv)
-        
-        # Create async helper
-        self.async_helper = AsyncHelper()
-        self.async_helper.finished.connect(self._handle_async_result)
-        
-        # Create audio processor
         self.audio_processor = AudioProcessor(smoothing_factor=0.3)
-        self.audio_integration = None # Not using BellaAudioIntegration for system audio
+        self.system_audio_listener = None
+        self.visualizer = VoiceVisualizerWindow(size=size, position=position)
+        self.audio_processor.intensity_updated.connect(self.visualizer.set_voice_intensity)
 
-        # Determine monitor source
-        monitor_source = os.environ.get("BELLA_MONITOR_SOURCE", None)
-        if not monitor_source or monitor_source == "auto":
-            # Try to auto-detect
-            try:
-                import subprocess
-                
-                # Check for explicit sink from environment variable (passed from main.py)
-                target_sink = os.environ.get("BELLA_SINK")
-                if not target_sink:
-                    # Fallback to default sink
-                    target_sink = subprocess.check_output(["pactl", "get-default-sink"]).decode().strip()
-                
-                out = subprocess.check_output(["pactl", "list", "short", "sources"]).decode()
-                
-                # Try to find the monitor source for the target sink
-                matching_monitor = None
-                for line in out.splitlines():
-                    parts = line.split()
-                    if len(parts) >= 2:
-                        name = parts[1]
-                        if target_sink in name and ".monitor" in name:
-                            matching_monitor = name
-                            break
-                
-                if matching_monitor:
-                    monitor_source = matching_monitor
-                    print(f"[Visualizer] Found monitor for sink '{target_sink}': {monitor_source}")
-                else:
-                    # Generic fallback: pick the first available monitor
-                    lines = [l for l in out.splitlines() if ".monitor" in l]
-                    if lines:
-                        monitor_source = lines[0].split()[1]
-                        print(f"[Visualizer] Sink '{target_sink}' monitor not found, falling back to: {monitor_source}")
-                    else:
-                        monitor_source = None
-                        print("[Visualizer] No monitor sources found.")
-            except Exception as e:
-                print(f"[Visualizer] Auto-detection error: {e}")
-                monitor_source = None
-
-        # Create visualizer window
-        self.visualizer = VoiceVisualizerWindow(
-            frames_dir=frames_dir,
-            size=size,
-            position=position
-        )
-
-        # Create system audio listener if monitor source is available
+        monitor_source = detect_monitor_source()
         if monitor_source:
-            # Use AudioProcessor for thread-safe intensity updates
-            self.audio_processor.intensity_updated.connect(
-                lambda intensity: self.visualizer.set_voice_intensity(intensity)
-            )
-
             self.system_audio_listener = SystemAudioListener(
                 monitor_source=monitor_source,
                 sample_rate=48000,
                 chunk_size=1024,
-                callback=self.audio_processor.add_audio_chunk
+                callback=self.audio_processor.add_audio_chunk,
             )
         else:
             print("[Visualizer] WARNING: No monitor source available. Animation will be idle.")
 
-        # Start components if using real audio
-        if self.audio_processor:
-            self.audio_processor.start()
-            print("[Visualizer] Audio processor started.")
+    def show(self):
+        self.visualizer.show()
 
+    def run(self):
+        self.audio_processor.start()
+        print("[Visualizer] Audio processor started.")
         if self.system_audio_listener:
             self.system_audio_listener.start()
             print("[Visualizer] System audio listener started.")
-    
-    def _handle_async_result(self, result):
-        """Handle results from async operations"""
-        callback, data = result
-        callback(data)
-    
-    def _on_audio_system_connected(self, success):
-        """Handle connection to Bella's audio system"""
-        if success:
-            print("Successfully connected to Bella's audio system")
-        else:
-            print("Failed to connect to Bella's audio system, falling back to simulation")
-            # Enable simulation mode
-            self.visualizer.audio_simulator.set_speaking(True)
-    
-    def show(self):
-        """Show the visualizer window"""
-        self.visualizer.show()
-    
-    def run(self):
-        """Run the application event loop"""
-        exit_code = self.app.exec_()
-
-        # Clean up
-        if self.audio_processor:
+        try:
+            return self.app.exec()
+        finally:
             self.audio_processor.stop()
-
-        if self.audio_integration:
-            self.audio_integration.disconnect()
-
-        if self.system_audio_listener:
-            self.system_audio_listener.stop()
-            print("[Visualizer] System audio listener stopped.")
-
-        self.async_helper.stop()
-
-        return exit_code
+            if self.system_audio_listener:
+                self.system_audio_listener.stop()
+                print("[Visualizer] System audio listener stopped.")
 
 
 def parse_args():
-    """Parse command line arguments"""
     parser = argparse.ArgumentParser(description="Bella Voice Visualizer")
-    parser.add_argument("--size", type=int, default=DEFAULT_SIZE,
-                        help=f"Size of the visualizer in pixels (default: {DEFAULT_SIZE})")
-    parser.add_argument("--position", type=str, default=f"{DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]}",
-                        help=f"Position of the visualizer as X,Y (default: {DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]})")
-    parser.add_argument("--always-on-top", action="store_true", default=True,
-                        help="Keep the visualizer on top of other windows")
-    parser.add_argument("--frames-dir", type=str, default=DEFAULT_FRAMES_DIR,
-                        help="Directory containing wave frame images")
+    parser.add_argument("--size", type=int, default=None,
+                        help=f"Bubble size in pixels (default: saved setting, else {DEFAULT_SIZE})")
+    parser.add_argument("--position", type=str,
+                        default=f"{DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]}",
+                        help="Initial position X,Y (ignored by some Wayland compositors)")
     return parser.parse_args()
 
 
 def main():
-    """Main entry point for the Bella Visualizer"""
-    # Parse command line arguments
     args = parse_args()
-    
-    # Parse position
-    position = tuple(map(int, args.position.split(',')))
-    
-    # Create and run visualizer
-    bella_visualizer = BellaVisualizer(
-        frames_dir=args.frames_dir,
-        size=args.size,
-        position=position
-    )
-    
-    # Show the visualizer window
-    bella_visualizer.show()
-    
-    # Run the application
-    return bella_visualizer.run()
+    position = tuple(map(int, args.position.split(",")))
+    viz = BellaVisualizer(size=args.size, position=position)
+    viz.show()
+    return viz.run()
 
 
 if __name__ == "__main__":

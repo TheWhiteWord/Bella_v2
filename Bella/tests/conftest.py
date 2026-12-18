@@ -3,8 +3,6 @@
 Import path setup lives in pyproject.toml ([tool.pytest.ini_options]
 pythonpath), so no sys.path manipulation is needed here.
 
-The files under tests/ui are manual GUI smoke scripts (they open floating
-windows and play audio); they are excluded from automated collection.
+The tests under tests/ui run headless (QT_QPA_PLATFORM=offscreen, set in
+tests/ui/conftest.py) and need no display, audio device or endpoint.
 """
-
-collect_ignore = ["ui"]

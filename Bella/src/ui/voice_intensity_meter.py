@@ -227,7 +227,7 @@ def main():
     # If using simulation, create simulated audio
     if args.simulate:
         import threading
-        from PyQt5.QtCore import QCoreApplication, QTimer
+        from PySide6.QtCore import QCoreApplication, QTimer
         
         # Create Qt application for signals
         app = QCoreApplication([])
@@ -244,7 +244,7 @@ def main():
             
             # Run for a limited time
             QTimer.singleShot(120000, app.quit)  # 2 minutes
-            app.exec_()
+            app.exec()
         
         # Start simulation thread
         threading.Thread(target=audio_simulation, daemon=True).start()

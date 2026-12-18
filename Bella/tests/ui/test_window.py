@@ -1,0 +1,229 @@
+"""Headless Qt tests for the bubble, panel and window."""
+import json
+import os
+import signal
+import time
+
+import numpy as np
+import pytest
+from PySide6.QtWidgets import QApplication
+
+import voice_visualizer as vv
+from audio_processor import AudioProcessor
+from bubble_widget import BubbleWidget
+from endpoint_catalog import Catalog
+from ui_settings import UiSettings
+from voice_visualizer import VoiceVisualizerWindow
+from wave_math import VisualMode
+
+
+@pytest.fixture(scope="session")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def pump(app, seconds):
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.005)
+
+
+def make_window(**kw):
+    kw.setdefault("trace", False)
+    kw.setdefault("load_catalog", False)
+    kw.setdefault("persist", False)
+    return VoiceVisualizerWindow(**kw)
+
+
+def mean_rgb(img):
+    """Average colour of the visible (alpha-weighted) pixels of a QImage."""
+    img = img.convertToFormat(img.Format.Format_RGBA8888)
+    arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(img.height(), img.width(), 4)
+    a = arr[..., 3].astype(float)
+    return tuple((arr[..., i] * a).sum() / a.sum() for i in range(3))
+
+
+def render(app, mode, intensity=0.0, seconds=1.0):
+    b = BubbleWidget(UiSettings(size=200))
+    b.show()
+    b.set_mode(mode)
+    b._target_intensity = b._intensity = intensity
+    pump(app, seconds)
+    img = b.grab().toImage()
+    b.close()
+    return img
+
+
+class TestBubble:
+    def test_renders_every_mode_with_visible_pixels(self, app):
+        for mode in VisualMode:
+            img = render(app, mode, 0.5, seconds=0.3)
+            assert img.width() == 200 and img.height() == 200
+            assert img.pixelColor(100, 100).alpha() > 0          # sphere is drawn
+            assert img.pixelColor(0, 0).alpha() == 0              # corners stay transparent
+
+    def test_listening_is_teal_and_thinking_is_amber(self, app):
+        r, g, b = mean_rgb(render(app, VisualMode.LISTENING))
+        assert g > r and b > r * 0.9                              # teal: green/blue over red
+        r, g, b = mean_rgb(render(app, VisualMode.THINKING))
+        assert r > b and r > g * 0.9                              # amber: red/yellow over blue
+        r, g, b = mean_rgb(render(app, VisualMode.SPEAKING, 0.6))
+        assert r > g and r > b                                    # coral
+
+    def test_louder_voice_draws_more_ribbon(self, app):
+        quiet = render(app, VisualMode.SPEAKING, 0.05, seconds=0.2)
+        loud = render(app, VisualMode.SPEAKING, 0.95, seconds=0.2)
+
+        def lit_rows(img):
+            rows = 0
+            for y in range(40, 160):
+                px = [img.pixelColor(x, y) for x in range(20, 180, 2)]
+                if any(c.red() > 150 and c.green() < 140 for c in px):
+                    rows += 1
+            return rows
+        assert lit_rows(loud) > lit_rows(quiet) + 20
+
+    def test_mode_change_crossfades_over_frames(self, app):
+        b = BubbleWidget(UiSettings())
+        b.show()
+        b.set_mode(VisualMode.THINKING)
+        pump(app, 0.08)
+        assert 0.0 < b._fader.outward < 0.95
+        pump(app, 0.8)
+        assert b._fader.outward > 0.95
+        b.close()
+
+    def test_frame_paint_is_cheap(self, app):
+        b = BubbleWidget(UiSettings(size=400))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b._intensity = 0.8
+        b.grab()  # warm the sphere cache
+        n = 60
+        t0 = time.perf_counter()
+        for _ in range(n):
+            b.grab()
+        per_frame_ms = (time.perf_counter() - t0) / n * 1000
+        b.close()
+        assert per_frame_ms < 25, f"{per_frame_ms:.1f} ms per frame at 400px"
+
+
+class TestWindow:
+    def test_panel_slides_open_and_closed(self, app):
+        w = make_window(settings=UiSettings(size=200))
+        w.show()
+        pump(app, 0.1)
+        closed_width = w.width()
+        assert closed_width == 200 and not w.panel_open
+        w.toggle_panel()
+        pump(app, 0.5)
+        assert w.panel_open and w.width() == 200 + 8 + vv.PANEL_WIDTH
+        w.toggle_panel()
+        pump(app, 0.5)
+        assert not w.panel_open and w.width() == closed_width
+        w.close()
+
+    def test_slider_changes_reach_bubble_and_window(self, app):
+        w = make_window()
+        w.show()
+        slider, _ = w.panel._rows["size"]
+        slider.setValue(300)
+        pump(app, 0.1)
+        assert w.settings.size == 300 and w.bubble.width() == 300
+        slider, _ = w.panel._rows["opacity"]
+        slider.setValue(50)
+        assert w.settings.opacity == pytest.approx(0.5)
+        assert w.windowOpacity() == pytest.approx(0.5, abs=0.02)
+        w.close()
+
+    def test_always_on_top_toggle(self, app):
+        w = make_window(settings=UiSettings(always_on_top=True))
+        w.show()
+        assert w.windowFlags() & vv.Qt.WindowType.WindowStaysOnTopHint
+        w.panel._top.setChecked(False)
+        assert not (w.windowFlags() & vv.Qt.WindowType.WindowStaysOnTopHint)
+        assert w.isVisible()
+        w.close()
+
+    def test_settings_are_persisted(self, app, tmp_path, monkeypatch):
+        path = tmp_path / "ui.json"
+        monkeypatch.setenv("BELLA_UI_SETTINGS", str(path))
+        w = make_window(persist=True, settings=UiSettings())
+        w.show()
+        w.panel._rows["size"][0].setValue(250)
+        pump(app, vv.SAVE_DEBOUNCE_MS / 1000 + 0.3)
+        assert json.loads(path.read_text())["size"] == 250
+        w.close()
+
+    def test_trace_file_drives_mode(self, app, tmp_path, monkeypatch):
+        trace = tmp_path / "trace.jsonl"
+        monkeypatch.setenv("BELLA_TRACE_FILE", str(trace))
+        w = make_window(trace=True)
+        w.show()
+        trace.write_text(json.dumps({"kind": "state", "state": "THINKING"}) + "\n")
+        pump(app, 0.35)
+        assert w.mode is VisualMode.THINKING and w.bubble.mode is VisualMode.THINKING
+        with open(trace, "a") as f:
+            f.write(json.dumps({"kind": "state", "state": "SPEAKING"}) + "\n")
+        pump(app, 0.35)
+        assert w.mode is VisualMode.SPEAKING
+        trace.write_text("")                       # new engine run truncates the file
+        pump(app, 0.35)
+        assert w.mode is VisualMode.IDLE
+        w.close()
+
+    def test_without_trace_loud_audio_means_speaking(self, app, tmp_path, monkeypatch):
+        monkeypatch.setenv("BELLA_TRACE_FILE", str(tmp_path / "absent.jsonl"))
+        w = make_window(trace=True)
+        w.show()
+        w.set_voice_intensity(0.6)
+        assert w.bubble.mode is VisualMode.SPEAKING
+        w.set_voice_intensity(0.0)
+        assert w.bubble.mode is VisualMode.IDLE
+        w.close()
+
+    def test_catalog_populates_pickers_and_keeps_current(self, app):
+        w = make_window()
+        w.panel.set_catalog(Catalog(chat_model="b", chat_models=["a", "c"], tts_voice="v1",
+                                    voices=["v1", "v2"], base_url="http://h:1/v1", reachable=True))
+        items = [w.panel._model.itemText(i) for i in range(w.panel._model.count())]
+        assert items == ["b", "a", "c"] and w.panel._model.currentText() == "b"
+        assert w.panel._voice.currentText() == "v1"
+        assert not w.panel._model.isEnabled()      # live switching is a later phase
+        w.panel.set_catalog(Catalog())             # endpoint down: no crash
+        w.close()
+
+
+class TestExit:
+    def test_does_not_signal_an_unrelated_parent(self, app, monkeypatch):
+        sent = []
+        monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
+        monkeypatch.setattr(vv, "_is_engine_process", lambda pid: False)
+        w = make_window()
+        w.show()
+        w.exit_all()
+        assert sent == []
+
+    def test_signals_the_engine_parent(self, app, monkeypatch):
+        sent = []
+        monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
+        monkeypatch.setattr(os, "getppid", lambda: 4242)
+        monkeypatch.setattr(vv, "_is_engine_process", lambda pid: pid == 4242)
+        w = make_window()
+        w.show()
+        w.exit_all()
+        assert sent == [(4242, signal.SIGTERM)]
+        assert not w.isVisible()
+
+
+class TestAudioProcessor:
+    def test_emits_intensity_for_loud_audio(self, app):
+        proc = AudioProcessor(smoothing_factor=0.0, update_interval_ms=10)
+        got = []
+        proc.intensity_updated.connect(got.append)
+        proc.start()
+        proc.add_audio_chunk((0.3 * np.sin(np.linspace(0, 100, 2048))).astype(np.float32))
+        pump(app, 0.15)
+        proc.stop()
+        assert got and max(got) > 0.5
