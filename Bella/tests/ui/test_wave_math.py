@@ -64,30 +64,69 @@ class TestRibbon:
 
 class TestRipples:
     def test_rings_are_valid(self):
-        for outward in (True, False):
-            for t in np.linspace(0, 5, 40):
-                for r in ripple_rings(t, outward):
+        for flow in (0.0, 0.3, 0.5, 1.0):
+            for phase in np.linspace(-3, 3, 60):
+                for r in ripple_rings(phase, flow):
                     assert 0.0 < r.radius <= 1.0
                     assert 0.0 <= r.alpha <= 1.0
                     assert r.width > 0
 
-    def test_thinking_expands_listening_contracts(self):
-        for outward in (True, False):
-            before = sorted(r.radius for r in ripple_rings(0.20, outward))
-            after = sorted(r.radius for r in ripple_rings(0.25, outward))
-            moved = [b - a for a, b in zip(before, after)]
-            ok = [m for m in moved if abs(m) <= 0.3]   # ignore the ring that wrapped
-            assert len(ok) >= len(moved) - 1 and ok
-            assert all(m > 0 for m in ok) if outward else all(m < 0 for m in ok)
+    def test_outward_rings_grow_with_phase_inward_rings_shrink(self):
+        """Phase advances for thinking and recedes for listening (see StateFader)."""
+        def moved(flow, d_phase):
+            a = [r.radius for r in ripple_rings(0.20, flow)]
+            b = [r.radius for r in ripple_rings(0.20 + d_phase, flow)]
+            deltas = [y - x for x, y in zip(a, b)]       # same ring, before vs after
+            return [m for m in deltas if abs(m) < 0.3]   # ignore the ring that wrapped
+        assert all(m > 0 for m in moved(1.0, +0.03))     # thinking: expands
+        assert all(m < 0 for m in moved(0.0, -0.03))     # listening: contracts
 
-    def test_period_repeats(self):
-        a = ripple_rings(0.3, True, period=1.6)
-        b = ripple_rings(0.3 + 1.6, True, period=1.6)
+    def test_wrap_around_is_invisible_at_every_flow(self):
+        for flow in (0.0, 0.4, 1.0):
+            near_zero = ripple_rings(0.0, flow, count=1)[0]       # u == 0
+            near_one = ripple_rings(0.999999, flow, count=1)[0]   # u -> 1
+            assert near_zero.alpha < 0.01 and near_one.alpha < 0.01
+
+    def test_ring_shape_is_continuous_in_flow(self):
+        """Blending inward -> outward must not jump (that is the smooth reversal)."""
+        prev = ripple_rings(0.37, 0.0)
+        for flow in np.linspace(0.02, 1.0, 50):
+            cur = ripple_rings(0.37, flow)
+            for a, b in zip(prev, cur):
+                assert abs(a.radius - b.radius) < 0.05
+                assert abs(a.alpha - b.alpha) < 0.05
+            prev = cur
+
+    def test_phase_is_periodic(self):
+        a = ripple_rings(0.3, 0.7)
+        b = ripple_rings(1.3, 0.7)
         assert [round(r.radius, 6) for r in a] == [round(r.radius, 6) for r in b]
 
     def test_rings_are_staggered(self):
-        radii = [r.radius for r in ripple_rings(0.4, True, count=5)]
+        radii = [r.radius for r in ripple_rings(0.4, 1.0, count=5)]
         assert len(set(round(x, 3) for x in radii)) == 5
+
+
+class TestRibbonExtent:
+    def test_zero_extent_is_a_round_point(self):
+        x, up, lo = ribbon_edges(0.0, 0.0, wm.ribbon_half_thickness(0.0), extent=0.0)
+        half_w = (x[-1] - x[0]) / 2
+        half_h = (lo[len(lo) // 2] - up[len(up) // 2]) / 2
+        assert half_w == pytest.approx(wm.DOT_HALF)
+        assert half_h == pytest.approx(0.024, abs=0.002)      # ~ a circle, same size as the core dot
+        assert (x[0] + x[-1]) / 2 == pytest.approx(0.5)
+
+    def test_full_extent_matches_the_original_ribbon(self):
+        x, up, lo = ribbon_edges(0.3, 0.5, 0.024)
+        assert x[0] == pytest.approx(0.07) and x[-1] == pytest.approx(0.93)
+
+    def test_extent_grows_monotonically_and_stays_centred(self):
+        widths = []
+        for e in np.linspace(0, 1, 11):
+            x, _, _ = ribbon_edges(0.0, 0.0, 0.02, extent=e)
+            widths.append(x[-1] - x[0])
+            assert (x[0] + x[-1]) / 2 == pytest.approx(0.5)
+        assert all(b > a for a, b in zip(widths, widths[1:]))
 
 
 class TestFader:
@@ -142,3 +181,110 @@ class TestFader:
         f.update(0.05, VisualMode.LISTENING)
         mid = f.colors(0.0)[0]
         assert mid != start and mid != LISTENING_RGB
+
+
+class TestMorph:
+    """The shape choreography: rings <-> point <-> ribbon, and inward <-> outward."""
+
+    def settle(self, mode, seconds=3.0):
+        f = StateFader()
+        for _ in range(int(seconds * 60)):
+            f.update(1 / 60, mode)
+        return f
+
+    def run(self, f, mode, seconds, dt=1 / 60):
+        trace = []
+        for _ in range(int(round(seconds / dt))):
+            f.update(dt, mode)
+            trace.append((f.ring_scale, f.ribbon_extent, f.flow, f.phase))
+        return trace
+
+    def test_resting_shapes(self):
+        f = self.settle(VisualMode.SPEAKING)
+        assert (f.ring_scale, f.ribbon_extent) == (0.0, 1.0)
+        f = self.settle(VisualMode.LISTENING)
+        assert (f.ring_scale, f.ribbon_extent, f.flow) == (1.0, 0.0, 0.0)
+        f = self.settle(VisualMode.THINKING)
+        assert (f.ring_scale, f.ribbon_extent, f.flow) == (1.0, 0.0, 1.0)
+
+    def test_rings_to_ribbon_goes_through_the_point(self):
+        f = self.settle(VisualMode.LISTENING)
+        trace = self.run(f, VisualMode.SPEAKING, 1.0)
+        # rings gather completely BEFORE the ribbon starts to grow
+        first_ribbon = next(i for i, t in enumerate(trace) if t[1] > 0.0)
+        assert trace[first_ribbon - 1][0] <= 0.02
+        assert all(t[0] >= trace[first_ribbon][0] for t in trace[:first_ribbon])
+        # there is a moment with neither rings nor ribbon: just the point
+        assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
+        # the whole morph takes about GATHER + EXPAND
+        done = next(i for i, t in enumerate(trace) if t[1] >= 0.999) / 60
+        assert wm.GATHER_SECONDS < done < wm.GATHER_SECONDS + wm.EXPAND_SECONDS + 0.1
+
+    def test_ribbon_to_rings_goes_through_the_point(self):
+        f = self.settle(VisualMode.SPEAKING)
+        trace = self.run(f, VisualMode.THINKING, 1.0)
+        first_ring = next(i for i, t in enumerate(trace) if t[0] > 0.0)
+        assert trace[first_ring - 1][1] <= 0.02          # ribbon fully retracted first
+        assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
+        assert trace[-1][:2] == (1.0, 0.0)
+
+    def test_never_rings_and_ribbon_at_full_size_together(self):
+        for start, end in ((VisualMode.LISTENING, VisualMode.SPEAKING),
+                           (VisualMode.SPEAKING, VisualMode.THINKING)):
+            f = self.settle(start)
+            for ring, rib, *_ in self.run(f, end, 1.2):
+                assert ring <= 0.05 or rib <= 0.05
+
+    def test_shape_changes_are_continuous_frame_to_frame(self):
+        f = self.settle(VisualMode.LISTENING)
+        prev = None
+        modes = [(VisualMode.SPEAKING, 1.0), (VisualMode.THINKING, 1.0),
+                 (VisualMode.LISTENING, 1.0), (VisualMode.THINKING, 0.5)]
+        for mode, secs in modes:
+            for t in self.run(f, mode, secs):
+                if prev:
+                    assert abs(t[0] - prev[0]) < 0.1 and abs(t[1] - prev[1]) < 0.1   # smoothstep peaks at ~0.083/frame
+                    if t[0] > 0.02 and prev[0] > 0.02:      # flow may snap only while rings are hidden
+                        assert abs(t[2] - prev[2]) < 0.06
+                prev = t
+
+    def test_interrupting_a_morph_reverses_it_without_a_jump(self):
+        f = self.settle(VisualMode.LISTENING)
+        self.run(f, VisualMode.SPEAKING, 0.15)           # rings half gathered
+        mid = f.ring_scale
+        assert 0.1 < mid < 0.9
+        self.run(f, VisualMode.LISTENING, 1 / 60)
+        assert abs(f.ring_scale - mid) < 0.1
+        self.run(f, VisualMode.LISTENING, 1.0)
+        assert f.ring_scale == 1.0 and f.ribbon_extent == 0.0
+
+    def test_listening_to_thinking_keeps_rings_and_reverses_smoothly(self):
+        f = self.settle(VisualMode.LISTENING)
+        trace = self.run(f, VisualMode.THINKING, 1.2)
+        assert all(t[0] == 1.0 and t[1] == 0.0 for t in trace)     # rings never collapse
+        flows = [t[2] for t in trace]
+        assert all(b >= a for a, b in zip(flows, flows[1:])) and flows[-1] == 1.0
+        phases = [t[3] for t in trace]
+        velocity = [b - a for a, b in zip(phases, phases[1:])]
+        assert velocity[0] < 0 < velocity[-1]            # inward at first, outward at the end
+        assert min(abs(v) for v in velocity) < 0.1 * abs(velocity[0])   # passes through a hover
+        # no instantaneous reversal: velocity changes sign smoothly
+        assert max(abs(b - a) for a, b in zip(velocity, velocity[1:])) < 0.2 * abs(velocity[0])
+
+    def test_hidden_rings_snap_to_the_new_direction(self):
+        """Speaking -> thinking must not play an inward-to-outward reversal."""
+        f = self.settle(VisualMode.LISTENING)
+        self.run(f, VisualMode.SPEAKING, 1.0)
+        trace = self.run(f, VisualMode.THINKING, 1.0)
+        emerged = [t for t in trace if t[0] > 0.05]
+        assert emerged and all(t[2] == 1.0 for t in emerged)
+
+    def test_phase_moves_inward_for_listening_outward_for_thinking(self):
+        f = self.settle(VisualMode.LISTENING)
+        p0 = f.phase
+        self.run(f, VisualMode.LISTENING, 0.5)
+        assert f.phase < p0
+        f = self.settle(VisualMode.THINKING)
+        p0 = f.phase
+        self.run(f, VisualMode.THINKING, 0.5)
+        assert f.phase > p0

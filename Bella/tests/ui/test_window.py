@@ -109,6 +109,52 @@ class TestBubble:
         assert per_frame_ms < 25, f"{per_frame_ms:.1f} ms per frame at 400px"
 
 
+class TestMorphRendering:
+    def render_at(self, from_mode, to_mode, seconds):
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b._timer.stop()                       # step time by hand: fully deterministic
+        b.set_mode(from_mode)
+        b._target_intensity = b._intensity = 0.6 if from_mode is VisualMode.SPEAKING else 0.0
+        for _ in range(180):
+            b._advance(1 / 60)
+        b.set_mode(to_mode)
+        b._target_intensity = b._intensity = 0.6 if to_mode is VisualMode.SPEAKING else 0.0
+        for _ in range(int(seconds * 60)):
+            b._advance(1 / 60)
+        img = b.grab().toImage()
+        b.close()
+        return img
+
+    def lit_pixels(self, img):
+        """Count bright pixels well inside the glass (the animated shape, not the outer ring)."""
+        n = 0
+        for y in range(25, 175, 2):
+            for x in range(25, 175, 2):
+                if (x - 100) ** 2 + (y - 100) ** 2 > 75 ** 2:
+                    continue
+                c = img.pixelColor(x, y)
+                if max(c.red(), c.green(), c.blue()) > 110:
+                    n += 1
+        return n
+
+    def test_midway_is_just_a_point_between_rings_and_ribbon(self, app):
+        rings = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.LISTENING, 0.0))
+        point = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.SPEAKING, 0.32))
+        wave = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.SPEAKING, 1.2))
+        assert 10 < point < 0.1 * rings        # a dot: no rings, no ribbon yet
+        assert point < 0.1 * wave
+
+    def test_point_sits_at_the_centre(self, app):
+        img = self.render_at(VisualMode.SPEAKING, VisualMode.THINKING, 0.4)
+        assert max(img.pixelColor(100, 100).red(), img.pixelColor(100, 100).green()) > 150
+
+    def test_stepping_is_deterministic(self, app):
+        a = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
+        b = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
+        assert a == b
+
+
 class TestWindow:
     def test_panel_slides_open_and_closed(self, app):
         w = make_window(settings=UiSettings(size=200))

@@ -15,7 +15,19 @@ Approved mockups: bubble states, expanded panel, context menu.
     drifts (`hue speed`, `saturation`, `wave offset`).
   - *Listening*: fixed teal, concentric rings **contracting inward**.
   - *Thinking*: fixed amber, concentric rings **expanding outward**.
-  - State changes crossfade shape *and* colour over ~400 ms (`StateFader`).
+- **Transitions are choreographed, not faded** (`StateFader`):
+  - *rings -> ribbon*: the rings gather into a centre point (0.30 s), then the
+    point stretches sideways into the ribbon (0.38 s). *ribbon -> rings* is
+    the exact reverse: the ribbon retracts to the point, the rings bloom out
+    of it.
+  - *listening <-> thinking*: the rings never collapse; their direction
+    glides from inward to outward over 0.7 s (they slow to a hover, then
+    reverse) while the colour slides teal <-> amber.
+  - Interrupting a morph reverses it from where it is (no jumps). If the rings
+    are hidden when the state changes (e.g. speaking -> thinking) they simply
+    emerge already travelling the right way.
+  - Colour crossfades alongside the shape (~0.6 s). Timings are the
+    `*_SECONDS` constants at the top of `wave_math.py`.
 - **State source:** the UI tails `/tmp/bella_trace.jsonl` (`trace_status.py`);
   no engine change. If tracing is off, loud audio is treated as speaking.
 - **Panel / menu:** double-click the bubble or use the right-click menu.

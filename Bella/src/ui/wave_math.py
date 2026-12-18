@@ -32,7 +32,12 @@ SPEAKING_BASE_HUE = 0.975
 SPEAKING_BASE_SAT = 0.64
 
 RIBBON_POINTS = 90
-FADE_SECONDS = 0.4
+FADE_SECONDS = 0.6           # colour crossfade
+GATHER_SECONDS = 0.30        # rings <-> point
+EXPAND_SECONDS = 0.38        # point <-> ribbon
+FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
+RING_PERIOD = 1.6            # seconds for one ring to cross the glass
+DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
 
 
 class VisualMode(enum.Enum):
@@ -86,18 +91,30 @@ def ribbon_half_thickness(intensity: float) -> float:
     return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
 
 
+def smoothstep(x: float) -> float:
+    x = min(max(x, 0.0), 1.0)
+    return x * x * (3.0 - 2.0 * x)
+
+
 def ribbon_edges(amplitude: float, phase: float, half_thickness: float,
-                 cycles: float = 5.5, x_margin: float = 0.07):
+                 cycles: float = 5.5, x_margin: float = 0.07, extent: float = 1.0):
     """Return ``(x, upper, lower)`` arrays describing the ribbon.
 
-    ``x`` is 0..1 across the widget (inset by ``x_margin``); ``upper`` and
-    ``lower`` are y offsets (diameter units, 0 = centre, down is positive).
-    The centre line is displaced *vertically* by a sine, exactly as the old
-    frame generator did, so steep slopes look thinner.
+    ``x`` is 0..1 across the widget; ``upper`` and ``lower`` are y offsets
+    (diameter units, 0 = centre, down is positive).  The centre line is
+    displaced *vertically* by a sine, exactly as the old frame generator did,
+    so steep slopes look thinner.
+
+    ``extent`` (0..1) is how far the ribbon reaches: 1 = full width, 0 = the
+    round point (``DOT_HALF``) that the ring/ribbon transitions pass through.
+    The wavelength stays constant while it grows.
     """
-    centre = amplitude * _ENVELOPE * np.sin(2.0 * math.pi * cycles * _U + phase)
+    full_half = 0.5 - x_margin
+    half_w = DOT_HALF + (full_half - DOT_HALF) * min(max(extent, 0.0), 1.0)
+    cyc = max(cycles * half_w / full_half, 0.05)
+    centre = amplitude * _ENVELOPE * np.sin(2.0 * math.pi * cyc * _U + phase)
     half = np.maximum(half_thickness * _LENS, 0.0015)
-    x = x_margin + (1.0 - 2.0 * x_margin) * _U
+    x = 0.5 + _T * half_w
     return x, centre - half, centre + half
 
 
@@ -112,25 +129,31 @@ class Ring:
     width: float    # stroke width in diameter units
 
 
-def ripple_rings(t: float, outward: bool, count: int = 5,
-                 period: float = 1.6) -> List[Ring]:
-    """Concentric rings at time ``t`` seconds.
+def ripple_rings(phase: float, flow: float, count: int = 5) -> List[Ring]:
+    """Concentric rings for an accumulated ``phase`` (in ring periods).
 
-    ``outward=True`` (thinking): rings are born at the centre, expand with a
-    pond-like deceleration and fade with age.  ``outward=False`` (listening):
-    the opposite wave, born at the rim and travelling inward.
+    ``flow`` blends the two looks continuously: 0 = listening (rings are born
+    at the rim and travel inward, bright at the rim), 1 = thinking (born at the
+    centre, expand with pond-like deceleration, bright near the centre).  The
+    caller advances ``phase`` by ``(2*flow - 1) * dt / RING_PERIOD`` so rings
+    travel inward for flow 0, outward for flow 1, and slow to a hover while
+    reversing in between.  Rings fade to nothing at both ends of their travel,
+    so the wrap-around is invisible.
     """
-    rings: List[Ring] = []
+    b = min(max(flow, 0.0), 1.0)
     r_min, r_max = 0.06, 0.92
+    rings: List[Ring] = []
     for i in range(count):
-        age = ((t / period) + i / count) % 1.0
-        ease = 1.0 - (1.0 - age) ** 2          # fast start, slow finish
-        frac = ease if outward else 1.0 - ease
-        radius = r_min + (r_max - r_min) * frac
-        fade_in = min(1.0, age / 0.12)
-        alpha = max(0.0, min(1.0, (1.0 - age) ** 1.2 * fade_in))
-        width = (0.016 - 0.011 * age) if outward else (0.006 + 0.008 * (1.0 - age))
-        rings.append(Ring(radius, alpha, max(width, 0.003)))
+        u = (phase + i / count) % 1.0
+        frac = u * u + ((1.0 - (1.0 - u) ** 2) - u * u) * b
+        a_out = (1.0 - u) ** 1.2 * min(1.0, u / 0.12)
+        a_in = u ** 1.2 * min(1.0, (1.0 - u) / 0.12)
+        alpha = a_in + (a_out - a_in) * b
+        w_out = 0.016 - 0.011 * u
+        w_in = 0.006 + 0.008 * u
+        width = w_in + (w_out - w_in) * b
+        rings.append(Ring(r_min + (r_max - r_min) * frac,
+                          max(0.0, min(1.0, alpha)), max(width, 0.003)))
     return rings
 
 
@@ -153,12 +176,22 @@ def blend_rgb(colors: List[RGB], weights: List[float]) -> RGB:
 
 
 class StateFader:
-    """Crossfades visual weights and colours between modes.
+    """Choreographs the bubble's shape and colour across state changes.
 
-    Three layers carry a weight: ``ribbon`` (speaking/idle), ``inward``
-    (listening) and ``outward`` (thinking).  Weights always sum to 1 and ease
-    toward the target mode with a time constant chosen so the fade is ~95 %
-    complete after ``fade_seconds``.
+    *Shape* is a two-step morph through a point:
+
+    * rings -> ribbon: the rings gather into the centre point
+      (``ring_scale`` 1 -> 0, ``GATHER_SECONDS``), then the point stretches
+      into the ribbon (``ribbon_extent`` 0 -> 1, ``EXPAND_SECONDS``);
+    * ribbon -> rings: the reverse.  Interrupting a morph midway simply
+      reverses it from where it is, so there are never jumps.
+
+    Between the two ring looks nothing collapses: ``flow`` glides from 0
+    (inward) to 1 (outward) over ``FLOW_SECONDS``, so the rings slow to a hover
+    and reverse.  While the rings are hidden ``flow`` snaps to the new target.
+
+    *Colour* uses three weights (``ribbon``/``inward``/``outward``, summing to
+    1) that ease toward the target mode with a ~``fade_seconds`` fade.
     """
 
     def __init__(self, fade_seconds: float = FADE_SECONDS):
@@ -167,16 +200,56 @@ class StateFader:
         self.inward = 0.0
         self.outward = 0.0
         self.mode = VisualMode.IDLE
+        self._ring_lin = 0.0     # linear progress counters; eased on read
+        self._rib_lin = 1.0
+        self._flow_lin = 0.0
+        self.phase = 0.0         # accumulated ring phase (periods)
+
+    # ---- shape ------------------------------------------------------------
+
+    @property
+    def ring_scale(self) -> float:
+        """0 = rings gathered into the point, 1 = fully spread."""
+        return smoothstep(self._ring_lin)
+
+    @property
+    def ribbon_extent(self) -> float:
+        """0 = the point, 1 = full-width ribbon."""
+        return smoothstep(self._rib_lin)
+
+    @property
+    def flow(self) -> float:
+        """0 = rings travel inward (listening), 1 = outward (thinking)."""
+        return smoothstep(self._flow_lin)
 
     def update(self, dt: float, mode: VisualMode) -> None:
+        dt = max(dt, 0.0)
         self.mode = mode
-        k = 1.0 - math.exp(-max(dt, 0.0) / self.tau)
+        k = 1.0 - math.exp(-dt / self.tau)
         t_ribbon = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
         t_in = 1.0 if mode is VisualMode.LISTENING else 0.0
         t_out = 1.0 if mode is VisualMode.THINKING else 0.0
         self.ribbon += (t_ribbon - self.ribbon) * k
         self.inward += (t_in - self.inward) * k
         self.outward += (t_out - self.outward) * k
+
+        if t_ribbon:   # rings gather first, then the point opens into the ribbon
+            self._ring_lin = max(0.0, self._ring_lin - dt / GATHER_SECONDS)
+            if self._ring_lin <= 0.02:
+                self._rib_lin = min(1.0, self._rib_lin + dt / EXPAND_SECONDS)
+        else:          # the ribbon shrinks to the point, then the rings emerge
+            self._rib_lin = max(0.0, self._rib_lin - dt / EXPAND_SECONDS)
+            if self._rib_lin <= 0.02:
+                self._ring_lin = min(1.0, self._ring_lin + dt / GATHER_SECONDS)
+            target = 1.0 if t_out else 0.0
+            if self.ring_scale < 0.02:
+                self._flow_lin = target            # unseen: switch direction for free
+            else:
+                step = dt / FLOW_SECONDS
+                self._flow_lin += max(-step, min(step, target - self._flow_lin))
+        self.phase += (2.0 * self.flow - 1.0) * dt / RING_PERIOD
+
+    # ---- colour -----------------------------------------------------------
 
     def colors(self, hue: float, saturation: float = 1.0,
                hue_offset: float = 0.25) -> Tuple[RGB, RGB]:
