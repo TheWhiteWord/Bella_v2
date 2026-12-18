@@ -8,6 +8,7 @@ handful of vector shapes are drawn.
 from __future__ import annotations
 
 import math
+import os
 import time
 from typing import Optional, Sequence
 
@@ -30,6 +31,22 @@ FPS = 30
 DRAG_THRESHOLD_PX = 6
 GLASS = 0.435            # glass radius as a fraction of the widget diameter
 HUE_SWING = 0.08         # speaking colour breathes +-8 % of the hue wheel around rose
+
+# TEMPORARY debug instrumentation (remove after diagnosing the early fold):
+# with BELLA_RIBBON_DEBUG=1, log the ribbon's per-frame state so a live
+# session can be inspected offline.
+_RIBBON_DEBUG = os.getenv("BELLA_RIBBON_DEBUG") == "1"
+_RIBBON_DEBUG_PATH = "/tmp/bella_ribbon_debug.log"
+
+
+def _ribbon_debug_log(msg: str) -> None:
+    if not _RIBBON_DEBUG:
+        return
+    try:
+        with open(_RIBBON_DEBUG_PATH, "a") as f:
+            f.write(msg + "\n")
+    except OSError:
+        pass
 
 # --- ribbon path (the "ribbon" theme's speaking look) --------------------
 # The one body: a single filled outline around the wave's centre line — the
@@ -105,6 +122,11 @@ class BubbleWidget(QWidget):
         self._timer.setInterval(int(1000 / FPS))
         self._timer.timeout.connect(self._tick)
         self._timer.start()
+        if _RIBBON_DEBUG:
+            try:
+                open(_RIBBON_DEBUG_PATH, "w").close()   # fresh log per session
+            except OSError:
+                pass
 
     # ---- public API -----------------------------------------------------
 
@@ -128,6 +150,8 @@ class BubbleWidget(QWidget):
         self._bands = bands
 
     def set_mode(self, mode: VisualMode) -> None:
+        if mode is not self._mode:
+            _ribbon_debug_log(f"{time.time():.3f} MODE {self._mode.value} -> {mode.value}")
         self._mode = mode
 
     @property
@@ -221,6 +245,10 @@ class BubbleWidget(QWidget):
         self._retract_w += ((1.0 if falling else 0.0) - self._retract_w) \
             * min(1.0, dt * rate)
         self._prev_e_eff = self._audio_extent
+        _ribbon_debug_log(
+            f"{time.time():.3f} frame mode={self._mode.value} turn={int(self._turn_active)} "
+            f"tgt={self._target_intensity:.3f} lvl={self._extent_level:.3f} "
+            f"ext={self._audio_extent:.3f} tail={self._tail_silence_t:.2f} target={target:.1f}")
 
     # ---- painting -------------------------------------------------------
 
