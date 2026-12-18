@@ -35,8 +35,9 @@ RIBBON_STROKES = ((0.016, 0.16), (0.009, 0.40), (0.004, 1.0))
 # already at EXTENT_FLOOR + EXTENT_SPAN.
 EXTENT_FLOOR = 0.08
 EXTENT_SPAN = 0.08
-EXTEND_RATE = 20.0     # per second, expanding
-RETRACT_RATE = 10.0    # per second, retracting
+EXTEND_RATE = 20.0     # per second, exponential attack (snappy)
+RETRACT_RATE = 4.0     # reach units per second, LINEAR slew: the last of the
+                       # line merges into the dot in finite time, no trailing
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -127,8 +128,13 @@ class BubbleWidget(QWidget):
             target = smoothstep((self._extent_level - EXTENT_FLOOR) / EXTENT_SPAN)
         else:
             target = 1.0
-        rate = EXTEND_RATE if target > self._audio_extent else RETRACT_RATE
-        self._audio_extent += (target - self._audio_extent) * min(1.0, dt * rate)
+        # extend: exponential attack; retract: linear slew so the tail of
+        # the line merges into the dot in finite time instead of trailing
+        if target > self._audio_extent:
+            self._audio_extent += ((target - self._audio_extent)
+                                   * min(1.0, dt * EXTEND_RATE))
+        else:
+            self._audio_extent = max(target, self._audio_extent - dt * RETRACT_RATE)
 
     # ---- painting -------------------------------------------------------
 
@@ -192,9 +198,14 @@ class BubbleWidget(QWidget):
         e_eff = e * self._audio_extent   # the voice scales the reach in speaking
         if k > 0.001:
             self._paint_rings(p, d, main, k)
+        if e_eff > 0.001:
+            # glow first, then the opaque lens covers it, then the core
+            # stroke in the same ink: where line and lens overlap the
+            # pixels are identical, so no seam shows inside the circle
+            self._paint_ribbon_glow(p, d, main, e_eff)
         self._paint_core(p, d, main, e_eff)
         if e_eff > 0.001:
-            self._paint_ribbon(p, d, main, e_eff)
+            self._paint_ribbon_core(p, d, main, e_eff)
         p.setClipping(False)
 
         # ring
@@ -233,13 +244,15 @@ class BubbleWidget(QWidget):
             path.lineTo(xi * d, d / 2 + yi * d)
         path.closeSubpath()
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(_qcolor(rgb, 0.9))
+        p.setBrush(_qcolor(rgb))       # opaque, same ink as the core stroke
         p.drawPath(path)
 
-    def _paint_ribbon(self, p: QPainter, d: float, rgb, extent: float) -> None:
-        # per-point amplitude: each point shows the intensity of a moment
-        # ago, the tips furthest back — changes sweep centre -> outward.
-        # Drawn as stacked strokes on the centre line (no filled band).
+    def _ribbon_path(self, d: float, extent: float) -> QPainterPath:
+        """The wave's centre line as a path (shared by glow and core).
+
+        Per-point amplitude: each point shows the intensity of a moment
+        ago, the tips furthest back — changes sweep centre -> outward.
+        """
         prof = self._env.profile(self._anim_t)
         x, centre = ribbon_centre(ribbon_amplitudes(prof) * extent ** 1.5,
                                   2 * math.pi * 0.6 * self._anim_t, extent=extent)
@@ -247,14 +260,30 @@ class BubbleWidget(QWidget):
         path.moveTo(x[0] * d, d / 2 + centre[0] * d)
         for xi, yi in zip(x[1:], centre[1:]):
             path.lineTo(xi * d, d / 2 + yi * d)
+        return path
+
+    def _paint_ribbon_glow(self, p: QPainter, d: float, rgb, extent: float) -> None:
+        """Halo and mid strokes, drawn UNDER the lens so the circle's body
+        hides them; they only show around the line outside the mass."""
+        path = self._ribbon_path(d, extent)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        for w, a in RIBBON_STROKES:
+        for w, a in RIBBON_STROKES[:-1]:
             # constant alpha: the line never fades, it only changes shape
-            # (extends/retracts) — same rule as the dot
             p.setPen(QPen(_qcolor(rgb, a), max(1.4, d * w),
                           Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
                           Qt.PenJoinStyle.RoundJoin))
             p.drawPath(path)
+
+    def _paint_ribbon_core(self, p: QPainter, d: float, rgb, extent: float) -> None:
+        """The bright core stroke, drawn OVER the lens in the same opaque
+        ink — crossing the circle body is pixel-identical, hence invisible."""
+        path = self._ribbon_path(d, extent)
+        w, a = RIBBON_STROKES[-1]
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(_qcolor(rgb, a), max(1.4, d * w),
+                      Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.RoundJoin))
+        p.drawPath(path)
 
     def _paint_rings(self, p: QPainter, d: float, rgb, scale: float) -> None:
         """Concentric rings; ``scale`` < 1 draws them gathered toward the centre."""

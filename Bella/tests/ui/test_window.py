@@ -461,7 +461,20 @@ class TestAudioExtent:
         assert b._audio_extent > 0.9
         b.set_intensity(0.0)
         self.settle(b, 0.3)                 # a third of a second of silence
-        assert b._audio_extent < 0.3
+        assert b._audio_extent == 0.0       # linear slew: arrives, no trailing
+
+    def test_retract_is_linear_not_exponential(self, app):
+        """One tick from full retracts by exactly rate*dt — a constant
+        slew, so the last sliver of line does not linger asymptotically."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(1.0)
+        self.settle(b, 1.5)
+        b.set_intensity(0.0)
+        b._extent_level = 0.0               # target drops at once
+        before = b._audio_extent
+        b._advance(1 / 30)
+        assert before - b._audio_extent == pytest.approx(4.0 / 30, abs=0.02)
 
     def test_other_modes_keep_the_faders_reach(self, app):
         for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.IDLE):
@@ -598,3 +611,29 @@ class TestLineNoFade:
         small = self.peak_over_phases(b, 0.3)
         b.close()
         assert small >= full * 0.9      # same ink, less line
+
+
+class TestLineLensSeam:
+    """Where the line crosses the circle body the pixels must be identical:
+    one opaque ink, glow under the lens, core over it."""
+
+    def test_no_seam_where_the_line_crosses_the_circle(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b._target_intensity = b._intensity = 0.0
+        for _ in range(60):
+            b._advance(1 / 30)              # settle silent
+        b._audio_extent = 0.03              # retract end-state: circle + stub
+        img = b.grab().toImage()
+        img = img.convertToFormat(img.Format.Format_RGBA8888)
+        b.close()
+        arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+            img.height(), img.width(), 4).astype(int)
+        disk = arr[97:104, 97:104, :3].sum(axis=2)   # 7x7 inside the circle
+        # the core stroke crosses this disk horizontally; before the fix its
+        # pixels were brighter than the lens body.  Now: one uniform ink.
+        assert disk.max() - disk.min() < 25
+        centre_row = disk[3, :].mean()      # the row the line crosses
+        off_rows = (disk[0, :].mean() + disk[6, :].mean()) / 2
+        assert abs(centre_row - off_rows) < 12
