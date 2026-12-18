@@ -173,3 +173,12 @@ implementation (tests/ui/test_echo_gate.py). Tunables in echo_gate.py;
 BELLA_ECHO_DEBUG=1 logs rho/gain to /tmp/bella_echo_debug.log.
 Preview: mocks/user-overlay-preview.png. Commits 31161e7 (gate),
 <this commit> (wiring + overlay).
+
+## Overlap = each theme's own two layers (2026-12-18, follow-up)
+Per user feedback the dual-channel display no longer paints a borrowed
+overlay: her output channel raises the theme's own speaking layer, the
+user's echo-gated mic channel raises its own listening layer, both may
+be active at once (StateFader.update_channels; decider exposes
+output_active/mic_active; bubble set_channels). The rim follows her
+channel during overlap to avoid a washed-out grey blend. Preview:
+mocks/overlap-per-theme-preview.png.
