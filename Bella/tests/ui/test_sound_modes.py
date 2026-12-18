@@ -72,6 +72,20 @@ def test_output_wins_over_mic():
     assert step(d, 0.2, output=LOUD, mic=LOUD) is VisualMode.SPEAKING
 
 
+def test_mic_latch_tracks_independently_during_speaking():
+    """Both channels can be active at once: the mode gives the output
+    priority, but the mic latch keeps tracking the user's channel so the
+    theme can show its listening layer alongside her speaking layer."""
+    d = SoundModeDecider(**FAST)
+    step(d, 0.2, output=LOUD)
+    assert step(d, 0.2, output=LOUD, mic=LOUD) is VisualMode.SPEAKING
+    assert d.output_active and d.mic_active
+    # the user stops: the mic latch releases on its own hold while her
+    # channel stays up
+    step(d, 0.3, output=LOUD, mic=QUIET)
+    assert d.output_active and not d.mic_active
+
+
 def test_mic_takes_over_after_her_turn_ends():
     d = SoundModeDecider(**FAST)
     step(d, 0.2, output=LOUD)

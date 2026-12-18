@@ -435,8 +435,11 @@ def blend_rgb(colors: List[RGB], weights: List[float]) -> RGB:
 class StateFader:
     """Crossfades the states and drives the ambient ring motion.
 
-    Three weights (``listening`` / ``loading`` / ``speaking``, always summing
-    to 1) ease toward the target mode with a ~``fade_seconds`` fade.  The
+    Three weights (``listening`` / ``loading`` / ``speaking``) ease toward
+    their targets with a ~``fade_seconds`` fade.  The targets are usually
+    mode-exclusive (summing to 1), but the sound-driven path can raise
+    speaking and listening together — both channels audible at once — and
+    each theme then renders its own two looks side by side.  The
     *ambient* layer (listening + loading) shows rings whose direction is
     ``flow``: 0 = inward (listening), 1 = outward (loading).  ``flow`` is
     derived from the weights, so going listening <-> loading makes the rings
@@ -464,12 +467,23 @@ class StateFader:
         return self._flow
 
     def update(self, dt: float, mode: VisualMode) -> None:
+        """Mode-exclusive targets (the manual/demo path): one layer at a
+        time, IDLE counting as the calm speaking layer."""
         dt = max(dt, 0.0)
         self.mode = mode
-        k = 1.0 - math.exp(-dt / self.tau)
         t_speak = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
         t_listen = 1.0 if mode is VisualMode.LISTENING else 0.0
         t_load = 1.0 if mode is VisualMode.LOADING else 0.0
+        self.update_channels(dt, t_speak, t_listen, t_load)
+
+    def update_channels(self, dt: float, t_speak: float, t_listen: float,
+                        t_load: float) -> None:
+        """Independent per-channel targets (the sound-driven path): her
+        output channel drives the speaking layer, the user's mic channel
+        the listening layer, and both may be active at once — each theme
+        then shows its own two looks together."""
+        dt = max(dt, 0.0)
+        k = 1.0 - math.exp(-dt / self.tau)
         self.speaking += (t_speak - self.speaking) * k
         self.listening += (t_listen - self.listening) * k
         self.loading += (t_load - self.loading) * k
@@ -491,11 +505,16 @@ class StateFader:
 
     def colors(self, hue: float, saturation: float = 1.0,
                hue_offset: float = 0.25) -> Tuple[RGB, RGB]:
-        """Return ``(main, ring_end)`` colours for the current mix (rim and glow)."""
+        """Return ``(main, ring_end)`` colours for the current mix (rim and glow).
+
+        The rim follows her output channel when it is up — during an
+        overlap the two layers would otherwise blend to a washed-out
+        grey — and the ambient blend otherwise."""
         s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
         speak_main = hsv_rgb(SPEAKING_BASE_HUE + hue, s)
         speak_end = hsv_rgb(SPEAKING_BASE_HUE + hue - hue_offset, s)
-        weights = [self.speaking, self.listening, self.loading]
+        damp = 1.0 - min(1.0, self.speaking)
+        weights = [self.speaking, self.listening * damp, self.loading * damp]
         main = blend_rgb([speak_main, LISTENING_RGB, LOADING_RGB], weights)
         end = blend_rgb([speak_end, LISTENING_RGB, LOADING_RGB], weights)
         return main, end

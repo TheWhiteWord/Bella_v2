@@ -198,17 +198,22 @@ class VoiceVisualizerWindow(QWidget):
         return (time.monotonic() - self._boot_t) < BOOT_GRACE_S
 
     def _sound_tick(self) -> None:
-        """The sound-driven mode decision, on a fixed timer."""
+        """The sound-driven decision, on a fixed timer: the mode (panel
+        status, output priority) and the two independent channel flags
+        that drive the bubble's theme layers."""
         assert self._decider is not None
         now = time.monotonic()
         dt = now - self._last_sound_t
         self._last_sound_t = now
         mic_eff = self._mic_level * self._echo_gain
+        loading = self._engine_loading()
         mode = self._decider.update(dt, self._output_level, mic_eff,
-                                    loading=self._engine_loading())
+                                    loading=loading)
         if mode is not self._mode:
-            self.set_mode(mode)
-        self.bubble.set_user_intensity(mic_eff)
+            self._mode = mode
+            self.panel.set_mode(mode)
+        self.bubble.set_channels(self._decider.output_active,
+                                 self._decider.mic_active, loading)
 
     def _poll_trace(self) -> None:
         """Maintain the boot/warmup flag only — every other mode decision

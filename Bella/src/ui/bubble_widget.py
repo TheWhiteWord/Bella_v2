@@ -18,12 +18,11 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter, QPainterPa
                            QPen, QPixmap, QPolygonF, QRadialGradient)
 from PySide6.QtWidgets import QWidget
 
-from ripple_themes import (Curve, Dot, Glow, Ring, VoiceState, ambient_rings,
-                           get_theme)
+from ripple_themes import Curve, Dot, Glow, Ring, VoiceState, get_theme
 from ui_settings import UiSettings
-from wave_math import (EXPAND_BLEND_RATE, EXPAND_SECONDS, LISTENING_RGB,
-                       RETRACT_BLEND_RATE, RING_PERIOD, EnvelopeHistory,
-                       StateFader, VisualMode, body_profile, retract_rate,
+from wave_math import (EXPAND_BLEND_RATE, EXPAND_SECONDS,
+                       RETRACT_BLEND_RATE, EnvelopeHistory, StateFader,
+                       VisualMode, body_profile, retract_rate,
                        ribbon_amplitudes, ribbon_centre, scale_intensity,
                        smoothstep, smoothstep_inv)
 
@@ -40,13 +39,13 @@ RIBBON_GLOW_STROKES = ((0.016, 0.16), (0.009, 0.40))
 BODY_HALF_MIN_PX = 0.7       # stream half-thickness floor, px
 BODY_HALF_UNITS = 0.002      # stream half-thickness, diameter units
 
-# Speaking extent: the line follows the MODE, which the sound-driven
-# decider (sound_modes.SoundModeDecider) only shows while her voice is
-# audible on the output tap — latched through pauses shorter than its
-# hold.  So the bubble no longer second-guesses the mode with its own
-# onset gate or silence tail: expand while SPEAKING, retract when the
-# mode leaves; pauses inside the hold only flatten the wave (the
-# envelope shapes amplitude, not reach).
+# Speaking extent: the line follows her OUTPUT CHANNEL, which the
+# sound-driven decider (sound_modes.SoundModeDecider) raises only while
+# her voice is audible on the output tap — latched through pauses shorter
+# than its hold.  So the bubble no longer second-guesses the channel with
+# its own onset gate or silence tail: expand while her channel is active,
+# retract when it drops; pauses inside the hold only flatten the wave
+# (the envelope shapes amplitude, not reach).
 RETRACT_RATE = 4.0     # reach units per second at full retract speed; inside
                        # the ploop zone (retract_rate) it drops to a constant
                        # slow rate so the drop's re-form stays visible
@@ -75,9 +74,11 @@ class BubbleWidget(QWidget):
         self._settings = settings
         self._target_intensity = 0.0
         self._intensity = 0.0
-        self._target_user = 0.0     # the user's mic level, echo-gated
-        self._user_level = 0.0
-        self._user_phase = 0.0      # inward ring phase for the user overlay
+        # channel state (sound-driven path): each channel drives its own
+        # theme layer, and both may be active at once
+        self._output_active = False   # her voice on the output tap
+        self._mic_active = False      # the user's voice on the mic tap
+        self._loading = True          # boot look: warming up
         self._bands: Optional[Sequence[float]] = None
         self._mode = VisualMode.LOADING      # boot look: warming up
         self._fader = StateFader()
@@ -120,18 +121,30 @@ class BubbleWidget(QWidget):
         """Raw 0..1 intensity from the audio processor."""
         self._target_intensity = scale_intensity(raw, self._settings.sensitivity)
 
-    def set_user_intensity(self, level: float) -> None:
-        """The user's mic level after echo gating (0..1).  Painted as the
-        teal inward-ring overlay while she is speaking, so both channels
-        show at once when they talk over each other."""
-        self._target_user = min(max(float(level), 0.0), 1.0)
-
     def set_bands(self, bands: Optional[Sequence[float]]) -> None:
         """Per-band 0..1 energies (low -> high pitch) from the audio processor."""
         self._bands = bands
 
+    # mode -> channels, for the manual/demo path (one mode at a time)
+    _MODE_CHANNELS = {
+        VisualMode.LOADING: (False, False, True),
+        VisualMode.SPEAKING: (True, False, False),
+        VisualMode.LISTENING: (False, True, False),
+        VisualMode.IDLE: (False, False, False),
+    }
+
     def set_mode(self, mode: VisualMode) -> None:
         self._mode = mode
+        self.set_channels(*self._MODE_CHANNELS[mode])
+
+    def set_channels(self, output_active: bool, mic_active: bool,
+                     loading: bool) -> None:
+        """The sound-driven path: each channel drives its own theme layer
+        (her output -> the theme's speaking look, the user's mic -> the
+        theme's listening look), and both may be active at once."""
+        self._output_active = output_active
+        self._mic_active = mic_active
+        self._loading = loading
 
     @property
     def mode(self) -> VisualMode:
@@ -148,15 +161,18 @@ class BubbleWidget(QWidget):
 
     def _advance(self, dt: float) -> None:
         """Step all animation state by ``dt`` seconds (no repaint, no clock)."""
-        self._fader.update(dt, self._mode)
+        # layer targets from the channels: her output drives the speaking
+        # layer, the user's mic the listening layer, both may be up at once;
+        # with neither channel active the calm speaking layer rests (IDLE)
+        t_load = 1.0 if self._loading else 0.0
+        t_listen = 1.0 if (self._mic_active and not self._loading) else 0.0
+        t_speak = 1.0 if (self._output_active
+                          or not (self._mic_active or self._loading)) else 0.0
+        self._fader.update_channels(dt, t_speak, t_listen, t_load)
         self._hue = (self._hue + self._settings.hue_speed * dt) % 1.0
         # fast attack, slower release: voice-following without jitter
         rate = 18.0 if self._target_intensity > self._intensity else 7.0
         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
-        urate = 18.0 if self._target_user > self._user_level else 7.0
-        self._user_level += (self._target_user - self._user_level) * min(1.0, dt * urate)
-        if self._mode is VisualMode.SPEAKING:
-            self._user_phase -= dt / RING_PERIOD     # inward, like listening
         self._voice.update(dt, self._intensity, self._bands)
         if self._theme.key == "ribbon":
             self._advance_ribbon(dt)
@@ -164,17 +180,17 @@ class BubbleWidget(QWidget):
     def _advance_ribbon(self, dt: float) -> None:
         """Step the ribbon path: envelope history and the extent morph.
 
-        The mode IS the sound: the decider only shows SPEAKING while her
-        voice is audible on the output tap, latched through pauses
-        shorter than its hold — so the line simply follows the mode.
-        Expand while SPEAKING, retract when the mode leaves; pauses
-        inside the hold only flatten the wave (the envelope shapes
-        amplitude, not reach).
+        Her output channel IS the sound: the decider raises it only while
+        her voice is audible on the output tap, latched through pauses
+        shorter than its hold — so the line simply follows the channel.
+        Expand while it is active, retract when it drops; pauses inside
+        the hold only flatten the wave (the envelope shapes amplitude,
+        not reach).
         """
         self._anim_t += dt
         # the ribbon samples this history per point (centre first, tips last)
         self._env.push(self._anim_t, self._intensity)
-        target = 1.0 if self._mode is VisualMode.SPEAKING else 0.0
+        target = 1.0 if self._output_active else 0.0
         # extend: eased over EXPAND_SECONDS — ribbon-work's approved pacing
         # (the dormant fader eased the point->line stretch with smoothstep).
         # A mid-morph reversal re-syncs the progress, so there is never a
@@ -261,13 +277,6 @@ class BubbleWidget(QWidget):
         shapes = self._theme.primitives(f.phase, f.flow, f.ambient, self._voice, f.speaking)
         for shape in shapes:
             self._paint_shape(p, d, shape, _mix(amb_rgb, spk_rgb, shape.speak))
-        # the user's channel, while she speaks: teal inward rings driven by
-        # the echo-gated mic level, so talking over each other shows both
-        if self._mode is VisualMode.SPEAKING and self._user_level > 0.02:
-            k = min(1.0, self._user_level * 2.5) * 0.9
-            for r in ambient_rings(self._user_phase, 0.0, count=4):
-                self._paint_shape(p, d, Ring(r.radius, r.alpha * k, r.width * 0.8),
-                                 LISTENING_RGB)
         if self._theme.key == "ribbon":
             self._paint_ribbon(p, d, spk_rgb)
         p.setClipping(False)
@@ -319,9 +328,9 @@ class BubbleWidget(QWidget):
         crossfades into the resting look.
         """
         e = self._audio_extent
-        if self._mode is not VisualMode.SPEAKING and e <= 0.001:
+        if not self._output_active and e <= 0.001:
             return
-        alpha = 1.0 if self._mode is VisualMode.SPEAKING else min(1.0, e / 0.15)
+        alpha = 1.0 if self._output_active else min(1.0, e / 0.15)
         if e > 0.001:
             self._paint_ribbon_glow(p, d, rgb, e, alpha)
         self._paint_body(p, d, rgb, e, alpha)

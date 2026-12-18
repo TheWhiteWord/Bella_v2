@@ -6,9 +6,10 @@ never from the engine's turn logic:
 - output level (her voice leaving the speakers) -> SPEAKING, latched
   through short pauses: only OUTPUT_HOLD_S of continuous output silence
   ends it, so mid-turn pauses flatten the wave but keep the line;
-- mic level (the user's voice arriving) -> LISTENING, but only while the
-  output is quiet — the mic hears the speakers, so echo must never read
-  as the user speaking (output wins);
+- mic level (the user's voice arriving, echo-gated upstream) -> the
+  listening latch, tracked INDEPENDENTLY of the output latch so both
+  channels can be active at once (each theme then shows its own two
+  looks together); the returned mode still gives the output priority;
 - otherwise IDLE.
 
 LOADING is the one exception: no microphone can say "the models are
@@ -81,14 +82,9 @@ class SoundModeDecider:
                     self._output_silence_t = 0.0
         # between off and on: hysteresis band, timers hold
 
-        if self._speaking:
-            # output wins: the mic hears her speakers (echo), so her voice
-            # must never read as the user speaking
-            self._listening = False
-            self._mic_silence_t = 0.0
-            return VisualMode.SPEAKING
-
-        # --- mic channel (the user's voice) ---
+        # --- mic channel (the user's voice) — tracked independently of the
+        # output channel, so both latches can be active at once (the mode
+        # below still gives the output priority) ---
         if mic >= self.mic_on:
             self._listening = True
             self._mic_silence_t = 0.0
@@ -98,4 +94,17 @@ class SoundModeDecider:
                 self._listening = False
                 self._mic_silence_t = 0.0
 
+        if self._speaking:
+            return VisualMode.SPEAKING
         return VisualMode.LISTENING if self._listening else VisualMode.IDLE
+
+    @property
+    def output_active(self) -> bool:
+        """Her output channel is audible (latched through short pauses)."""
+        return self._speaking
+
+    @property
+    def mic_active(self) -> bool:
+        """The user's mic channel is active (echo-gated upstream), tracked
+        independently of the output channel so both can show at once."""
+        return self._listening

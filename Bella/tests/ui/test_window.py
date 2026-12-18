@@ -207,13 +207,14 @@ class TestRibbonPath:
         row = [img.pixelColor(x, 100).alpha() for x in range(40, 160, 4)]
         assert max(row) > 200
 
-    def test_user_overlay_rings_show_only_with_user_level(self, app):
-        """While she speaks, the user's echo-gated mic level paints teal
-        inward rings — both channels visible when talking over each other."""
+    def test_overlap_shows_both_theme_layers(self, app):
+        """Both channels active at once: the theme renders its own
+        speaking layer (her) and its own listening layer (the user)
+        together — no borrowed overlay."""
         def teal_pixels(img):
-            """Teal (the user overlay) is green/blue-dominant; her speaking
-            rose is red-dominant.  Alpha-composited over the dark glass the
-            absolute values dim, so compare channels, not thresholds."""
+            """Teal (the listening layer) is green/blue-dominant; her
+            speaking rose is red-dominant.  Alpha-composited over the dark
+            glass the absolute values dim, so compare channels."""
             n = 0
             for y in range(25, 175, 2):
                 for x in range(25, 175, 2):
@@ -227,11 +228,11 @@ class TestRibbonPath:
 
         b = stepped("ribbon", VisualMode.SPEAKING, size=200)
         drive(b, 1.0, speech(1.0))
-        b.set_user_intensity(0.0)
-        drive(b, 0.5)
-        assert teal_pixels(b.grab().toImage()) == 0    # no user: no overlay
-        b.set_user_intensity(0.8)                      # the user talks over her
-        drive(b, 0.5)
+        b.set_channels(True, False, False)      # her channel only
+        drive(b, 1.0, speech(1.0))               # let the fader settle
+        assert teal_pixels(b.grab().toImage()) == 0
+        b.set_channels(True, True, False)       # the user talks over her
+        drive(b, 1.0, speech(1.0))
         assert teal_pixels(b.grab().toImage()) > 0
         b.close()
 
@@ -398,7 +399,8 @@ class TestWindow:
 
     def test_echo_gain_mutes_the_mic_channel(self, app):
         """The echo gate scales the mic level before it reaches the
-        decider and the bubble's user overlay."""
+        decider, and the decider's mic latch drives the bubble's
+        listening layer."""
         w = make_window(trace=False)
         w._decider = SoundModeDecider(output_onset_s=0.1, output_hold_s=0.3,
                                      mic_hold_s=0.2)
@@ -408,11 +410,11 @@ class TestWindow:
         w.set_echo_gain(0.0)                  # gate: all echo, no user
         pump(app, 0.3)
         assert w.mode is VisualMode.IDLE
-        assert w.bubble._target_user == pytest.approx(0.0)
+        assert not w.bubble._mic_active
         w.set_echo_gain(1.0)                  # gate opens: really the user
         pump(app, 0.3)
         assert w.mode is VisualMode.LISTENING
-        assert w.bubble._target_user == pytest.approx(0.5)
+        assert w.bubble._mic_active
         w.close()
 
     def test_catalog_populates_pickers_and_keeps_current(self, app):
