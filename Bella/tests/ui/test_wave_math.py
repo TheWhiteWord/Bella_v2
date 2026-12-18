@@ -145,6 +145,27 @@ class TestRibbonCentre:
         assert x.shape == c.shape == (wm.RIBBON_POINTS + 1,)
 
 
+class TestCoreDot:
+    """The dot is the wave's substance: it shrinks in area as the line
+    extends out of it, and grows back as the line retracts."""
+
+    def test_full_dot_at_zero_reach_and_gone_at_full_reach(self):
+        assert wm.core_dot_radius(0.0) == pytest.approx(wm.DOT_HALF)
+        assert wm.core_dot_radius(1.0) == pytest.approx(0.0)
+
+    def test_area_shrinks_linearly_with_reach(self):
+        r0 = wm.core_dot_radius(0.0)
+        for e in (0.25, 0.5, 0.75):
+            r = wm.core_dot_radius(e)
+            assert r * r == pytest.approx(r0 * r0 * (1.0 - e))   # area ~ 1 - e
+
+    def test_monotone_and_clamped(self):
+        radii = [wm.core_dot_radius(e) for e in np.linspace(0, 1, 11)]
+        assert all(a >= b for a, b in zip(radii, radii[1:]))
+        assert wm.core_dot_radius(-1.0) == pytest.approx(wm.DOT_HALF)
+        assert wm.core_dot_radius(2.0) == pytest.approx(0.0)
+
+
 class TestRipples:
     def test_rings_are_valid(self):
         for flow in (0.0, 0.3, 0.5, 1.0):

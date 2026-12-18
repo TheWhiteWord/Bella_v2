@@ -474,3 +474,58 @@ class TestAudioExtent:
         assert silent[outer].sum() == 0              # no wave out there in silence
         assert loud[outer].sum() > 20                # the wave reaches out
         assert silent[d // 2 - 5:d // 2 + 5].sum() > 0   # the centre dot is lit
+
+
+class TestDotVolume:
+    """The centre dot shrinks in size (not alpha) as the wave extends."""
+
+    def above_centre_lit(self, b):
+        """Lit pixels in the band just above the centre.  The silent line
+        is flat (amplitude floor ~1 px) and never reaches here — only the
+        dot's upper half does, so this measures the dot's size alone."""
+        img = b.grab().toImage()
+        img = img.convertToFormat(img.Format.Format_RGBA8888)
+        arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+            img.height(), img.width(), 4).astype(int)
+        band = arr[90:98, 88:112]
+        return int(((band[..., :3].sum(axis=2) > 300) & (band[..., 3] > 200)).sum())
+
+    def test_the_dot_shrinks_as_the_wave_extends(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b._target_intensity = b._intensity = 0.0
+        for _ in range(60):
+            b._advance(1 / 30)          # settle silent: full dot
+        counts = []
+        for ext in (0.0, 0.5, 0.9):
+            b._audio_extent = ext       # pin the reach, then look
+            counts.append(self.above_centre_lit(b))
+        b.close()
+        assert counts[0] >= 8                        # clearly visible at rest
+        assert counts[0] > counts[1] > counts[2]     # smaller, not fainter
+        assert counts[2] <= 2                         # all but gone at 0.9
+
+    def test_the_dot_keeps_its_brightness_while_shrinking(self, app):
+        """A shape change, not a fade: the remaining dot pixels stay lit."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b._target_intensity = b._intensity = 0.0
+        for _ in range(60):
+            b._advance(1 / 30)
+        b._audio_extent = 0.0
+        full = b.grab().toImage()
+        full = full.convertToFormat(full.Format.Format_RGBA8888)
+        b._audio_extent = 0.5
+        half = b.grab().toImage()
+        half = half.convertToFormat(half.Format.Format_RGBA8888)
+        b.close()
+
+        def peak(img):
+            arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+                img.height(), img.width(), 4).astype(int)
+            box = arr[88:112, 88:112]
+            return int(box[..., :3].sum(axis=2).max())
+
+        assert peak(half) >= peak(full) * 0.9     # same colour, smaller size

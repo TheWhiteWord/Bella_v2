@@ -16,7 +16,7 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
 from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
-from wave_math import (DOT_HALF, EnvelopeHistory, StateFader, VisualMode,
+from wave_math import (EnvelopeHistory, StateFader, VisualMode, core_dot_radius,
                        ribbon_amplitudes, ribbon_centre, ripple_rings,
                        scale_intensity, smoothstep)
 
@@ -186,11 +186,15 @@ class BubbleWidget(QWidget):
             self._paint_ribbon(p, d, main, e_eff)
         if k > 0.001:
             self._paint_rings(p, d, main, k)
-        if e_eff < 0.999:   # the point every transition passes through; in
-            core = _qcolor(main, 0.9 * (1.0 - e_eff))   # speaking silence the
-            p.setPen(Qt.PenStyle.NoPen)                  # wave retracts into it
-            p.setBrush(core)
-            p.drawEllipse(c, d * DOT_HALF, d * DOT_HALF)
+        if e_eff < 0.999:
+            # the point every transition passes through; in speaking the
+            # wave is drawn out of it — the dot SHRINKS (area, not alpha)
+            # as the line extends and grows back as the line retracts
+            r = core_dot_radius(e_eff)
+            if r * d >= 0.75:          # sub-pixel dots only alias
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(_qcolor(main, 0.9))
+                p.drawEllipse(c, d * r, d * r)
         p.setClipping(False)
 
         # ring

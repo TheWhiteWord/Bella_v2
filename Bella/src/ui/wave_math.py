@@ -147,6 +147,17 @@ def ribbon_half_thickness(intensity: float) -> float:
     return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
 
 
+def core_dot_radius(extent: float) -> float:
+    """Radius (diameter units) of the centre dot at a given ribbon reach.
+
+    The dot is the wave's substance: its *area* shrinks linearly as the
+    line extends out of it (radius ~ sqrt(1 - extent)) and grows back as
+    the line retracts — a shape change, not an alpha fade.
+    """
+    e = min(max(extent, 0.0), 1.0)
+    return DOT_HALF * math.sqrt(1.0 - e)
+
+
 def smoothstep(x: float) -> float:
     x = min(max(x, 0.0), 1.0)
     return x * x * (3.0 - 2.0 * x)
