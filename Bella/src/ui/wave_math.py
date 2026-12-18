@@ -39,10 +39,10 @@ RIBBON_POINTS = 90
 FADE_SECONDS = 0.6           # colour crossfade
 GATHER_SECONDS = 0.30        # rings <-> point
 EXPAND_SECONDS = 0.38        # point -> ribbon (eased on read)
-RETRACT_SECONDS = 0.25       # ribbon -> point, LINEAR in visual extent:
-                             # constant tip speed, no eased tail (the old
-                             # smoothstep read-out crawled through the last
-                             # quarter of the retract — user-settled)
+RETRACT_SECONDS = 0.25       # ribbon -> point at full tip speed (linear in
+                             # visual extent, no eased tail); below
+                             # RETRACT_SLOW_AT it slows slightly so the
+                             # tube->circle re-form stays visible
 FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 TURN_SILENCE_SECONDS = 2.0   # silence that ends a speaking turn: the line
@@ -57,11 +57,25 @@ LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diame
 # contact points — necks form), then the deformation FREEZES and the
 # flow drains the drop — the stream extends while the drop shrinks,
 # coupled — until the drop is fully drained at full extension and only
-# the stream (the line) remains.  Retract runs the same idea back.
+# the stream (the line) remains.  The retract runs its OWN variant
+# (constants below): it never alters the expand.
 BODY_DRAIN_AT = 0.35         # extent where the deformation freezes and the drain starts
 BODY_DRAIN_EXP = 1.2         # drain curve
 BODY_NECK_P = 3.0            # frozen neck exponents (reached at BODY_DRAIN_AT)
 BODY_NECK_Q = 1.5
+# Retract choreography (user-settled): the drop stays DRAINED while the
+# line is long and re-forms only when the line is already close to the
+# circle — the visible focus is the circle re-forming, with very little
+# line out — and the slew slows only slightly at the end so the
+# tube->circle merge stays visible (never a crawl).
+RETRACT_REFORM_AT = 0.25     # extent below which the drop swells back on retract
+RETRACT_SWELL_EXP = 1.0      # swell curve (1 = linear in extent)
+RETRACT_SLOW_AT = 0.25       # below this extent the retract slew slows...
+RETRACT_SLOW_FRACTION = 0.5  # ...to this fraction of full speed
+RETRACT_BLEND_RATE = 16.0    # per second toward the retract profile (fast:
+                             # the drop must stay drained while the line is long)
+EXPAND_BLEND_RATE = 6.0      # per second toward the expand profile (gentle:
+                             # a mid-morph reversal crossfades, never pops)
 LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 
@@ -168,16 +182,32 @@ def ribbon_half_thickness(intensity: float) -> float:
     return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
 
 
-def body_drop_radius(e: float, s: float) -> float:
-    """Radius of the drop at line extent ``e`` (diameter units):
-    DOT_HALF while the deformation phase runs, then draining to the
-    stream thickness ``s`` as the flow empties it — fully drained at
-    full extension."""
+def body_drop_radius(e: float, s: float, retract_w: float = 0.0) -> float:
+    """Radius of the drop at line extent ``e`` (diameter units).
+
+    Expand (``retract_w`` = 0): DOT_HALF while the deformation phase runs,
+    then draining to the stream thickness ``s`` as the flow empties it —
+    fully drained at full extension.  Retract (``retract_w`` = 1): the
+    drop stays drained while the line is long and re-forms only below
+    RETRACT_REFORM_AT — when the line is already close to the circle —
+    swelling back to DOT_HALF at the point.  ``retract_w`` blends the two
+    profiles so reversing direction mid-morph crossfades instead of
+    popping."""
     e = min(max(e, 0.0), 1.0)
     if e <= BODY_DRAIN_AT:
-        return DOT_HALF
-    k = ((e - BODY_DRAIN_AT) / (1.0 - BODY_DRAIN_AT)) ** BODY_DRAIN_EXP
-    return DOT_HALF + (s - DOT_HALF) * k
+        r_expand = DOT_HALF
+    else:
+        k = ((e - BODY_DRAIN_AT) / (1.0 - BODY_DRAIN_AT)) ** BODY_DRAIN_EXP
+        r_expand = DOT_HALF + (s - DOT_HALF) * k
+    w = min(max(retract_w, 0.0), 1.0)
+    if w <= 0.0:
+        return r_expand
+    if e >= RETRACT_REFORM_AT:
+        r_retract = s
+    else:
+        k = ((RETRACT_REFORM_AT - e) / RETRACT_REFORM_AT) ** RETRACT_SWELL_EXP
+        r_retract = s + (DOT_HALF - s) * k
+    return r_expand + (r_retract - r_expand) * w
 
 
 def body_neck_exponents(e: float) -> tuple[float, float]:
@@ -189,12 +219,14 @@ def body_neck_exponents(e: float) -> tuple[float, float]:
     return (2.0 + (BODY_NECK_P - 2.0) * k, 0.5 + (BODY_NECK_Q - 0.5) * k)
 
 
-def body_profile(e: float, u: np.ndarray, s: float, half_w: float) -> np.ndarray:
+def body_profile(e: float, u: np.ndarray, s: float, half_w: float,
+                 retract_w: float = 0.0) -> np.ndarray:
     """Per-point half-thickness of the one body at normalised positions
     ``u`` (-1..1 across the reach): the stream thickness ``s`` at the
     sides, the drop's arc in the middle, joined by the neck.
-    ``half_w`` is the reach half-width (diameter units)."""
-    r = body_drop_radius(e, s)
+    ``half_w`` is the reach half-width (diameter units); ``retract_w``
+    blends the expand/retract drop profiles (see :func:`body_drop_radius`)."""
+    r = body_drop_radius(e, s, retract_w)
     u_drop = min(r / half_w, 1.0) if half_w > 1e-9 else 1.0
     p, q = body_neck_exponents(e)
     v = np.minimum(np.abs(u) / max(u_drop, 1e-9), 1.0)
@@ -211,6 +243,15 @@ def smoothstep_inv(y: float) -> float:
     """Inverse of :func:`smoothstep` on [0, 1] (closed form)."""
     y = min(max(y, 0.0), 1.0)
     return 0.5 - math.sin(math.asin(1.0 - 2.0 * y) / 3.0)
+
+
+def retract_rate(e: float, base: float) -> float:
+    """Retract slew speed at extent ``e``: full ``base`` while the line is
+    long, easing to RETRACT_SLOW_FRACTION * base at the point — only
+    slightly slower, never a crawl — so the tube->circle re-form at the
+    end of the retract stays visible."""
+    k = min(max(e / RETRACT_SLOW_AT, 0.0), 1.0)
+    return base * (RETRACT_SLOW_FRACTION + (1.0 - RETRACT_SLOW_FRACTION) * k)
 
 
 def ribbon_half_width(extent: float, x_margin: float = 0.07) -> float:
@@ -394,10 +435,12 @@ class StateFader:
                 self._rib_lin = min(1.0, self._rib_lin + dt / EXPAND_SECONDS)
                 self._rib_vis = smoothstep(self._rib_lin)
         else:          # the ribbon shrinks to the point, then the rings emerge
-            # linear in VISUAL extent: constant tip speed all the way into
-            # the point.  _rib_lin is synced so an interrupting expand
-            # resumes from exactly here.
-            self._rib_vis = max(0.0, self._rib_vis - dt / RETRACT_SECONDS)
+            # full tip speed while the line is long, slowing only slightly
+            # near the point so the tube->circle re-form stays visible.
+            # _rib_lin is synced so an interrupting expand resumes from
+            # exactly here.
+            self._rib_vis = max(0.0, self._rib_vis - dt * retract_rate(
+                self._rib_vis, 1.0 / RETRACT_SECONDS))
             self._rib_lin = smoothstep_inv(self._rib_vis)
             if self._rib_vis <= 0.0:
                 self._ring_lin = min(1.0, self._ring_lin + dt / GATHER_SECONDS)

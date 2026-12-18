@@ -219,6 +219,32 @@ class TestBody:
         h = wm.body_profile(1.0, u, self.S, 0.43)
         assert np.allclose(h, self.S)
 
+    def test_retract_keeps_the_drop_drained_while_the_line_is_long(self):
+        """Retract profile: no circle re-forming while the line is long."""
+        for e in (1.0, 0.8, 0.5, wm.RETRACT_REFORM_AT):
+            assert wm.body_drop_radius(e, self.S, retract_w=1.0) == pytest.approx(self.S)
+
+    def test_retract_reforms_the_drop_only_when_the_line_is_close(self):
+        """Below RETRACT_REFORM_AT the drop swells back, fully round at
+        the point — and the expand profile is untouched."""
+        rs = [wm.body_drop_radius(e, self.S, retract_w=1.0)
+              for e in (0.24, 0.18, 0.12, 0.06, 0.0)]
+        assert all(b > a for a, b in zip(rs, rs[1:]))          # swelling
+        assert rs[0] > self.S
+        assert rs[-1] == pytest.approx(wm.DOT_HALF)
+        for e in (0.0, 0.2, wm.BODY_DRAIN_AT, 0.6, 1.0):
+            assert wm.body_drop_radius(e, self.S, retract_w=0.0) == \
+                pytest.approx(wm.body_drop_radius(e, self.S))
+
+    def test_direction_blend_stays_between_the_two_profiles(self):
+        """Mid-morph reversal crossfades: the blend never leaves the
+        interval between the expand and retract radii."""
+        for e in (0.1, 0.3, 0.5, 0.8):
+            r0 = wm.body_drop_radius(e, self.S, retract_w=0.0)
+            r1 = wm.body_drop_radius(e, self.S, retract_w=1.0)
+            rm = wm.body_drop_radius(e, self.S, retract_w=0.5)
+            assert min(r0, r1) - 1e-12 <= rm <= max(r0, r1) + 1e-12
+
 
 class TestRipples:
     def test_rings_are_valid(self):
@@ -389,9 +415,10 @@ class TestMorph:
         assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
         assert trace[-1][:2] == (1.0, 0.0)
 
-    def test_ribbon_retracts_at_constant_tip_speed(self):
-        """Linear in visual extent: every frame covers the same distance,
-        so the last quarter no longer crawls (the old smoothstep tail)."""
+    def test_ribbon_retract_slows_only_slightly_at_the_end(self):
+        """Full tip speed while the line is long, easing to a fraction of
+        it near the point so the tube->circle re-form is visible — but
+        never a crawl (the old smoothstep tail)."""
         f = self.settle(VisualMode.SPEAKING)
         dt = 1 / 60
         steps = []
@@ -401,11 +428,24 @@ class TestMorph:
             f.update(dt, VisualMode.IDLE)
             t += dt
             if f.ribbon_extent > 0.0:      # skip the final clamping frame
-                steps.append(prev - f.ribbon_extent)
+                steps.append((prev, prev - f.ribbon_extent))
             prev = f.ribbon_extent
         full = dt / wm.RETRACT_SECONDS
-        assert steps and all(s == pytest.approx(full) for s in steps)
-        assert t == pytest.approx(wm.RETRACT_SECONDS, abs=2 * dt)
+        assert steps
+        for e, s in steps:
+            if e > wm.RETRACT_SLOW_AT:
+                assert s == pytest.approx(full)      # full speed while long
+            else:
+                assert wm.RETRACT_SLOW_FRACTION * full * 0.99 <= s <= full * 1.01
+        assert 0.25 < t < 0.45                        # ~0.33s total, no crawl
+
+    def test_retract_rate_slows_only_slightly_at_the_end(self):
+        assert wm.retract_rate(1.0, 4.0) == pytest.approx(4.0)
+        assert wm.retract_rate(wm.RETRACT_SLOW_AT, 4.0) == pytest.approx(4.0)
+        end = wm.retract_rate(0.0, 4.0)
+        assert end == pytest.approx(4.0 * wm.RETRACT_SLOW_FRACTION)
+        mid = wm.retract_rate(wm.RETRACT_SLOW_AT / 2, 4.0)
+        assert end < mid < 4.0
 
     def test_never_rings_and_ribbon_at_full_size_together(self):
         for start, end in ((VisualMode.LISTENING, VisualMode.SPEAKING),

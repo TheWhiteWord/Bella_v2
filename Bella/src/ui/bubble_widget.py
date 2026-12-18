@@ -18,9 +18,11 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
 from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
-from wave_math import (TURN_SILENCE_SECONDS, EnvelopeHistory, StateFader,
-                       VisualMode, body_profile, ribbon_amplitudes,
-                       ribbon_centre, ripple_rings, scale_intensity)
+from wave_math import (TURN_SILENCE_SECONDS, EXPAND_BLEND_RATE,
+                       RETRACT_BLEND_RATE, EnvelopeHistory, StateFader,
+                       VisualMode, body_profile, retract_rate,
+                       ribbon_amplitudes, ribbon_centre, ripple_rings,
+                       scale_intensity)
 
 FPS = 30
 DRAG_THRESHOLD_PX = 6
@@ -40,8 +42,9 @@ BODY_HALF_UNITS = 0.002      # stream half-thickness, diameter units
 # Intensity at or below EXTENT_FLOOR counts as silence.
 EXTENT_FLOOR = 0.08
 EXTEND_RATE = 20.0     # per second, exponential attack (snappy)
-RETRACT_RATE = 4.0     # reach units per second, LINEAR slew: the last of the
-                       # line merges into the dot in finite time, no trailing
+RETRACT_RATE = 4.0     # reach units per second at full retract speed; slows
+                       # slightly near the point (retract_rate) so the
+                       # circle's re-form stays visible — never a crawl
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -70,6 +73,8 @@ class BubbleWidget(QWidget):
         self._extent_level = 0.0     # fast-release follower of the voice, for the reach
         self._mode = VisualMode.IDLE
         self._fader = StateFader()
+        self._prev_e_eff = 0.0     # last frame's visual extent, for direction
+        self._retract_w = 0.0      # 0 = expand drop profile, 1 = retract profile
         self._hue = 0.0
         self._anim_t = 0.0          # seconds of animation time (drives the wave phase)
         self._last = time.monotonic()
@@ -146,13 +151,25 @@ class BubbleWidget(QWidget):
             self._turn_active = False
             self._silence_t = 0.0
             target = 1.0
-        # extend: exponential attack; retract: linear slew so the tail of
-        # the line merges into the dot in finite time instead of trailing
+        # extend: exponential attack; retract: full-speed slew that slows
+        # only slightly near the point so the tube->circle re-form shows
         if target > self._audio_extent:
             self._audio_extent += ((target - self._audio_extent)
                                    * min(1.0, dt * EXTEND_RATE))
         else:
-            self._audio_extent = max(target, self._audio_extent - dt * RETRACT_RATE)
+            self._audio_extent = max(target, self._audio_extent - dt * retract_rate(
+                self._audio_extent, RETRACT_RATE))
+        # body shape direction: the retract has its own drop profile (the
+        # circle re-forms only when the line is close).  Fast toward the
+        # retract profile (the drop stays drained while the line is long),
+        # gentle toward the expand profile (a mid-morph reversal
+        # crossfades instead of popping)
+        e_now = self._fader.ribbon_extent * self._audio_extent
+        falling = e_now < self._prev_e_eff - 1e-3
+        rate = RETRACT_BLEND_RATE if falling else EXPAND_BLEND_RATE
+        self._retract_w += ((1.0 if falling else 0.0) - self._retract_w) \
+            * min(1.0, dt * rate)
+        self._prev_e_eff = e_now
 
     # ---- painting -------------------------------------------------------
 
@@ -242,8 +259,10 @@ class BubbleWidget(QWidget):
         the contact points (necks form, water starts to flow), then the
         deformation freezes and the flow drains the drop — the stream
         extends while the drop shrinks, coupled — until the drop is fully
-        drained at full extension and only the stream remains.  One
-        element, one ink: no overlap, no seam, no second wave.
+        drained at full extension and only the stream remains.  The retract
+        runs its own variant (``self._retract_w``): the drop stays drained
+        while the line is long and re-forms only when the line is close.
+        One element, one ink: no overlap, no seam, no second wave.
         """
         prof = self._env.profile(self._anim_t)
         amp = ribbon_amplitudes(prof) * e ** 1.5
@@ -251,7 +270,7 @@ class BubbleWidget(QWidget):
         half_w = max((x[-1] - x[0]) / 2.0, 1e-9)
         u = np.linspace(-1.0, 1.0, len(x))
         s = max(BODY_HALF_MIN_PX / d, BODY_HALF_UNITS)
-        h = body_profile(e, u, s, half_w)
+        h = body_profile(e, u, s, half_w, self._retract_w)
         path = QPainterPath()
         path.moveTo(x[0] * d, d / 2 + (centre[0] - h[0]) * d)
         for xi, yi in zip(x[1:], centre[1:] - h[1:]):

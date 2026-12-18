@@ -529,6 +529,26 @@ class TestAudioExtent:
             self.settle(b, 1.0)
             assert b._audio_extent == pytest.approx(1.0)
 
+    def test_retract_weight_rises_while_the_extent_falls(self, app):
+        """The body's drop profile follows the extent direction: expand
+        profile while the line grows/holds, retract profile while it
+        shrinks (the circle re-forms only when the line is close)."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(1.0)
+        self.settle(b, 1.5)
+        assert b._retract_w < 0.1               # grew and holds: expand profile
+        b.set_intensity(0.0)
+        b._extent_level = 0.0                   # target drops at once
+        b._turn_active = False                  # end of turn: the latch releases
+        ws = []
+        for _ in range(6):
+            b._advance(1 / 30)
+            ws.append(b._retract_w)
+        assert all(y > x for x, y in zip(ws, ws[1:]))   # rises while falling
+        assert ws[-1] > 0.5
+        b.close()
+
     def test_rendered_silence_is_the_dot_voice_is_the_wave(self, app):
         def bright_columns(img):
             arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
