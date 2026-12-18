@@ -29,12 +29,14 @@ DRAG_THRESHOLD_PX = 6
 RIBBON_STROKES = ((0.016, 0.16), (0.009, 0.40), (0.004, 1.0))
 
 # Speaking extent: the wave grows out of the centre point with the voice and
-# retracts into it during silence.  Intensity below EXTENT_FLOOR retracts
-# fully; EXTENT_FLOOR + EXTENT_SPAN extends fully.
-EXTENT_FLOOR = 0.06
-EXTENT_SPAN = 0.35
-EXTEND_RATE = 12.0     # per second, expanding
-RETRACT_RATE = 5.0      # per second, retracting (slower, graceful)
+# retracts into it during silence.  Any real voice drives the reach to FULL
+# length quickly (loudness shapes the amplitude, not the length); silence
+# retracts.  Intensity below EXTENT_FLOOR counts as silence; reach is full
+# already at EXTENT_FLOOR + EXTENT_SPAN.
+EXTENT_FLOOR = 0.08
+EXTENT_SPAN = 0.08
+EXTEND_RATE = 20.0     # per second, expanding
+RETRACT_RATE = 10.0    # per second, retracting
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -58,6 +60,7 @@ class BubbleWidget(QWidget):
         self._intensity = 0.0
         self._env = EnvelopeHistory()
         self._audio_extent = 1.0     # speaking: voice-driven reach of the wave
+        self._extent_level = 0.0     # fast-release follower of the voice, for the reach
         self._mode = VisualMode.IDLE
         self._fader = StateFader()
         self._hue = 0.0
@@ -114,9 +117,14 @@ class BubbleWidget(QWidget):
         self._env.push(self._anim_t, self._intensity)
         # speaking: the wave reaches out from the centre point with the voice
         # and retracts into it during silence; other modes leave the fader's
-        # choreography untouched
+        # choreography untouched.  The reach follows the voice through its
+        # own fast-release follower (the amplitude's slower release would
+        # leave short inputs stuck mid-morph).
+        lrate = 18.0 if self._target_intensity > self._extent_level else 25.0
+        self._extent_level += ((self._target_intensity - self._extent_level)
+                               * min(1.0, dt * lrate))
         if self._mode is VisualMode.SPEAKING:
-            target = smoothstep((self._intensity - EXTENT_FLOOR) / EXTENT_SPAN)
+            target = smoothstep((self._extent_level - EXTENT_FLOOR) / EXTENT_SPAN)
         else:
             target = 1.0
         rate = EXTEND_RATE if target > self._audio_extent else RETRACT_RATE

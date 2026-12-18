@@ -43,13 +43,14 @@ FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
 LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diameter units)
-LENS_COLLAPSE = 3.0          # exponent: the central bulge holds, then collapses late
+LENS_COLLAPSE = 5.0          # exponent: the central bulge holds longer, collapses late
 # Lens profile h(u) = (1 - |u|^p)^q, u in -1..1 (parametric morph family:
 # p shapes the central mass, q the tips).  Schedules run from circle at
 # rest (p=2, q=0.5 -> ellipse) to a fuller central mass with pointed,
-# needle-like tips at full reach (q >= 1).
+# needle-like tips at full reach (q >= 1).  p climbs high so the circle's
+# mass is maintained while the tails stretch out of it.
 LENS_P0 = 2.0
-LENS_P1 = 3.0
+LENS_P1 = 5.0
 LENS_Q0 = 0.5
 LENS_Q1 = 1.2
 LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre

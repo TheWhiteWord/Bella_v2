@@ -444,6 +444,25 @@ class TestAudioExtent:
         b._advance(1 / 30)
         assert 0.0 < b._audio_extent < 1.0
 
+    def test_low_voice_still_reaches_full_length(self, app):
+        """A quiet input must not get stuck mid-transition: loudness shapes
+        the amplitude, not the reach."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(0.2)                # quiet but real voice
+        self.settle(b, 1.5)
+        assert b._audio_extent > 0.9
+
+    def test_retract_is_fast(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(1.0)
+        self.settle(b, 1.5)
+        assert b._audio_extent > 0.9
+        b.set_intensity(0.0)
+        self.settle(b, 0.3)                 # a third of a second of silence
+        assert b._audio_extent < 0.3
+
     def test_other_modes_keep_the_faders_reach(self, app):
         for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.IDLE):
             b = BubbleWidget(UiSettings(size=200))
@@ -517,8 +536,8 @@ class TestDotVolume:
         rest_span = self.lit_span(b)
         b._audio_extent = 0.3
         early_span = self.lit_span(b)
-        b._audio_extent = 0.95
-        late_above = self.above_centre_lit(b)     # merged into the line
+        b._audio_extent = 1.0
+        late_above = self.above_centre_lit(b)     # merged: lens thinner than the line
         b.close()
         assert rest_above >= 8                      # full circle at rest
         assert rest_span <= 14                      # just the dot (10 px + AA)

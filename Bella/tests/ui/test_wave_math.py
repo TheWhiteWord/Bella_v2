@@ -173,8 +173,18 @@ class TestCoreLens:
     def test_height_holds_then_collapses_late(self):
         hs = [wm.core_lens_height(e) for e in np.linspace(0, 1, 11)]
         assert all(a >= b for a, b in zip(hs, hs[1:]))          # monotone
-        assert hs[5] > 0.5 * wm.DOT_HALF                        # still fat mid-morph
+        assert hs[5] > 0.9 * wm.DOT_HALF                        # circle mass kept mid-morph
+        assert hs[8] > 0.6 * wm.DOT_HALF                        # and still late
         assert wm.core_lens_height(1.0) == pytest.approx(wm.LINE_HALF)
+
+    def test_central_mass_stays_full_while_tails_extend(self):
+        """Higher p keeps the profile near full height over more of the
+        width: the circle's mass is maintained as the tails stretch."""
+        u = np.array([0.5])
+        early = wm.core_lens_profile(0.3, u)[0]
+        late = wm.core_lens_profile(0.8, u)[0]
+        assert early > 0.8      # still nearly full height at half-width, early
+        assert late > early     # and fuller still later (p keeps climbing)
 
     def test_tips_become_pointed(self):
         u = np.linspace(-1, 1, 51)
