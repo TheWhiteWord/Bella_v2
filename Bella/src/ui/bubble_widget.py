@@ -42,9 +42,9 @@ BODY_HALF_UNITS = 0.002      # stream half-thickness, diameter units
 # Intensity at or below EXTENT_FLOOR counts as silence.
 EXTENT_FLOOR = 0.08
 EXTEND_RATE = 20.0     # per second, exponential attack (snappy)
-RETRACT_RATE = 4.0     # reach units per second at full retract speed; slows
-                       # slightly near the point (retract_rate) so the
-                       # circle's re-form stays visible — never a crawl
+RETRACT_RATE = 4.0     # reach units per second at full retract speed; inside
+                       # the ploop zone (retract_rate) it drops to a constant
+                       # slow rate so the circle's re-form stays visible
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -151,8 +151,8 @@ class BubbleWidget(QWidget):
             self._turn_active = False
             self._silence_t = 0.0
             target = 1.0
-        # extend: exponential attack; retract: full-speed slew that slows
-        # only slightly near the point so the tube->circle re-form shows
+        # extend: exponential attack; retract: full-speed slew, then the
+        # ploop zone — a constant slow rate so the tube->circle re-form shows
         if target > self._audio_extent:
             self._audio_extent += ((target - self._audio_extent)
                                    * min(1.0, dt * EXTEND_RATE))

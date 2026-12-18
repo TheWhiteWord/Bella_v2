@@ -227,8 +227,9 @@ class TestBody:
     def test_retract_reforms_the_drop_only_when_the_line_is_close(self):
         """Below RETRACT_REFORM_AT the drop swells back, fully round at
         the point — and the expand profile is untouched."""
+        z = wm.RETRACT_REFORM_AT
         rs = [wm.body_drop_radius(e, self.S, retract_w=1.0)
-              for e in (0.24, 0.18, 0.12, 0.06, 0.0)]
+              for e in (z * 0.96, z * 0.72, z * 0.48, z * 0.24, 0.0)]
         assert all(b > a for a, b in zip(rs, rs[1:]))          # swelling
         assert rs[0] > self.S
         assert rs[-1] == pytest.approx(wm.DOT_HALF)
@@ -415,37 +416,51 @@ class TestMorph:
         assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
         assert trace[-1][:2] == (1.0, 0.0)
 
-    def test_ribbon_retract_slows_only_slightly_at_the_end(self):
-        """Full tip speed while the line is long, easing to a fraction of
-        it near the point so the tube->circle re-form is visible — but
-        never a crawl (the old smoothstep tail)."""
+    def test_ribbon_retract_ends_in_a_visible_ploop(self):
+        """Full speed while the line is long, then a constant slow rate
+        through the ploop zone so the circle re-form is visible — finite,
+        no crawl."""
         f = self.settle(VisualMode.SPEAKING)
         dt = 1 / 60
         steps = []
         prev = f.ribbon_extent
         t = 0.0
-        while f.ribbon_extent > 0.0 and t < 2.0:
+        zone_t = 0.0
+        while f.ribbon_extent > 0.0 and t < 3.0:
             f.update(dt, VisualMode.IDLE)
             t += dt
-            if f.ribbon_extent > 0.0:      # skip the final clamping frame
-                steps.append((prev, prev - f.ribbon_extent))
-            prev = f.ribbon_extent
-        full = dt / wm.RETRACT_SECONDS
+            e = f.ribbon_extent
+            if e > 0.0:                      # skip the final clamping frame
+                steps.append((prev, prev - e))
+            if prev <= wm.RETRACT_SLOW_AT:
+                zone_t += dt
+            prev = e
+        base = 1.0 / wm.RETRACT_SECONDS
+        full = dt * base
         assert steps
         for e, s in steps:
-            if e > wm.RETRACT_SLOW_AT:
-                assert s == pytest.approx(full)      # full speed while long
+            if e > wm.RETRACT_SLOW_AT + wm.RETRACT_EASE_BAND:
+                assert s == pytest.approx(full)          # full speed while long
+            elif e <= wm.RETRACT_SLOW_AT:
+                assert s == pytest.approx(dt * wm.RETRACT_PLOOP_RATE,
+                                          abs=full * 0.02)   # constant ploop rate
             else:
-                assert wm.RETRACT_SLOW_FRACTION * full * 0.99 <= s <= full * 1.01
-        assert 0.25 < t < 0.45                        # ~0.33s total, no crawl
+                assert dt * wm.RETRACT_PLOOP_RATE * 0.99 <= s <= full * 1.01
+        # the ploop lasts about zone / rate seconds (boundary frames can
+        # skip a little into the zone) — visible, and it ends
+        expected = wm.RETRACT_SLOW_AT / wm.RETRACT_PLOOP_RATE
+        assert zone_t == pytest.approx(expected, abs=max(3 * dt, 0.3 * expected))
+        assert zone_t >= 0.5 * expected          # visible, not a blink
 
-    def test_retract_rate_slows_only_slightly_at_the_end(self):
-        assert wm.retract_rate(1.0, 4.0) == pytest.approx(4.0)
-        assert wm.retract_rate(wm.RETRACT_SLOW_AT, 4.0) == pytest.approx(4.0)
-        end = wm.retract_rate(0.0, 4.0)
-        assert end == pytest.approx(4.0 * wm.RETRACT_SLOW_FRACTION)
-        mid = wm.retract_rate(wm.RETRACT_SLOW_AT / 2, 4.0)
-        assert end < mid < 4.0
+    def test_retract_rate_full_then_constant_ploop(self):
+        base = 4.0
+        assert wm.retract_rate(1.0, base) == pytest.approx(base)
+        top = wm.RETRACT_SLOW_AT + wm.RETRACT_EASE_BAND
+        assert wm.retract_rate(top, base) == pytest.approx(base)
+        assert wm.retract_rate(wm.RETRACT_SLOW_AT, base) == pytest.approx(wm.RETRACT_PLOOP_RATE)
+        assert wm.retract_rate(0.0, base) == pytest.approx(wm.RETRACT_PLOOP_RATE)
+        mid = wm.retract_rate(wm.RETRACT_SLOW_AT + wm.RETRACT_EASE_BAND / 2, base)
+        assert wm.RETRACT_PLOOP_RATE < mid < base
 
     def test_never_rings_and_ribbon_at_full_size_together(self):
         for start, end in ((VisualMode.LISTENING, VisualMode.SPEAKING),

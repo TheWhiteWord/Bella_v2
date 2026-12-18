@@ -41,8 +41,7 @@ GATHER_SECONDS = 0.30        # rings <-> point
 EXPAND_SECONDS = 0.38        # point -> ribbon (eased on read)
 RETRACT_SECONDS = 0.25       # ribbon -> point at full tip speed (linear in
                              # visual extent, no eased tail); below
-                             # RETRACT_SLOW_AT it slows slightly so the
-                             # tube->circle re-form stays visible
+                             # RETRACT_SLOW_AT it enters the ploop zone
 FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 TURN_SILENCE_SECONDS = 2.0   # silence that ends a speaking turn: the line
@@ -70,8 +69,16 @@ BODY_NECK_Q = 1.5
 # tube->circle merge stays visible (never a crawl).
 RETRACT_REFORM_AT = 0.25     # extent below which the drop swells back on retract
 RETRACT_SWELL_EXP = 1.0      # swell curve (1 = linear in extent)
-RETRACT_SLOW_AT = 0.25       # below this extent the retract slew slows...
-RETRACT_SLOW_FRACTION = 0.5  # ...to this fraction of full speed
+# Ploop timing (user-picked, mocks/preview-ploop-candidates.png row E):
+# the slowdown is delayed until the line is ~1.8 circle-widths long (the
+# reference sheet's frame-12 length in circle units); the re-form threshold
+# above is untouched, so the circle mostly re-forms during the fast phase
+# and the last of it settles inside the slowed zone.
+RETRACT_SLOW_AT = 0.05       # ploop zone: below this extent the retract slew
+RETRACT_PLOOP_RATE = 0.25    # runs at this constant units/s, so the last of
+                             # the circle re-form plays slowly enough to see
+                             # — finite time (zone / rate), never a crawl
+RETRACT_EASE_BAND = 0.05     # band above the zone easing full speed -> ploop rate
 RETRACT_BLEND_RATE = 16.0    # per second toward the retract profile (fast:
                              # the drop must stay drained while the line is long)
 EXPAND_BLEND_RATE = 6.0      # per second toward the expand profile (gentle:
@@ -247,11 +254,15 @@ def smoothstep_inv(y: float) -> float:
 
 def retract_rate(e: float, base: float) -> float:
     """Retract slew speed at extent ``e``: full ``base`` while the line is
-    long, easing to RETRACT_SLOW_FRACTION * base at the point — only
-    slightly slower, never a crawl — so the tube->circle re-form at the
-    end of the retract stays visible."""
-    k = min(max(e / RETRACT_SLOW_AT, 0.0), 1.0)
-    return base * (RETRACT_SLOW_FRACTION + (1.0 - RETRACT_SLOW_FRACTION) * k)
+    long, easing over RETRACT_EASE_BAND down to a constant RETRACT_PLOOP_RATE
+    inside the ploop zone (below RETRACT_SLOW_AT).  The constant floor makes
+    the ploop last zone/rate seconds — visible, and finite (no crawl)."""
+    if e >= RETRACT_SLOW_AT + RETRACT_EASE_BAND:
+        return base
+    if e <= RETRACT_SLOW_AT:
+        return min(base, RETRACT_PLOOP_RATE)
+    k = (e - RETRACT_SLOW_AT) / RETRACT_EASE_BAND
+    return RETRACT_PLOOP_RATE + (base - RETRACT_PLOOP_RATE) * k
 
 
 def ribbon_half_width(extent: float, x_margin: float = 0.07) -> float:
@@ -435,8 +446,8 @@ class StateFader:
                 self._rib_lin = min(1.0, self._rib_lin + dt / EXPAND_SECONDS)
                 self._rib_vis = smoothstep(self._rib_lin)
         else:          # the ribbon shrinks to the point, then the rings emerge
-            # full tip speed while the line is long, slowing only slightly
-            # near the point so the tube->circle re-form stays visible.
+            # full tip speed while the line is long, then the ploop zone:
+            # a constant slow rate so the tube->circle re-form stays visible.
             # _rib_lin is synced so an interrupting expand resumes from
             # exactly here.
             self._rib_vis = max(0.0, self._rib_vis - dt * retract_rate(
