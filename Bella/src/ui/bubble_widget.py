@@ -38,6 +38,9 @@ EXTENT_SPAN = 0.08
 EXTEND_RATE = 20.0     # per second, exponential attack (snappy)
 RETRACT_RATE = 4.0     # reach units per second, LINEAR slew: the last of the
                        # line merges into the dot in finite time, no trailing
+LENS_LAG_RATE = 10.0   # per second: the lens lags the line's reach, so on
+                       # expand the line leads the mass (the pull look) and on
+                       # retract the mass is wider than the stub (no seam)
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -61,6 +64,7 @@ class BubbleWidget(QWidget):
         self._intensity = 0.0
         self._env = EnvelopeHistory()
         self._audio_extent = 1.0     # speaking: voice-driven reach of the wave
+        self._lens_extent = 1.0      # the lens lags this (LENS_LAG_RATE)
         self._extent_level = 0.0     # fast-release follower of the voice, for the reach
         self._mode = VisualMode.IDLE
         self._fader = StateFader()
@@ -135,6 +139,12 @@ class BubbleWidget(QWidget):
                                    * min(1.0, dt * EXTEND_RATE))
         else:
             self._audio_extent = max(target, self._audio_extent - dt * RETRACT_RATE)
+        # the lens lags the line's reach: on expand the line leads the mass
+        # (the pull look), on retract the mass stays wider than the stub so
+        # the line hides inside it
+        e_now = self._fader.ribbon_extent * self._audio_extent
+        self._lens_extent += ((e_now - self._lens_extent)
+                              * min(1.0, dt * LENS_LAG_RATE))
 
     # ---- painting -------------------------------------------------------
 
@@ -203,7 +213,7 @@ class BubbleWidget(QWidget):
             # stroke in the same ink: where line and lens overlap the
             # pixels are identical, so no seam shows inside the circle
             self._paint_ribbon_glow(p, d, main, e_eff)
-        self._paint_core(p, d, main, e_eff)
+        self._paint_core(p, d, main, self._lens_extent)
         if e_eff > 0.001:
             self._paint_ribbon_core(p, d, main, e_eff)
         p.setClipping(False)

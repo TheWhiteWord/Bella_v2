@@ -55,6 +55,14 @@ def render(app, mode, intensity=0.0, seconds=1.0):
     return img
 
 
+def pin_reach(b, ext):
+    """Pin the wave reach for a pixel grab: line and lens together.  In live
+    dynamics the lens lags the line (LENS_LAG_RATE), so a test that pins the
+    reach must pin both or the grab shows a stale lens."""
+    b._audio_extent = ext
+    b._lens_extent = ext
+
+
 class TestBubble:
     def test_renders_every_mode_with_visible_pixels(self, app):
         for mode in VisualMode:
@@ -388,11 +396,11 @@ class TestEnvelopePropagation:
         b._target_intensity = 1.0         # jump: attack carries the centre up
         for _ in range(2):
             b._advance(1 / 30)
-        b._audio_extent = 1.0             # isolate amplitude, not reach
+        pin_reach(b, 1.0)             # isolate amplitude, not reach
         early = b.grab().toImage()
         for _ in range(30):               # a second on: the lag window has passed
             b._advance(1 / 30)
-        b._audio_extent = 1.0
+        pin_reach(b, 1.0)
         late = b.grab().toImage()
         b.close()
 
@@ -484,6 +492,24 @@ class TestAudioExtent:
             self.settle(b, 1.0)
             assert b._audio_extent == pytest.approx(1.0)
 
+    def test_the_lens_lags_the_line(self, app):
+        """On expand the line leads the mass (the pull look); on retract the
+        mass stays wider than the stub, so the line hides inside it."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(0.0)
+        self.settle(b, 2.0)
+        b.set_intensity(1.0)                # loud jump: expand
+        for _ in range(3):
+            b._advance(1 / 30)
+        assert b._lens_extent < b._audio_extent     # line leads on expand
+        self.settle(b, 1.5)                 # settled loud
+        b.set_intensity(0.0)                # silence: retract
+        b._extent_level = 0.0
+        b._advance(1 / 30)
+        assert b._lens_extent > b._audio_extent     # mass wider than the stub
+        b.close()
+
     def test_rendered_silence_is_the_dot_voice_is_the_wave(self, app):
         def bright_columns(img):
             arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
@@ -544,12 +570,12 @@ class TestDotVolume:
         b._target_intensity = b._intensity = 0.0
         for _ in range(60):
             b._advance(1 / 30)          # settle silent: full dot
-        b._audio_extent = 0.0
+        pin_reach(b, 0.0)
         rest_above = self.above_centre_lit(b)     # circle top visible
         rest_span = self.lit_span(b)
-        b._audio_extent = 0.3
+        pin_reach(b, 0.3)
         early_span = self.lit_span(b)
-        b._audio_extent = 1.0
+        pin_reach(b, 1.0)
         late_above = self.above_centre_lit(b)     # merged: lens thinner than the line
         b.close()
         assert rest_above >= 8                      # full circle at rest
@@ -565,10 +591,10 @@ class TestDotVolume:
         b._target_intensity = b._intensity = 0.0
         for _ in range(60):
             b._advance(1 / 30)
-        b._audio_extent = 0.0
+        pin_reach(b, 0.0)
         full = b.grab().toImage()
         full = full.convertToFormat(full.Format.Format_RGBA8888)
-        b._audio_extent = 0.15          # still visible, mid-stretch
+        pin_reach(b, 0.15)          # still visible, mid-stretch
         half = b.grab().toImage()
         half = half.convertToFormat(half.Format.Format_RGBA8888)
         b.close()
@@ -591,7 +617,7 @@ class TestLineNoFade:
         several).  The reach is re-pinned after every advance."""
         peak = 0
         for _ in range(n):
-            b._audio_extent = ext
+            pin_reach(b, ext)
             img = b.grab().toImage()
             img = img.convertToFormat(img.Format.Format_RGBA8888)
             arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
@@ -624,7 +650,7 @@ class TestLineLensSeam:
         b._target_intensity = b._intensity = 0.0
         for _ in range(60):
             b._advance(1 / 30)              # settle silent
-        b._audio_extent = 0.03              # retract end-state: circle + stub
+        pin_reach(b, 0.03)             # retract end-state: circle + stub
         img = b.grab().toImage()
         img = img.convertToFormat(img.Format.Format_RGBA8888)
         b.close()
