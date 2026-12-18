@@ -219,7 +219,9 @@ class BubbleWidget(QWidget):
             path.lineTo(xi * d, d / 2 + yi * d)
         p.setBrush(Qt.BrushStyle.NoBrush)
         for w, a in RIBBON_STROKES:
-            p.setPen(QPen(_qcolor(rgb, a * extent), max(1.4, d * w),
+            # constant alpha: the line never fades, it only changes shape
+            # (extends/retracts) — same rule as the dot
+            p.setPen(QPen(_qcolor(rgb, a), max(1.4, d * w),
                           Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
                           Qt.PenJoinStyle.RoundJoin))
             p.drawPath(path)

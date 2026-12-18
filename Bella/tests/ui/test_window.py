@@ -530,3 +530,34 @@ class TestDotVolume:
             return int(box[..., :3].sum(axis=2).max())
 
         assert peak(half) >= peak(full) * 0.9     # same colour, smaller size
+
+
+class TestLineNoFade:
+    """The line keeps its ink while retracting: shape change, not fade."""
+
+    def peak_over_phases(self, b, ext, n=10):
+        """Brightest pixel sum in the central band, maxed over n phases
+        (antialiasing coverage varies with subpixel position, so sample
+        several).  The reach is re-pinned after every advance."""
+        peak = 0
+        for _ in range(n):
+            b._audio_extent = ext
+            img = b.grab().toImage()
+            img = img.convertToFormat(img.Format.Format_RGBA8888)
+            arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+                img.height(), img.width(), 4).astype(int)
+            peak = max(peak, int(arr[60:140, 20:180, :3].sum(axis=2).max()))
+            b._advance(1 / 30)
+        return peak
+
+    def test_retracting_line_keeps_its_brightness(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b._target_intensity = b._intensity = 0.8
+        for _ in range(45):
+            b._advance(1 / 30)          # settled, full wave
+        full = self.peak_over_phases(b, 0.8)
+        small = self.peak_over_phases(b, 0.3)
+        b.close()
+        assert small >= full * 0.9      # same ink, less line
