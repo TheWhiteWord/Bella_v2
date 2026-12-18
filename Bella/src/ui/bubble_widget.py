@@ -18,11 +18,12 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter, QPainterPa
                            QPen, QPixmap, QPolygonF, QRadialGradient)
 from PySide6.QtWidgets import QWidget
 
-from ripple_themes import Curve, Dot, Glow, Ring, VoiceState, get_theme
+from ripple_themes import (Curve, Dot, Glow, Ring, VoiceState, ambient_rings,
+                           get_theme)
 from ui_settings import UiSettings
-from wave_math import (EXPAND_BLEND_RATE, EXPAND_SECONDS,
-                       RETRACT_BLEND_RATE, EnvelopeHistory, StateFader,
-                       VisualMode, body_profile, retract_rate,
+from wave_math import (EXPAND_BLEND_RATE, EXPAND_SECONDS, LISTENING_RGB,
+                       RETRACT_BLEND_RATE, RING_PERIOD, EnvelopeHistory,
+                       StateFader, VisualMode, body_profile, retract_rate,
                        ribbon_amplitudes, ribbon_centre, scale_intensity,
                        smoothstep, smoothstep_inv)
 
@@ -74,6 +75,9 @@ class BubbleWidget(QWidget):
         self._settings = settings
         self._target_intensity = 0.0
         self._intensity = 0.0
+        self._target_user = 0.0     # the user's mic level, echo-gated
+        self._user_level = 0.0
+        self._user_phase = 0.0      # inward ring phase for the user overlay
         self._bands: Optional[Sequence[float]] = None
         self._mode = VisualMode.LOADING      # boot look: warming up
         self._fader = StateFader()
@@ -116,6 +120,12 @@ class BubbleWidget(QWidget):
         """Raw 0..1 intensity from the audio processor."""
         self._target_intensity = scale_intensity(raw, self._settings.sensitivity)
 
+    def set_user_intensity(self, level: float) -> None:
+        """The user's mic level after echo gating (0..1).  Painted as the
+        teal inward-ring overlay while she is speaking, so both channels
+        show at once when they talk over each other."""
+        self._target_user = min(max(float(level), 0.0), 1.0)
+
     def set_bands(self, bands: Optional[Sequence[float]]) -> None:
         """Per-band 0..1 energies (low -> high pitch) from the audio processor."""
         self._bands = bands
@@ -143,6 +153,10 @@ class BubbleWidget(QWidget):
         # fast attack, slower release: voice-following without jitter
         rate = 18.0 if self._target_intensity > self._intensity else 7.0
         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
+        urate = 18.0 if self._target_user > self._user_level else 7.0
+        self._user_level += (self._target_user - self._user_level) * min(1.0, dt * urate)
+        if self._mode is VisualMode.SPEAKING:
+            self._user_phase -= dt / RING_PERIOD     # inward, like listening
         self._voice.update(dt, self._intensity, self._bands)
         if self._theme.key == "ribbon":
             self._advance_ribbon(dt)
@@ -247,6 +261,13 @@ class BubbleWidget(QWidget):
         shapes = self._theme.primitives(f.phase, f.flow, f.ambient, self._voice, f.speaking)
         for shape in shapes:
             self._paint_shape(p, d, shape, _mix(amb_rgb, spk_rgb, shape.speak))
+        # the user's channel, while she speaks: teal inward rings driven by
+        # the echo-gated mic level, so talking over each other shows both
+        if self._mode is VisualMode.SPEAKING and self._user_level > 0.02:
+            k = min(1.0, self._user_level * 2.5) * 0.9
+            for r in ambient_rings(self._user_phase, 0.0, count=4):
+                self._paint_shape(p, d, Ring(r.radius, r.alpha * k, r.width * 0.8),
+                                 LISTENING_RGB)
         if self._theme.key == "ribbon":
             self._paint_ribbon(p, d, spk_rgb)
         p.setClipping(False)

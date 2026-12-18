@@ -49,24 +49,29 @@ from PySide6.QtWidgets import QApplication
 
 from audio_monitor import detect_input_source, detect_monitor_source
 from audio_processor import AudioProcessor
+from echo_gate import EchoGate
 from system_audio_listener import SystemAudioListener
 from voice_visualizer import DEFAULT_POSITION, DEFAULT_SIZE, VoiceVisualizerWindow
 
 
 class BellaVisualizer:
     """Wires Bella's output audio (monitor source) and the user's mic to
-    the bubble window — two independent sound taps, no engine involvement."""
+    the bubble window — two independent sound taps, no engine involvement.
+    Both raw streams also feed the echo gate, which separates the user's
+    voice from echo of her output."""
 
     def __init__(self, size=None, position=DEFAULT_POSITION):
         self.app = QApplication(sys.argv)
         self.audio_processor = AudioProcessor(smoothing_factor=0.3, sample_rate=48000)
         self.mic_processor = AudioProcessor(smoothing_factor=0.3, sample_rate=48000)
+        self.echo_gate = EchoGate(sample_rate=48000)
         self.system_audio_listener = None
         self.mic_listener = None
         self.visualizer = VoiceVisualizerWindow(size=size, position=position)
         self.audio_processor.intensity_updated.connect(self.visualizer.set_voice_intensity)
         self.audio_processor.bands_updated.connect(self.visualizer.set_voice_bands)
         self.mic_processor.intensity_updated.connect(self.visualizer.set_mic_intensity)
+        self.echo_gate.gain_updated.connect(self.visualizer.set_echo_gain)
 
         monitor_source = detect_monitor_source()
         if monitor_source:
@@ -74,7 +79,7 @@ class BellaVisualizer:
                 source=monitor_source,
                 sample_rate=48000,
                 chunk_size=1024,
-                callback=self.audio_processor.add_audio_chunk,
+                callback=self._on_output_chunk,
             )
         else:
             print("[Visualizer] WARNING: No monitor source available. Animation will be idle.")
@@ -85,11 +90,19 @@ class BellaVisualizer:
                 source=mic_source,
                 sample_rate=48000,
                 chunk_size=1024,
-                callback=self.mic_processor.add_audio_chunk,
+                callback=self._on_mic_chunk,
             )
         else:
             print("[Visualizer] WARNING: No microphone source available. "
                   "Listening feedback will not react to your voice.")
+
+    def _on_output_chunk(self, chunk) -> None:
+        self.audio_processor.add_audio_chunk(chunk)
+        self.echo_gate.add_output_chunk(chunk)
+
+    def _on_mic_chunk(self, chunk) -> None:
+        self.mic_processor.add_audio_chunk(chunk)
+        self.echo_gate.add_mic_chunk(chunk)
 
     def show(self):
         self.visualizer.show()
@@ -97,7 +110,8 @@ class BellaVisualizer:
     def run(self):
         self.audio_processor.start()
         self.mic_processor.start()
-        print("[Visualizer] Audio processors started.")
+        self.echo_gate.start()
+        print("[Visualizer] Audio processors and echo gate started.")
         if self.system_audio_listener:
             self.system_audio_listener.start()
             print("[Visualizer] System audio listener started.")
@@ -109,6 +123,7 @@ class BellaVisualizer:
         finally:
             self.audio_processor.stop()
             self.mic_processor.stop()
+            self.echo_gate.stop()
             if self.system_audio_listener:
                 self.system_audio_listener.stop()
                 print("[Visualizer] System audio listener stopped.")

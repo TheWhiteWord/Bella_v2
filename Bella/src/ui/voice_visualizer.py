@@ -88,6 +88,7 @@ class VoiceVisualizerWindow(QWidget):
         self._boot_t = time.monotonic()
         self._output_level = 0.0           # latest output (her voice) intensity
         self._mic_level = 0.0              # latest mic (user voice) intensity
+        self._echo_gain = 1.0              # echo gate: how much mic is really the user
 
         self.setWindowTitle("Bella")
         self._apply_flags()
@@ -181,6 +182,11 @@ class VoiceVisualizerWindow(QWidget):
         channel, tapped independently of the engine."""
         self._mic_level = intensity
 
+    def set_echo_gain(self, gain: float) -> None:
+        """Called from the echo gate (0..1): how much of the mic sound is
+        the user rather than echo of her output."""
+        self._echo_gain = min(max(float(gain), 0.0), 1.0)
+
     def _engine_loading(self) -> bool:
         """LOADING is the one mode sound cannot decide: the engine is
         booting (no state yet this run, or WARMUP).  With no engine at
@@ -197,10 +203,12 @@ class VoiceVisualizerWindow(QWidget):
         now = time.monotonic()
         dt = now - self._last_sound_t
         self._last_sound_t = now
-        mode = self._decider.update(dt, self._output_level, self._mic_level,
+        mic_eff = self._mic_level * self._echo_gain
+        mode = self._decider.update(dt, self._output_level, mic_eff,
                                     loading=self._engine_loading())
         if mode is not self._mode:
             self.set_mode(mode)
+        self.bubble.set_user_intensity(mic_eff)
 
     def _poll_trace(self) -> None:
         """Maintain the boot/warmup flag only — every other mode decision

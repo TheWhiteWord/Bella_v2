@@ -207,6 +207,34 @@ class TestRibbonPath:
         row = [img.pixelColor(x, 100).alpha() for x in range(40, 160, 4)]
         assert max(row) > 200
 
+    def test_user_overlay_rings_show_only_with_user_level(self, app):
+        """While she speaks, the user's echo-gated mic level paints teal
+        inward rings — both channels visible when talking over each other."""
+        def teal_pixels(img):
+            """Teal (the user overlay) is green/blue-dominant; her speaking
+            rose is red-dominant.  Alpha-composited over the dark glass the
+            absolute values dim, so compare channels, not thresholds."""
+            n = 0
+            for y in range(25, 175, 2):
+                for x in range(25, 175, 2):
+                    if (x - 100) ** 2 + (y - 100) ** 2 > 75 ** 2:
+                        continue
+                    c = img.pixelColor(x, y)
+                    if (c.alpha() > 100 and c.green() > c.red() + 30
+                            and c.green() > 110 and c.blue() > 100):
+                        n += 1
+            return n
+
+        b = stepped("ribbon", VisualMode.SPEAKING, size=200)
+        drive(b, 1.0, speech(1.0))
+        b.set_user_intensity(0.0)
+        drive(b, 0.5)
+        assert teal_pixels(b.grab().toImage()) == 0    # no user: no overlay
+        b.set_user_intensity(0.8)                      # the user talks over her
+        drive(b, 0.5)
+        assert teal_pixels(b.grab().toImage()) > 0
+        b.close()
+
 
 class TestThemes:
     def test_stone_drops_is_the_default_theme(self, app):
@@ -366,6 +394,25 @@ class TestWindow:
         w.set_voice_intensity(0.0)
         pump(app, 0.5)
         assert w.mode is VisualMode.IDLE
+        w.close()
+
+    def test_echo_gain_mutes_the_mic_channel(self, app):
+        """The echo gate scales the mic level before it reaches the
+        decider and the bubble's user overlay."""
+        w = make_window(trace=False)
+        w._decider = SoundModeDecider(output_onset_s=0.1, output_hold_s=0.3,
+                                     mic_hold_s=0.2)
+        w.show()
+        pump(app, 0.1)
+        w.set_mic_intensity(0.5)
+        w.set_echo_gain(0.0)                  # gate: all echo, no user
+        pump(app, 0.3)
+        assert w.mode is VisualMode.IDLE
+        assert w.bubble._target_user == pytest.approx(0.0)
+        w.set_echo_gain(1.0)                  # gate opens: really the user
+        pump(app, 0.3)
+        assert w.mode is VisualMode.LISTENING
+        assert w.bubble._target_user == pytest.approx(0.5)
         w.close()
 
     def test_catalog_populates_pickers_and_keeps_current(self, app):
