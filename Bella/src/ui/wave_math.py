@@ -42,6 +42,8 @@ EXPAND_SECONDS = 0.38        # point <-> ribbon
 FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
+DOT_GONE = 0.45               # reach at which the dot has been fully drawn into the line
+DOT_STRETCH = 2.5             # horizontal pull on the dot per unit of reach
 LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 
@@ -147,15 +149,19 @@ def ribbon_half_thickness(intensity: float) -> float:
     return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
 
 
-def core_dot_radius(extent: float) -> float:
-    """Radius (diameter units) of the centre dot at a given ribbon reach.
+def core_dot_shape(extent: float) -> tuple[float, float]:
+    """``(rx, ry)`` radii of the centre dot at a given ribbon reach.
 
-    The dot is the wave's substance: its *area* shrinks linearly as the
-    line extends out of it (radius ~ sqrt(1 - extent)) and grows back as
-    the line retracts — a shape change, not an alpha fade.
+    The dot is the wave's substance, pulled by the line: as the reach
+    grows it stretches horizontally into an eye shape (``rx`` grows)
+    while its height collapses fast, so it has merged into the line and
+    disappeared by ``DOT_GONE`` — early, not as a lingering shrinking
+    circle.  At rest (reach 0) it is a plain circle.
     """
     e = min(max(extent, 0.0), 1.0)
-    return DOT_HALF * math.sqrt(1.0 - e)
+    rx = DOT_HALF * (1.0 + DOT_STRETCH * e)
+    ry = DOT_HALF * max(0.0, 1.0 - e / DOT_GONE)
+    return rx, ry
 
 
 def smoothstep(x: float) -> float:

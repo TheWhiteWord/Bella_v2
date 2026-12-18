@@ -490,7 +490,7 @@ class TestDotVolume:
         band = arr[90:98, 88:112]
         return int(((band[..., :3].sum(axis=2) > 300) & (band[..., 3] > 200)).sum())
 
-    def test_the_dot_shrinks_as_the_wave_extends(self, app):
+    def test_the_dot_is_consumed_early(self, app):
         b = BubbleWidget(UiSettings(size=200))
         b.show()
         b.set_mode(VisualMode.SPEAKING)
@@ -498,13 +498,14 @@ class TestDotVolume:
         for _ in range(60):
             b._advance(1 / 30)          # settle silent: full dot
         counts = []
-        for ext in (0.0, 0.5, 0.9):
+        for ext in (0.0, 0.15, 0.3, 0.5):
             b._audio_extent = ext       # pin the reach, then look
             counts.append(self.above_centre_lit(b))
         b.close()
-        assert counts[0] >= 8                        # clearly visible at rest
-        assert counts[0] > counts[1] > counts[2]     # smaller, not fainter
-        assert counts[2] <= 2                         # all but gone at 0.9
+        assert counts[0] >= 8            # clearly visible at rest
+        assert counts[0] > counts[1]     # already flattening at 0.15
+        assert counts[2] <= 2            # gone by 0.3, not lingering to 0.6
+        assert counts[3] <= 2
 
     def test_the_dot_keeps_its_brightness_while_shrinking(self, app):
         """A shape change, not a fade: the remaining dot pixels stay lit."""
@@ -517,7 +518,7 @@ class TestDotVolume:
         b._audio_extent = 0.0
         full = b.grab().toImage()
         full = full.convertToFormat(full.Format.Format_RGBA8888)
-        b._audio_extent = 0.5
+        b._audio_extent = 0.15          # still visible, mid-stretch
         half = b.grab().toImage()
         half = half.convertToFormat(half.Format.Format_RGBA8888)
         b.close()
