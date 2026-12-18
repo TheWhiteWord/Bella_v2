@@ -144,6 +144,21 @@ class TestRibbonCentre:
         x, c = wm.ribbon_centre(wm.ribbon_amplitudes(prof), 0.3)
         assert x.shape == c.shape == (wm.RIBBON_POINTS + 1,)
 
+    def test_centre_at_reproduces_the_grid_curve(self):
+        """ribbon_centre_at evaluates the same curve off its grid: the lens
+        rides the line's wave instead of drawing a second one."""
+        prof = np.linspace(0, 1, wm.RIBBON_POINTS + 1)
+        amp = wm.ribbon_amplitudes(prof)
+        for extent in (0.0, 0.35, 1.0):
+            x, c = wm.ribbon_centre(amp, 0.7, extent=extent)
+            assert np.allclose(c, wm.ribbon_centre_at(amp, 0.7, extent, x),
+                               atol=1e-12)
+
+    def test_centre_at_flattens_beyond_the_reach(self):
+        half_w = wm.ribbon_half_width(0.5)
+        beyond = wm.ribbon_centre_at(0.3, 0.0, 0.5, [0.5 + 2 * half_w])
+        assert beyond[0] == pytest.approx(0.0)
+
 
 class TestCoreLens:
     """The dot->line lens (reference: mocks/Circle-to-Line Morph Animation.gif):

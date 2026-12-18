@@ -663,3 +663,30 @@ class TestLineLensSeam:
         centre_row = disk[3, :].mean()      # the row the line crosses
         off_rows = (disk[0, :].mean() + disk[6, :].mean()) / 2
         assert abs(centre_row - off_rows) < 12
+
+
+class TestLensRidesLine:
+    """With the lens lagging the line there is still ONE wave: the lens
+    band is centred on the line's curve, so no column shows two separate
+    lit bands (before, the lens drew its own smaller wave — two lines)."""
+
+    def test_no_second_wave_while_the_lens_lags(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b._target_intensity = b._intensity = 1.0
+        for _ in range(45):
+            b._advance(1 / 30)          # settled loud: a full sine
+        b._audio_extent = 1.0
+        b._lens_extent = 0.5            # lagging: mass at half reach
+        img = b.grab().toImage()
+        img = img.convertToFormat(img.Format.Format_RGBA8888)
+        b.close()
+        arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+            img.height(), img.width(), 4).astype(int)
+        bright = (arr[..., :3].sum(axis=2) > 300) & (arr[..., 3] > 200)
+        for x in range(60, 141, 4):     # central columns, inside the lens
+            rows = np.where(bright[40:160, x])[0]
+            if len(rows) < 2:
+                continue
+            assert (np.diff(rows) <= 2).all(), f"column {x}: two lit bands"

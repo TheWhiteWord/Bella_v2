@@ -199,6 +199,33 @@ def smoothstep(x: float) -> float:
     return x * x * (3.0 - 2.0 * x)
 
 
+def ribbon_half_width(extent: float, x_margin: float = 0.07) -> float:
+    """Half width (diameter units) of the ribbon's reach at ``extent``."""
+    full_half = 0.5 - x_margin
+    return DOT_HALF + (full_half - DOT_HALF) * min(max(extent, 0.0), 1.0)
+
+
+def ribbon_centre_at(amplitude, phase: float, extent: float, x,
+                     cycles: float = 5.5, x_margin: float = 0.07) -> np.ndarray:
+    """The ribbon's centre curve evaluated at absolute ``x`` positions
+    (0..1 across the widget) — the same curve ``ribbon_centre`` samples on
+    its own grid.  The lens uses this to ride the line's wave over its own
+    (lagging) reach instead of drawing a second wave.  Positions beyond
+    the reach flatten to the centre (the envelope clips at the tips).
+    ``amplitude`` may be a scalar or a per-point array on the ``_U`` grid.
+    """
+    full_half = 0.5 - x_margin
+    half_w = ribbon_half_width(extent, x_margin)
+    cyc = max(cycles * half_w / full_half, 0.05)
+    t = (np.asarray(x, dtype=float) - 0.5) / half_w
+    u = (t + 1.0) / 2.0
+    amp = np.asarray(amplitude, dtype=float)
+    a = (np.full_like(u, float(amp)) if amp.ndim == 0
+         else np.interp(u, _U, amp))
+    env = np.clip(1.0 - t ** 6, 0.0, 1.0)
+    return a * env * np.sin(2.0 * math.pi * cyc * u + phase)
+
+
 def ribbon_centre(amplitude, phase: float, extent: float = 1.0,
                   cycles: float = 5.5, x_margin: float = 0.07):
     """Return ``(x, centre)`` arrays: the sine centre line on its own.
@@ -209,12 +236,9 @@ def ribbon_centre(amplitude, phase: float, extent: float = 1.0,
     ring/ribbon transitions pass through; it grows symmetrically from the
     centre.  ``amplitude`` may be a scalar or a per-point array.
     """
-    full_half = 0.5 - x_margin
-    half_w = DOT_HALF + (full_half - DOT_HALF) * min(max(extent, 0.0), 1.0)
-    cyc = max(cycles * half_w / full_half, 0.05)
-    centre = amplitude * _ENVELOPE * np.sin(2.0 * math.pi * cyc * _U + phase)
+    half_w = ribbon_half_width(extent, x_margin)
     x = 0.5 + _T * half_w
-    return x, centre
+    return x, ribbon_centre_at(amplitude, phase, extent, x, cycles, x_margin)
 
 
 def ribbon_edges(amplitude, phase: float, half_thickness: float,

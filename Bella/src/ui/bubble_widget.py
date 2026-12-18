@@ -10,14 +10,17 @@ import math
 import time
 from typing import Optional
 
+import numpy as np
+
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
                            QPainterPath, QPen, QPixmap, QRadialGradient)
 from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
-from wave_math import (EnvelopeHistory, StateFader, VisualMode, core_lens_height,
-                       core_lens_profile, ribbon_amplitudes, ribbon_centre,
+from wave_math import (RIBBON_POINTS, EnvelopeHistory, StateFader, VisualMode,
+                       core_lens_height, core_lens_profile, ribbon_amplitudes,
+                       ribbon_centre, ribbon_centre_at, ribbon_half_width,
                        ripple_rings, scale_intensity, smoothstep)
 
 FPS = 30
@@ -213,7 +216,7 @@ class BubbleWidget(QWidget):
             # stroke in the same ink: where line and lens overlap the
             # pixels are identical, so no seam shows inside the circle
             self._paint_ribbon_glow(p, d, main, e_eff)
-        self._paint_core(p, d, main, self._lens_extent)
+        self._paint_core(p, d, main, self._lens_extent, e_eff)
         if e_eff > 0.001:
             self._paint_ribbon_core(p, d, main, e_eff)
         p.setClipping(False)
@@ -228,7 +231,8 @@ class BubbleWidget(QWidget):
         p.drawEllipse(c, d * 0.46, d * 0.46)
         p.end()
 
-    def _paint_core(self, p: QPainter, d: float, rgb, e_eff: float) -> None:
+    def _paint_core(self, p: QPainter, d: float, rgb, lens_e: float,
+                    line_e: float) -> None:
         """The dot<->line lens: a filled bulge riding the wave's centre line.
 
         Circle at rest; as the reach grows its pointed tips lead the
@@ -236,16 +240,22 @@ class BubbleWidget(QWidget):
         line's own thickness only at full reach — the dot becomes the
         line instead of vanishing (reference: mocks/Circle-to-Line
         Morph Animation.gif).  Constant ink, shape only.
+
+        The bulge rides the LINE's curve (sampled over its own lagging
+        reach), so lens and line are one wave — thick where the mass
+        lags, thin at the leading tips — never two lines.
         """
-        h_center = core_lens_height(e_eff)
+        h_center = core_lens_height(lens_e)
         if h_center * d < 0.75:          # thinner than the line itself: done
             return
         prof = self._env.profile(self._anim_t)
-        x, centre = ribbon_centre(ribbon_amplitudes(prof) * e_eff ** 1.5,
-                                   2 * math.pi * 0.6 * self._anim_t, extent=e_eff)
-        half_w = max((x[-1] - x[0]) / 2.0, 1e-6)
+        amp = ribbon_amplitudes(prof) * line_e ** 1.5
+        phase = 2 * math.pi * 0.6 * self._anim_t
+        half_w = ribbon_half_width(lens_e)
+        x = 0.5 + np.linspace(-1.0, 1.0, RIBBON_POINTS + 1) * half_w
+        centre = ribbon_centre_at(amp, phase, line_e, x)
         u = (x - 0.5) / half_w
-        h = h_center * core_lens_profile(e_eff, u)
+        h = h_center * core_lens_profile(lens_e, u)
         path = QPainterPath()
         path.moveTo(x[0] * d, d / 2 + (centre[0] - h[0]) * d)
         for xi, yi in zip(x[1:], centre[1:] - h[1:]):
