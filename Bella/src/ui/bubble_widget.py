@@ -31,22 +31,6 @@ DRAG_THRESHOLD_PX = 6
 GLASS = 0.435            # glass radius as a fraction of the widget diameter
 HUE_SWING = 0.08         # speaking colour breathes +-8 % of the hue wheel around rose
 
-# TEMPORARY debug instrumentation (remove after diagnosing the early fold):
-# unconditionally log the ribbon's per-frame state so a live session can be
-# inspected offline (the env-gated version never reached the visualizer).
-_RIBBON_DEBUG_PATH = "/tmp/bella_ribbon_debug.log"
-_DBG_HANDLE = None
-
-
-def _ribbon_debug_log(msg: str) -> None:
-    global _DBG_HANDLE
-    try:
-        if _DBG_HANDLE is None:
-            _DBG_HANDLE = open(_RIBBON_DEBUG_PATH, "a", buffering=1)
-        _DBG_HANDLE.write(msg + "\n")
-    except OSError:
-        pass
-
 # --- ribbon path (the "ribbon" theme's speaking look) --------------------
 # The one body: a single filled outline around the wave's centre line — the
 # drop (circle) at rest, the stream (line) at full extension.  Neon: stacked
@@ -55,17 +39,13 @@ RIBBON_GLOW_STROKES = ((0.016, 0.16), (0.009, 0.40))
 BODY_HALF_MIN_PX = 0.7       # stream half-thickness floor, px
 BODY_HALF_UNITS = 0.002      # stream half-thickness, diameter units
 
-# Speaking extent: the wave grows out of the centre point on voice onset
-# and then HOLDS for the whole turn — pauses only flatten the wave
-# (loudness shapes the amplitude, not the length).  The line contracts
-# when her voice actually stops sounding: the engine registers the end of
-# delivery when the last PCM is handed to the player pipe, which can be
-# seconds before the sound leaves the speakers, so the mode leaving
-# SPEAKING starts a tail that holds while the output is still audible and
-# folds after RETRACT_HOLD_S of silence.  Intensity at or below
-# EXTENT_FLOOR counts as no voice (onset gate / tail silence).
-EXTENT_FLOOR = 0.08
-RETRACT_HOLD_S = 0.5   # output silence after mode-leave before the line folds
+# Speaking extent: the line follows the MODE, which the sound-driven
+# decider (sound_modes.SoundModeDecider) only shows while her voice is
+# audible on the output tap — latched through pauses shorter than its
+# hold.  So the bubble no longer second-guesses the mode with its own
+# onset gate or silence tail: expand while SPEAKING, retract when the
+# mode leaves; pauses inside the hold only flatten the wave (the
+# envelope shapes amplitude, not reach).
 RETRACT_RATE = 4.0     # reach units per second at full retract speed; inside
                        # the ploop zone (retract_rate) it drops to a constant
                        # slow rate so the drop's re-form stays visible
@@ -103,9 +83,6 @@ class BubbleWidget(QWidget):
         self._env = EnvelopeHistory()
         self._anim_t = 0.0          # seconds of animation time (drives the wave phase)
         self._audio_extent = 0.0    # speaking: voice-driven reach of the wave
-        self._turn_active = False   # the line holds while a turn is live
-        self._tail_silence_t = 0.0  # output silence accumulated after mode-leave
-        self._extent_level = 0.0    # fast-release follower of the voice, for the onset
         self._expand_t = 0.0        # eased expand progress (0..1 over EXPAND_SECONDS)
         self._retract_w = 0.0       # 0 = expand drop profile, 1 = retract profile
         self._prev_e_eff = 0.0      # last frame's extent, for direction
@@ -121,10 +98,6 @@ class BubbleWidget(QWidget):
         self._timer.setInterval(int(1000 / FPS))
         self._timer.timeout.connect(self._tick)
         self._timer.start()
-        try:
-            open(_RIBBON_DEBUG_PATH, "w").close()   # fresh log per session
-        except OSError:
-            pass
 
     # ---- public API -----------------------------------------------------
 
@@ -148,8 +121,6 @@ class BubbleWidget(QWidget):
         self._bands = bands
 
     def set_mode(self, mode: VisualMode) -> None:
-        if mode is not self._mode:
-            _ribbon_debug_log(f"{time.time():.3f} MODE {self._mode.value} -> {mode.value}")
         self._mode = mode
 
     @property
@@ -177,50 +148,19 @@ class BubbleWidget(QWidget):
             self._advance_ribbon(dt)
 
     def _advance_ribbon(self, dt: float) -> None:
-        """Step the ribbon path: envelope history, onset latch, extent morph.
+        """Step the ribbon path: envelope history and the extent morph.
 
-        The mode IS the turn: the engine emits SPEAKING when delivery
-        starts and leaves it when the turn ends.  So the line expands once
-        on voice onset, HOLDS for the whole turn — pauses only flatten the
-        wave (the envelope shapes amplitude, not reach).  The retract
-        follows the SOUND, not the state event: the engine registers the
-        end of delivery when the last PCM reaches the player pipe, which
-        can precede the audible end by seconds, so after mode-leave the
-        line holds while her voice is still audible and folds after
-        RETRACT_HOLD_S of silence.  Ribbon-work held the line the same
-        way (its fader pinned the extent to the mode); the audio-silence
-        latch there was the demo bench's turn-end proxy, which the live
-        engine's state replaces — measured against Bella's own audio gaps
-        it retracted mid-turn.
+        The mode IS the sound: the decider only shows SPEAKING while her
+        voice is audible on the output tap, latched through pauses
+        shorter than its hold — so the line simply follows the mode.
+        Expand while SPEAKING, retract when the mode leaves; pauses
+        inside the hold only flatten the wave (the envelope shapes
+        amplitude, not reach).
         """
         self._anim_t += dt
         # the ribbon samples this history per point (centre first, tips last)
         self._env.push(self._anim_t, self._intensity)
-        # fast-release follower of the voice, for the onset detection
-        lrate = 18.0 if self._target_intensity > self._extent_level else 25.0
-        self._extent_level += ((self._target_intensity - self._extent_level)
-                               * min(1.0, dt * lrate))
-        if self._mode is VisualMode.SPEAKING:
-            if not self._turn_active and self._extent_level > EXTENT_FLOOR:
-                self._turn_active = True       # voice onset: expand once
-            self._tail_silence_t = 0.0
-            target = 1.0 if self._turn_active else 0.0
-        elif self._turn_active:
-            # Mode left speaking, but the engine registers the end of
-            # delivery when the last PCM reaches the player pipe — her
-            # voice can still be sounding for seconds after that
-            # (remote_tts.wait_until_done is queue.join() plus a fixed
-            # 1 s).  Keep the line while the output is audible; fold only
-            # after RETRACT_HOLD_S of actual silence.
-            if self._extent_level > EXTENT_FLOOR:
-                self._tail_silence_t = 0.0
-            else:
-                self._tail_silence_t += dt
-            if self._tail_silence_t >= RETRACT_HOLD_S:
-                self._turn_active = False
-            target = 1.0 if self._turn_active else 0.0
-        else:
-            target = 0.0
+        target = 1.0 if self._mode is VisualMode.SPEAKING else 0.0
         # extend: eased over EXPAND_SECONDS — ribbon-work's approved pacing
         # (the dormant fader eased the point->line stretch with smoothstep).
         # A mid-morph reversal re-syncs the progress, so there is never a
@@ -243,10 +183,6 @@ class BubbleWidget(QWidget):
         self._retract_w += ((1.0 if falling else 0.0) - self._retract_w) \
             * min(1.0, dt * rate)
         self._prev_e_eff = self._audio_extent
-        _ribbon_debug_log(
-            f"{time.time():.3f} frame mode={self._mode.value} turn={int(self._turn_active)} "
-            f"tgt={self._target_intensity:.3f} lvl={self._extent_level:.3f} "
-            f"ext={self._audio_extent:.3f} tail={self._tail_silence_t:.2f} target={target:.1f}")
 
     # ---- painting -------------------------------------------------------
 
@@ -354,7 +290,7 @@ class BubbleWidget(QWidget):
     # ---- ribbon path (the "ribbon" theme's speaking look) ----------------
 
     def _paint_ribbon(self, p: QPainter, d: float, rgb) -> None:
-        """The one body, painted while speaking or during the retract tail.
+        """The one body, painted while speaking or during the retract.
 
         Glow strokes go under the body in the same ink (the body hides them
         where they overlap, so there is no seam).  The line never fades while

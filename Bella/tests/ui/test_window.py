@@ -161,54 +161,41 @@ class TestRibbonPath:
         # the speaking layer is empty: the widget paints the body itself
         assert ribbon.speaking(VoiceState(), 1.0) == []
 
-    def test_latch_stays_closed_outside_speaking(self, app):
+    def test_no_line_outside_speaking(self, app):
         b = stepped("ribbon", VisualMode.IDLE)
         drive(b, 1.0, speech(1.0))
         assert b._audio_extent == pytest.approx(0.0)
-        assert not b._turn_active
         b.close()
 
-    def test_no_voice_means_no_line_even_in_speaking(self, app):
-        """The onset gate: SPEAKING with no voice yet never expands."""
+    def test_speaking_mode_expands_without_second_guessing(self, app):
+        """The onset gate moved to the decider: mode SPEAKING already means
+        her voice is audible on the output tap, so the bubble trusts the
+        mode — a flat wave, but the line is there (pauses inside the
+        decider's hold must not drop it)."""
         b = stepped("ribbon", VisualMode.SPEAKING)
         drive(b, 1.0, lambda t: 0.0)
-        assert b._audio_extent == pytest.approx(0.0)
-        assert not b._turn_active
+        assert b._audio_extent > 0.9
         b.close()
 
-    def test_onset_expands_once_and_the_line_holds_through_silence(self, app):
-        """The mode is the turn: expand once on voice onset, then hold for
-        the whole SPEAKING mode — pauses flatten the wave, they do not
-        retract the line (Bella's inter-chunk gaps must not drop it)."""
+    def test_the_line_holds_through_silence_while_speaking(self, app):
+        """Expand on SPEAKING, then hold for the whole mode — pauses
+        flatten the wave, they do not retract the line (Bella's
+        inter-chunk gaps must not drop it)."""
         b = stepped("ribbon", VisualMode.SPEAKING)
         drive(b, 0.5, speech(1.0))
-        assert b._audio_extent > 0.9                  # expanded on the onset
-        assert b._turn_active
+        assert b._audio_extent > 0.9                  # expanded
         drive(b, 5.0, lambda t: 0.0)                  # long silence mid-turn
-        assert b._audio_extent > 0.9 and b._turn_active   # still holding
+        assert b._audio_extent > 0.9                  # still holding
         b.close()
 
-    def test_leaving_speaking_retracts_after_the_sound_ends(self, app):
+    def test_leaving_speaking_retracts(self, app):
+        """The decider only leaves SPEAKING after its silence hold has
+        elapsed, so the retract starts as soon as the mode leaves."""
         b = stepped("ribbon", VisualMode.SPEAKING)
         drive(b, 0.5, speech(1.0))
         b.set_mode(VisualMode.IDLE)
-        drive(b, 2.0, lambda t: 0.0)      # tail hold + ploop retract
+        drive(b, 2.0, lambda t: 0.0)      # ploop retract
         assert b._audio_extent < 0.01
-        assert not b._turn_active
-        b.close()
-
-    def test_tail_holds_while_her_voice_is_still_sounding(self, app):
-        """The engine can leave SPEAKING before the last sentence finishes
-        playing (delivery is registered at the player pipe, not at the
-        speakers).  The line must hold while the output is still audible
-        and fold only after the sound actually stops."""
-        b = stepped("ribbon", VisualMode.SPEAKING)
-        drive(b, 0.5, speech(1.0))
-        b.set_mode(VisualMode.IDLE)       # engine registers delivery end
-        drive(b, 1.0, speech(1.0))         # ...but her voice keeps sounding
-        assert b._audio_extent > 0.9 and b._turn_active   # held through it
-        drive(b, 2.0, lambda t: 0.0)       # sound stops: folds after the hold
-        assert b._audio_extent < 0.01 and not b._turn_active
         b.close()
 
     def test_body_renders_while_speaking(self, app):
