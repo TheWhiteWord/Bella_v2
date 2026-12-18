@@ -62,6 +62,15 @@ BODY_DRAIN_AT = 0.35         # extent where the deformation freezes and the drai
 BODY_DRAIN_EXP = 1.2         # drain curve
 BODY_NECK_P = 3.0            # frozen neck exponents (reached at BODY_DRAIN_AT)
 BODY_NECK_Q = 1.5
+# Horizontal stretch (the GIF effect, user-picked V1 from
+# mocks/preview-stretch-candidates.png): early in the morph the bulge
+# spans the whole reach — the circle itself deforms into an oval/lens —
+# then concentrates back to width 2r as the line emerges.
+# BODY_SPAN_END = 0 would disable the stretch (bulge width stays 2r).
+BODY_SPAN_END = 0.70         # extent over which the full-span stretch runs
+BODY_SPAN_EXP = 1.0          # span falloff curve
+LENS_P = BODY_NECK_P         # bulge taper exponents at full morph
+LENS_Q = BODY_NECK_Q
 # Retract choreography (user-settled): the drop stays DRAINED while the
 # line is long and re-forms only when the line is already close to the
 # circle — the visible focus is the circle re-forming, with very little
@@ -217,24 +226,37 @@ def body_drop_radius(e: float, s: float, retract_w: float = 0.0) -> float:
     return r_expand + (r_retract - r_expand) * w
 
 
+def body_bulge_halfwidth(e: float, r: float, half_w: float) -> float:
+    """Half-width of the bulge: never narrower than the drop radius ``r``,
+    stretched toward the full reach early in the morph (the circle deforms
+    into an oval/lens before the line emerges)."""
+    if BODY_SPAN_END <= 0:
+        return r
+    span = max(0.0, 1.0 - e / BODY_SPAN_END) ** BODY_SPAN_EXP
+    return max(r, half_w * span)
+
+
 def body_neck_exponents(e: float) -> tuple[float, float]:
-    """``(p, q)`` of the drop profile: eases from the circle (2, 0.5)
-    to the frozen neck shape over the deformation phase, then stays
-    frozen — the deformation stops when the drain starts."""
+    """``(p, q)`` of the bulge taper: the circle (2, 0.5) at rest, easing
+    toward the lens/neck shape over the morph, then holding."""
     e = min(max(e, 0.0), 1.0)
-    k = min(e / BODY_DRAIN_AT, 1.0)
-    return (2.0 + (BODY_NECK_P - 2.0) * k, 0.5 + (BODY_NECK_Q - 0.5) * k)
+    end = BODY_SPAN_END if BODY_SPAN_END > 0 else BODY_DRAIN_AT
+    k = min(e / end, 1.0) if end > 0 else 1.0
+    return (2.0 + (LENS_P - 2.0) * k, 0.5 + (LENS_Q - 0.5) * k)
 
 
 def body_profile(e: float, u: np.ndarray, s: float, half_w: float,
                  retract_w: float = 0.0) -> np.ndarray:
     """Per-point half-thickness of the one body at normalised positions
     ``u`` (-1..1 across the reach): the stream thickness ``s`` at the
-    sides, the drop's arc in the middle, joined by the neck.
-    ``half_w`` is the reach half-width (diameter units); ``retract_w``
-    blends the expand/retract drop profiles (see :func:`body_drop_radius`)."""
+    sides, the bulge's arc in the middle (half-width from
+    :func:`body_bulge_halfwidth` — stretched full-span early in the morph),
+    joined by the taper.  ``half_w`` is the reach half-width (diameter
+    units); ``retract_w`` blends the expand/retract drop profiles (see
+    :func:`body_drop_radius`)."""
     r = body_drop_radius(e, s, retract_w)
-    u_drop = min(r / half_w, 1.0) if half_w > 1e-9 else 1.0
+    b = body_bulge_halfwidth(e, r, half_w)
+    u_drop = min(b / half_w, 1.0) if half_w > 1e-9 else 1.0
     p, q = body_neck_exponents(e)
     v = np.minimum(np.abs(u) / max(u_drop, 1e-9), 1.0)
     drop = np.power(np.clip(1.0 - np.power(v, p), 0.0, 1.0), q)

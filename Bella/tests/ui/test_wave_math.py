@@ -182,15 +182,32 @@ class TestBody:
             assert wm.body_drop_radius(e, self.S) == pytest.approx(wm.DOT_HALF)
 
     def test_neck_eases_then_freezes(self):
-        """The deformation eases from the circle to the neck shape over
-        the deformation phase, then stops changing."""
+        """The taper eases from the circle to the lens/neck shape over
+        the morph span, then stops changing."""
         assert wm.body_neck_exponents(0.0) == (pytest.approx(2.0), pytest.approx(0.5))
-        p_mid, q_mid = wm.body_neck_exponents(wm.BODY_DRAIN_AT / 2)
-        assert 2.0 < p_mid < wm.BODY_NECK_P
-        assert 0.5 < q_mid < wm.BODY_NECK_Q
-        for e in (wm.BODY_DRAIN_AT, 0.7, 1.0):
-            assert wm.body_neck_exponents(e) == (pytest.approx(wm.BODY_NECK_P),
-                                                 pytest.approx(wm.BODY_NECK_Q))
+        end = wm.BODY_SPAN_END if wm.BODY_SPAN_END > 0 else wm.BODY_DRAIN_AT
+        p_mid, q_mid = wm.body_neck_exponents(end / 2)
+        assert 2.0 < p_mid < wm.LENS_P
+        assert 0.5 < q_mid < wm.LENS_Q
+        for e in (end, 0.7, 1.0):
+            assert wm.body_neck_exponents(e) == (pytest.approx(wm.LENS_P),
+                                                 pytest.approx(wm.LENS_Q))
+
+    def test_bulge_stretches_full_span_early_then_concentrates(self):
+        """The GIF effect: early in the morph the bulge spans the whole
+        reach (the circle deforms into an oval), later it narrows back
+        to the drop radius as the line emerges."""
+        s = self.S
+        half_w = lambda e: wm.DOT_HALF + (0.43 - wm.DOT_HALF) * e
+        r = lambda e: wm.body_drop_radius(e, s)
+        if wm.BODY_SPAN_END > 0:
+            e_early = wm.BODY_SPAN_END / 2
+            b = wm.body_bulge_halfwidth(e_early, r(e_early), half_w(e_early))
+            assert b > r(e_early)                     # stretched beyond the drop
+            assert b <= half_w(e_early)               # but within the reach
+        for e in (0.0, 1.0):
+            assert wm.body_bulge_halfwidth(e, r(e), half_w(e)) == \
+                pytest.approx(r(e))                   # rest and full line unchanged
 
     def test_drain_empties_the_drop(self):
         """Past the drain point the drop shrinks monotonically to the
