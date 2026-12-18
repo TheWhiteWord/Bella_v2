@@ -1,0 +1,3545 @@
+From 6418c7910d4d1e1567e7aee66ff8cc26a74a6760 Mon Sep 17 00:00:00 2001
+From: Bella UI rework <ui@bella.local>
+Date: Fri, 18 Dec 2026 03:21:57 +0000
+Subject: [PATCH 1/2] ui: QPainter bubble, PySide6, slide-out panel,
+ state-driven ripples
+
+- Draw the bubble live with QPainter (no PNG frame matrix / PIL pipeline)
+- Speaking: lens ribbon with drifting hue; Listening: teal inward ripples;
+  Thinking: amber outward ripples; ~400 ms crossfade of shape and colour
+- State from the engine trace file (no engine changes)
+- Expandable panel + context menu; persistent validated UI settings
+- Native window move (Wayland-safe); safer exit signalling
+- Port PyQt5 -> PySide6; Pillow/matplotlib move to optional 'tools' group
+- 65 new headless tests; ui tests now part of the suite; make ui-demo
+---
+ Bella/src/ui/audio_monitor.py                 |   43 +
+ Bella/src/ui/audio_processor.py               |    8 +-
+ Bella/src/ui/bella_visualizer.py              |  231 +---
+ Bella/src/ui/bubble_widget.py                 |  234 ++++
+ Bella/src/ui/demo.py                          |   52 +
+ Bella/src/ui/endpoint_catalog.py              |   72 ++
+ Bella/src/ui/panel_widget.py                  |  215 ++++
+ Bella/src/ui/trace_status.py                  |   74 ++
+ Bella/src/ui/ui_settings.py                   |   82 ++
+ Bella/src/ui/voice_intensity_meter.py         |    4 +-
+ Bella/src/ui/voice_visualizer.py              | 1013 +++++------------
+ Bella/src/ui/wave_math.py                     |  194 ++++
+ Bella/tests/conftest.py                       |    6 +-
+ Bella/tests/ui/conftest.py                    |    5 +
+ Bella/tests/ui/test_audio_monitor.py          |   63 +
+ Bella/tests/ui/test_trace_status.py           |   82 ++
+ Bella/tests/ui/test_ui_settings.py            |   54 +
+ Bella/tests/ui/test_visualizer.py             |   79 --
+ Bella/tests/ui/test_visualizer_integration.py |   86 --
+ Bella/tests/ui/test_wave_math.py              |  144 +++
+ Bella/tests/ui/test_window.py                 |  229 ++++
+ Makefile                                      |    7 +-
+ pyproject.toml                                |   12 +-
+ tasks/ui-rework/design-note.md                |   39 +
+ uv.lock                                       |  112 +-
+ 25 files changed, 2002 insertions(+), 1138 deletions(-)
+ create mode 100644 Bella/src/ui/audio_monitor.py
+ create mode 100644 Bella/src/ui/bubble_widget.py
+ create mode 100644 Bella/src/ui/demo.py
+ create mode 100644 Bella/src/ui/endpoint_catalog.py
+ create mode 100644 Bella/src/ui/panel_widget.py
+ create mode 100644 Bella/src/ui/trace_status.py
+ create mode 100644 Bella/src/ui/ui_settings.py
+ create mode 100644 Bella/src/ui/wave_math.py
+ create mode 100644 Bella/tests/ui/conftest.py
+ create mode 100644 Bella/tests/ui/test_audio_monitor.py
+ create mode 100644 Bella/tests/ui/test_trace_status.py
+ create mode 100644 Bella/tests/ui/test_ui_settings.py
+ delete mode 100755 Bella/tests/ui/test_visualizer.py
+ delete mode 100755 Bella/tests/ui/test_visualizer_integration.py
+ create mode 100644 Bella/tests/ui/test_wave_math.py
+ create mode 100644 Bella/tests/ui/test_window.py
+ create mode 100644 tasks/ui-rework/design-note.md
+
+diff --git a/Bella/src/ui/audio_monitor.py b/Bella/src/ui/audio_monitor.py
+new file mode 100644
+index 0000000..633d0cc
+--- /dev/null
++++ b/Bella/src/ui/audio_monitor.py
+@@ -0,0 +1,43 @@
++"""Find the PulseAudio/PipeWire monitor source that carries Bella's voice.
++
++Order of precedence (unchanged from the original visualizer):
++1. ``BELLA_MONITOR_SOURCE`` if set and not ``auto``,
++2. the ``.monitor`` source of ``BELLA_SINK`` (else the default sink),
++3. the first ``.monitor`` source found.
++"""
++from __future__ import annotations
++
++import os
++import subprocess
++from typing import Optional
++
++
++def _pactl(*args: str) -> str:
++    return subprocess.check_output(["pactl", *args], timeout=5).decode()
++
++
++def detect_monitor_source(log=print) -> Optional[str]:
++    explicit = os.environ.get("BELLA_MONITOR_SOURCE")
++    if explicit and explicit != "auto":
++        return explicit
++    try:
++        target_sink = os.environ.get("BELLA_SINK") or _pactl("get-default-sink").strip()
++        sources = _pactl("list", "short", "sources")
++    except (OSError, subprocess.SubprocessError) as e:
++        log(f"[Visualizer] Auto-detection error: {e}")
++        return None
++
++    monitors = []
++    for line in sources.splitlines():
++        parts = line.split()
++        if len(parts) >= 2 and ".monitor" in parts[1]:
++            monitors.append(parts[1])
++    for name in monitors:
++        if target_sink and target_sink in name:
++            log(f"[Visualizer] Found monitor for sink '{target_sink}': {name}")
++            return name
++    if monitors:
++        log(f"[Visualizer] Sink '{target_sink}' monitor not found, falling back to: {monitors[0]}")
++        return monitors[0]
++    log("[Visualizer] No monitor sources found.")
++    return None
+diff --git a/Bella/src/ui/audio_processor.py b/Bella/src/ui/audio_processor.py
+index 69a5ef9..6c1915b 100755
+--- a/Bella/src/ui/audio_processor.py
++++ b/Bella/src/ui/audio_processor.py
+@@ -17,7 +17,7 @@ import asyncio
+ import threading
+ from typing import Optional, Callable, Dict, List, Union, Tuple
+ from queue import Queue, Empty
+-from PyQt5.QtCore import QObject, pyqtSignal, QTimer
++from PySide6.QtCore import QObject, Signal, QTimer
+ 
+ class AudioProcessor(QObject):
+     """
+@@ -26,7 +26,7 @@ class AudioProcessor(QObject):
+     """
+     
+     # Signal emitted when audio intensity changes
+-    intensity_updated = pyqtSignal(float)
++    intensity_updated = Signal(float)
+     
+     def __init__(self, 
+                  smoothing_factor: float = 0.3, 
+@@ -234,7 +234,7 @@ class BellaAudioIntegration:
+ # Example usage (would be integrated with your voice assistant system)
+ if __name__ == "__main__":
+     import sys
+-    from PyQt5.QtWidgets import QApplication
++    from PySide6.QtWidgets import QApplication
+     
+     # Create app for Qt signals
+     app = QApplication(sys.argv)
+@@ -277,4 +277,4 @@ if __name__ == "__main__":
+     
+     # Exit after 1 second to see final intensity values
+     QTimer.singleShot(1000, app.quit)
+-    sys.exit(app.exec_())
++    sys.exit(app.exec())
+diff --git a/Bella/src/ui/bella_visualizer.py b/Bella/src/ui/bella_visualizer.py
+index 391cfee..db7fec9 100755
+--- a/Bella/src/ui/bella_visualizer.py
++++ b/Bella/src/ui/bella_visualizer.py
+@@ -11,9 +11,6 @@ Usage:
+ Options:
+     --size SIZE           Set the size (diameter) of the visualizer in pixels
+     --position X,Y        Position the visualizer at specific screen coordinates
+-    --always-on-top       Keep the visualizer on top of other windows (default)
+-    --frames-dir DIR      Directory containing wave frame images
+-    --no-simulation       Disable audio simulation and use real audio input
+ """
+ 
+ import sys
+@@ -47,234 +44,70 @@ def fix_cuda_paths():
+ fix_cuda_paths()
+ 
+ import argparse
+-import asyncio
+-import threading
+ 
+-from PyQt5.QtWidgets import QApplication
+-from PyQt5.QtCore import pyqtSignal, QObject
++from PySide6.QtWidgets import QApplication
+ 
+-# Import visualizer components
+-from voice_visualizer import VoiceVisualizerWindow, DEFAULT_SIZE, DEFAULT_POSITION
+-from audio_processor import AudioProcessor, BellaAudioIntegration
++from audio_monitor import detect_monitor_source
++from audio_processor import AudioProcessor
+ from system_audio_listener import SystemAudioListener
+-
+-# Set default paths
+-DEFAULT_FRAMES_DIR = os.path.join(os.path.dirname(__file__), "wave_frames")
+-
+-class AsyncHelper(QObject):
+-    """Helper class to run asyncio methods from a Qt application"""
+-    
+-    finished = pyqtSignal(object)
+-    
+-    def __init__(self, parent=None):
+-        super().__init__(parent)
+-        self.loop = asyncio.new_event_loop()
+-        self.thread = threading.Thread(target=self._run_loop, daemon=True)
+-        self.thread.start()
+-    
+-    def _run_loop(self):
+-        """Run the asyncio event loop in a separate thread"""
+-        asyncio.set_event_loop(self.loop)
+-        self.loop.run_forever()
+-    
+-    def run_coroutine(self, coro, callback=None):
+-        """
+-        Run a coroutine in the asyncio event loop
+-        
+-        Args:
+-            coro: Coroutine to run
+-            callback: Optional callback to call with the result
+-        """
+-        future = asyncio.run_coroutine_threadsafe(coro, self.loop)
+-        
+-        if callback:
+-            future.add_done_callback(
+-                lambda fut: self.finished.emit((callback, fut.result()))
+-            )
+-        
+-        return future
+-    
+-    def stop(self):
+-        """Stop the asyncio event loop"""
+-        self.loop.call_soon_threadsafe(self.loop.stop)
+-        self.thread.join(timeout=1.0)
++from voice_visualizer import DEFAULT_POSITION, DEFAULT_SIZE, VoiceVisualizerWindow
+ 
+ 
+ class BellaVisualizer:
+-    """
+-    Main class that integrates the voice visualizer with Bella's audio system
+-    """
+-    
+-    def __init__(self, frames_dir=DEFAULT_FRAMES_DIR,
+-                 size=DEFAULT_SIZE, position=DEFAULT_POSITION):
+-        """
+-        Initialize the Bella Visualizer integration
+-        
+-        Args:
+-            frames_dir: Directory containing wave frame images
+-            size: Size (diameter) of the visualizer window
+-            position: Position (x, y) of the visualizer window
+-        """
+-        self.frames_dir = frames_dir
+-        self.size = size
+-        self.position = position
+-        
+-        # Create application
++    """Wires Bella's output audio (monitor source) to the bubble window."""
++
++    def __init__(self, size=None, position=DEFAULT_POSITION):
+         self.app = QApplication(sys.argv)
+-        
+-        # Create async helper
+-        self.async_helper = AsyncHelper()
+-        self.async_helper.finished.connect(self._handle_async_result)
+-        
+-        # Create audio processor
+         self.audio_processor = AudioProcessor(smoothing_factor=0.3)
+-        self.audio_integration = None # Not using BellaAudioIntegration for system audio
++        self.system_audio_listener = None
++        self.visualizer = VoiceVisualizerWindow(size=size, position=position)
++        self.audio_processor.intensity_updated.connect(self.visualizer.set_voice_intensity)
+ 
+-        # Determine monitor source
+-        monitor_source = os.environ.get("BELLA_MONITOR_SOURCE", None)
+-        if not monitor_source or monitor_source == "auto":
+-            # Try to auto-detect
+-            try:
+-                import subprocess
+-                
+-                # Check for explicit sink from environment variable (passed from main.py)
+-                target_sink = os.environ.get("BELLA_SINK")
+-                if not target_sink:
+-                    # Fallback to default sink
+-                    target_sink = subprocess.check_output(["pactl", "get-default-sink"]).decode().strip()
+-                
+-                out = subprocess.check_output(["pactl", "list", "short", "sources"]).decode()
+-                
+-                # Try to find the monitor source for the target sink
+-                matching_monitor = None
+-                for line in out.splitlines():
+-                    parts = line.split()
+-                    if len(parts) >= 2:
+-                        name = parts[1]
+-                        if target_sink in name and ".monitor" in name:
+-                            matching_monitor = name
+-                            break
+-                
+-                if matching_monitor:
+-                    monitor_source = matching_monitor
+-                    print(f"[Visualizer] Found monitor for sink '{target_sink}': {monitor_source}")
+-                else:
+-                    # Generic fallback: pick the first available monitor
+-                    lines = [l for l in out.splitlines() if ".monitor" in l]
+-                    if lines:
+-                        monitor_source = lines[0].split()[1]
+-                        print(f"[Visualizer] Sink '{target_sink}' monitor not found, falling back to: {monitor_source}")
+-                    else:
+-                        monitor_source = None
+-                        print("[Visualizer] No monitor sources found.")
+-            except Exception as e:
+-                print(f"[Visualizer] Auto-detection error: {e}")
+-                monitor_source = None
+-
+-        # Create visualizer window
+-        self.visualizer = VoiceVisualizerWindow(
+-            frames_dir=frames_dir,
+-            size=size,
+-            position=position
+-        )
+-
+-        # Create system audio listener if monitor source is available
++        monitor_source = detect_monitor_source()
+         if monitor_source:
+-            # Use AudioProcessor for thread-safe intensity updates
+-            self.audio_processor.intensity_updated.connect(
+-                lambda intensity: self.visualizer.set_voice_intensity(intensity)
+-            )
+-
+             self.system_audio_listener = SystemAudioListener(
+                 monitor_source=monitor_source,
+                 sample_rate=48000,
+                 chunk_size=1024,
+-                callback=self.audio_processor.add_audio_chunk
++                callback=self.audio_processor.add_audio_chunk,
+             )
+         else:
+             print("[Visualizer] WARNING: No monitor source available. Animation will be idle.")
+ 
+-        # Start components if using real audio
+-        if self.audio_processor:
+-            self.audio_processor.start()
+-            print("[Visualizer] Audio processor started.")
++    def show(self):
++        self.visualizer.show()
+ 
++    def run(self):
++        self.audio_processor.start()
++        print("[Visualizer] Audio processor started.")
+         if self.system_audio_listener:
+             self.system_audio_listener.start()
+             print("[Visualizer] System audio listener started.")
+-    
+-    def _handle_async_result(self, result):
+-        """Handle results from async operations"""
+-        callback, data = result
+-        callback(data)
+-    
+-    def _on_audio_system_connected(self, success):
+-        """Handle connection to Bella's audio system"""
+-        if success:
+-            print("Successfully connected to Bella's audio system")
+-        else:
+-            print("Failed to connect to Bella's audio system, falling back to simulation")
+-            # Enable simulation mode
+-            self.visualizer.audio_simulator.set_speaking(True)
+-    
+-    def show(self):
+-        """Show the visualizer window"""
+-        self.visualizer.show()
+-    
+-    def run(self):
+-        """Run the application event loop"""
+-        exit_code = self.app.exec_()
+-
+-        # Clean up
+-        if self.audio_processor:
++        try:
++            return self.app.exec()
++        finally:
+             self.audio_processor.stop()
+-
+-        if self.audio_integration:
+-            self.audio_integration.disconnect()
+-
+-        if self.system_audio_listener:
+-            self.system_audio_listener.stop()
+-            print("[Visualizer] System audio listener stopped.")
+-
+-        self.async_helper.stop()
+-
+-        return exit_code
++            if self.system_audio_listener:
++                self.system_audio_listener.stop()
++                print("[Visualizer] System audio listener stopped.")
+ 
+ 
+ def parse_args():
+-    """Parse command line arguments"""
+     parser = argparse.ArgumentParser(description="Bella Voice Visualizer")
+-    parser.add_argument("--size", type=int, default=DEFAULT_SIZE,
+-                        help=f"Size of the visualizer in pixels (default: {DEFAULT_SIZE})")
+-    parser.add_argument("--position", type=str, default=f"{DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]}",
+-                        help=f"Position of the visualizer as X,Y (default: {DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]})")
+-    parser.add_argument("--always-on-top", action="store_true", default=True,
+-                        help="Keep the visualizer on top of other windows")
+-    parser.add_argument("--frames-dir", type=str, default=DEFAULT_FRAMES_DIR,
+-                        help="Directory containing wave frame images")
++    parser.add_argument("--size", type=int, default=None,
++                        help=f"Bubble size in pixels (default: saved setting, else {DEFAULT_SIZE})")
++    parser.add_argument("--position", type=str,
++                        default=f"{DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]}",
++                        help="Initial position X,Y (ignored by some Wayland compositors)")
+     return parser.parse_args()
+ 
+ 
+ def main():
+-    """Main entry point for the Bella Visualizer"""
+-    # Parse command line arguments
+     args = parse_args()
+-    
+-    # Parse position
+-    position = tuple(map(int, args.position.split(',')))
+-    
+-    # Create and run visualizer
+-    bella_visualizer = BellaVisualizer(
+-        frames_dir=args.frames_dir,
+-        size=args.size,
+-        position=position
+-    )
+-    
+-    # Show the visualizer window
+-    bella_visualizer.show()
+-    
+-    # Run the application
+-    return bella_visualizer.run()
++    position = tuple(map(int, args.position.split(",")))
++    viz = BellaVisualizer(size=args.size, position=position)
++    viz.show()
++    return viz.run()
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/Bella/src/ui/bubble_widget.py b/Bella/src/ui/bubble_widget.py
+new file mode 100644
+index 0000000..169ad9b
+--- /dev/null
++++ b/Bella/src/ui/bubble_widget.py
+@@ -0,0 +1,234 @@
++"""The Bella bubble: a dark glass sphere drawn live with QPainter.
++
++Replaces the old pre-rendered PNG frame matrix + per-frame PIL pipeline.
++Per frame the widget only blits one cached pixmap (the static glass sphere)
++and strokes/fills a handful of vector paths; nothing is rescaled.
++"""
++from __future__ import annotations
++
++import math
++import time
++from typing import Optional
++
++from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
++from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
++                           QPainterPath, QPen, QPixmap, QRadialGradient)
++from PySide6.QtWidgets import QWidget
++
++from ui_settings import UiSettings
++from wave_math import (StateFader, VisualMode, ribbon_amplitude, ribbon_edges,
++                       ribbon_half_thickness, ripple_rings, scale_intensity)
++
++FPS = 30
++DRAG_THRESHOLD_PX = 6
++
++
++def _qcolor(rgb, alpha: float = 1.0) -> QColor:
++    c = QColor(*rgb)
++    c.setAlphaF(min(max(alpha, 0.0), 1.0))
++    return c
++
++
++class BubbleWidget(QWidget):
++    """Animated bubble. Feed it ``set_intensity`` and ``set_mode``."""
++
++    drag_requested = Signal()
++    double_clicked = Signal()
++    context_requested = Signal(QPointF)  # global position
++
++    def __init__(self, settings: UiSettings, parent: Optional[QWidget] = None):
++        super().__init__(parent)
++        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
++        self._settings = settings
++        self._target_intensity = 0.0
++        self._intensity = 0.0
++        self._mode = VisualMode.IDLE
++        self._fader = StateFader()
++        self._hue = 0.0
++        self._t0 = time.monotonic()
++        self._last = self._t0
++        self._cache: Optional[QPixmap] = None
++        self._cache_key = None
++        self._press_pos: Optional[QPointF] = None
++        self._dragging = False
++        self.apply_settings(settings)
++
++        self._timer = QTimer(self)
++        self._timer.setInterval(int(1000 / FPS))
++        self._timer.timeout.connect(self._tick)
++        self._timer.start()
++
++    # ---- public API -----------------------------------------------------
++
++    def apply_settings(self, settings: UiSettings) -> None:
++        self._settings = settings
++        self.setFixedSize(settings.size, settings.size)
++        self._cache = None
++        self.update()
++
++    def set_intensity(self, raw: float) -> None:
++        """Raw 0..1 intensity from the audio processor."""
++        self._target_intensity = scale_intensity(raw, self._settings.sensitivity)
++
++    def set_mode(self, mode: VisualMode) -> None:
++        self._mode = mode
++
++    @property
++    def mode(self) -> VisualMode:
++        return self._mode
++
++    # ---- animation ------------------------------------------------------
++
++    def _tick(self) -> None:
++        now = time.monotonic()
++        dt = min(now - self._last, 0.25)
++        self._last = now
++        self._fader.update(dt, self._mode)
++        self._hue = (self._hue + self._settings.hue_speed * dt) % 1.0
++        # fast attack, slower release: voice-following without jitter
++        rate = 18.0 if self._target_intensity > self._intensity else 7.0
++        self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
++        self.update()
++
++    # ---- painting -------------------------------------------------------
++
++    def _sphere_pixmap(self) -> QPixmap:
++        dpr = self.devicePixelRatioF()
++        key = (self.width(), dpr, round(self._settings.screen_glow, 2))
++        if self._cache is not None and self._cache_key == key:
++            return self._cache
++        d = self.width()
++        pm = QPixmap(int(d * dpr), int(d * dpr))
++        pm.setDevicePixelRatio(dpr)
++        pm.fill(Qt.GlobalColor.transparent)
++        p = QPainter(pm)
++        p.setRenderHint(QPainter.RenderHint.Antialiasing)
++        r = d * 0.46
++        c = QPointF(d / 2, d / 2)
++        g = QRadialGradient(QPointF(d * 0.35, d * 0.28), d * 0.85)
++        g.setColorAt(0.0, QColor("#2b2e44"))
++        g.setColorAt(0.55, QColor("#14151f"))
++        g.setColorAt(1.0, QColor("#0b0c12"))
++        p.setPen(Qt.PenStyle.NoPen)
++        p.setBrush(QBrush(g))
++        p.drawEllipse(c, r, r)
++        # glass highlight (strength follows the "screen glow" setting)
++        p.save()
++        p.translate(d * 0.35, d * 0.23)
++        p.rotate(-24)
++        hl = QColor(255, 255, 255)
++        hl.setAlphaF(0.03 + 0.10 * self._settings.screen_glow)
++        p.setBrush(hl)
++        p.drawEllipse(QPointF(0, 0), d * 0.22, d * 0.10)
++        p.restore()
++        p.end()
++        self._cache, self._cache_key = pm, key
++        return pm
++
++    def paintEvent(self, _event) -> None:  # noqa: N802 (Qt API)
++        d = float(self.width())
++        s = self._settings
++        f = self._fader
++        main, end = f.colors(self._hue, s.saturation, s.wave_offset)
++        p = QPainter(self)
++        p.setRenderHint(QPainter.RenderHint.Antialiasing)
++        c = QPointF(d / 2, d / 2)
++
++        # soft outer glow in the current colour
++        glow = QRadialGradient(c, d * 0.5)
++        glow.setColorAt(0.80, _qcolor(main, 0.22 * s.screen_glow / 0.4))
++        glow.setColorAt(1.00, _qcolor(main, 0.0))
++        p.setPen(Qt.PenStyle.NoPen)
++        p.setBrush(QBrush(glow))
++        p.drawEllipse(c, d * 0.5, d * 0.5)
++
++        p.drawPixmap(0, 0, self._sphere_pixmap())
++
++        # everything animated lives inside the glass
++        clip = QPainterPath()
++        clip.addEllipse(c, d * 0.435, d * 0.435)
++        p.setClipPath(clip)
++        t = time.monotonic() - self._t0
++        if f.ribbon > 0.01:
++            self._paint_ribbon(p, d, main, f.ribbon, t)
++        if f.inward > 0.01:
++            self._paint_rings(p, d, main, f.inward, t, outward=False)
++        if f.outward > 0.01:
++            self._paint_rings(p, d, main, f.outward, t, outward=True)
++        p.setClipping(False)
++
++        # ring
++        grad = QLinearGradient(0, 0, d, d)
++        grad.setColorAt(0.0, _qcolor(main, 0.95))
++        grad.setColorAt(1.0, _qcolor(end, 0.95))
++        pen = QPen(QBrush(grad), max(1.5, d * 0.0125))
++        p.setPen(pen)
++        p.setBrush(Qt.BrushStyle.NoBrush)
++        p.drawEllipse(c, d * 0.46, d * 0.46)
++        p.end()
++
++    def _paint_ribbon(self, p: QPainter, d: float, rgb, weight: float, t: float) -> None:
++        i = self._intensity
++        x, up, lo = ribbon_edges(ribbon_amplitude(i), 2 * math.pi * 0.6 * t,
++                                 ribbon_half_thickness(i))
++        path = QPainterPath()
++        path.moveTo(x[0] * d, d / 2 + up[0] * d)
++        for xi, yi in zip(x[1:], up[1:]):
++            path.lineTo(xi * d, d / 2 + yi * d)
++        for xi, yi in zip(x[::-1], lo[::-1]):
++            path.lineTo(xi * d, d / 2 + yi * d)
++        path.closeSubpath()
++        p.setOpacity(weight)
++        # cheap glow: a wide translucent stroke under the solid fill
++        p.setPen(QPen(_qcolor(rgb, 0.28), d * 0.03, Qt.PenStyle.SolidLine,
++                      Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
++        p.setBrush(Qt.BrushStyle.NoBrush)
++        p.drawPath(path)
++        p.setPen(Qt.PenStyle.NoPen)
++        p.setBrush(_qcolor(rgb))
++        p.drawPath(path)
++        p.setOpacity(1.0)
++
++    def _paint_rings(self, p: QPainter, d: float, rgb, weight: float, t: float,
++                     outward: bool) -> None:
++        c = QPointF(d / 2, d / 2)
++        glass_r = d * 0.435
++        p.setOpacity(weight)
++        p.setBrush(Qt.BrushStyle.NoBrush)
++        for ring in ripple_rings(t, outward):
++            pen = QPen(_qcolor(rgb, ring.alpha), ring.width * d)
++            p.setPen(pen)
++            r = ring.radius * glass_r
++            p.drawEllipse(c, r, r)
++        core = QColor(*rgb)
++        core.setAlphaF(0.9)
++        p.setPen(Qt.PenStyle.NoPen)
++        p.setBrush(core)
++        p.drawEllipse(c, d * (0.025 if outward else 0.015), d * (0.025 if outward else 0.015))
++        p.setOpacity(1.0)
++
++    # ---- mouse ----------------------------------------------------------
++
++    def mousePressEvent(self, e) -> None:  # noqa: N802
++        if e.button() == Qt.MouseButton.LeftButton:
++            self._press_pos = e.position()
++            self._dragging = False
++        elif e.button() == Qt.MouseButton.RightButton:
++            self.context_requested.emit(e.globalPosition())
++
++    def mouseMoveEvent(self, e) -> None:  # noqa: N802
++        if (self._press_pos is not None and not self._dragging
++                and e.buttons() & Qt.MouseButton.LeftButton):
++            delta = e.position() - self._press_pos
++            if abs(delta.x()) + abs(delta.y()) > DRAG_THRESHOLD_PX:
++                self._dragging = True
++                self.drag_requested.emit()
++
++    def mouseReleaseEvent(self, e) -> None:  # noqa: N802
++        if e.button() == Qt.MouseButton.LeftButton:
++            self._press_pos = None
++            self._dragging = False
++
++    def mouseDoubleClickEvent(self, e) -> None:  # noqa: N802
++        if e.button() == Qt.MouseButton.LeftButton:
++            self.double_clicked.emit()
+diff --git a/Bella/src/ui/demo.py b/Bella/src/ui/demo.py
+new file mode 100644
+index 0000000..6d92ba9
+--- /dev/null
++++ b/Bella/src/ui/demo.py
+@@ -0,0 +1,52 @@
++#!/usr/bin/env python3
++"""Preview the bubble without the engine: ``make ui-demo``.
++
++Cycles Listening -> Thinking -> Speaking with a synthetic voice envelope, so
++you can see the crossfades, ripples and ribbon, and try the panel and menu.
++Settings you change here are saved like in the real app (BELLA_UI_SETTINGS
++points elsewhere if you want a scratch copy).
++"""
++import math
++import random
++import sys
++import time
++
++from PySide6.QtCore import QTimer
++from PySide6.QtWidgets import QApplication
++
++from voice_visualizer import VoiceVisualizerWindow
++from wave_math import VisualMode
++
++SEQUENCE = [(VisualMode.LISTENING, 4.0), (VisualMode.THINKING, 3.5), (VisualMode.SPEAKING, 7.0)]
++
++
++def main() -> int:
++    app = QApplication(sys.argv)
++    win = VoiceVisualizerWindow(trace=False, load_catalog=True)
++    win.show()
++    state = {"i": -1, "until": 0.0, "level": 0.0}
++
++    def tick():
++        now = time.monotonic()
++        if now >= state["until"]:
++            state["i"] = (state["i"] + 1) % len(SEQUENCE)
++            mode, length = SEQUENCE[state["i"]]
++            state["until"] = now + length
++            win.set_mode(mode)
++        if win.mode is VisualMode.SPEAKING:
++            syllable = 0.5 + 0.5 * math.sin(now * 9.0)          # word-like pulsing
++            target = max(0.0, syllable * (0.55 + 0.4 * random.random()))
++            state["level"] += (target - state["level"]) * 0.35
++        else:
++            state["level"] *= 0.8
++        win.set_voice_intensity(state["level"])
++
++    timer = QTimer()
++    timer.setInterval(30)
++    timer.timeout.connect(tick)
++    timer.start()
++    return app.exec()
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/Bella/src/ui/endpoint_catalog.py b/Bella/src/ui/endpoint_catalog.py
+new file mode 100644
+index 0000000..16ca90a
+--- /dev/null
++++ b/Bella/src/ui/endpoint_catalog.py
+@@ -0,0 +1,72 @@
++"""Fetch the chat models / TTS voices the endpoint offers, off the GUI thread.
++
++The engine owns inference; the UI only *lists* what is available so the panel
++can show it.  Calls are the engine's own async helpers
++(``config.list_models`` / ``config.list_voices``) run in a short-lived thread
++with its own event loop.  Every failure degrades to "just the configured
++value" - the panel must work with the endpoint down.
++"""
++from __future__ import annotations
++
++import asyncio
++import sys
++import threading
++from dataclasses import dataclass, field
++from pathlib import Path
++from typing import List, Optional
++
++from PySide6.QtCore import QObject, Signal
++
++_BELLA_DIR = str(Path(__file__).resolve().parents[2])
++if _BELLA_DIR not in sys.path:  # make `src.inference` importable when run as a script
++    sys.path.insert(0, _BELLA_DIR)
++
++
++@dataclass
++class Catalog:
++    chat_model: Optional[str] = None
++    chat_models: List[str] = field(default_factory=list)
++    tts_model: Optional[str] = None
++    tts_voice: Optional[str] = None
++    voices: List[str] = field(default_factory=list)
++    base_url: str = ""
++    reachable: bool = False
++
++
++def read_current() -> Catalog:
++    """Configured values straight from .env (no network)."""
++    try:
++        from src.inference import config
++        return Catalog(chat_model=config.chat_model(), tts_model=config.tts_model(),
++                       tts_voice=config.tts_voice(), base_url=config.base_url())
++    except Exception:
++        return Catalog()
++
++
++async def fetch_catalog() -> Catalog:
++    cat = read_current()
++    try:
++        from src.inference import config
++        cat.chat_models = await config.model_ids("chat")
++        cat.reachable = bool(cat.chat_models)
++        if cat.tts_model:
++            cat.voices = await config.list_voices(cat.tts_model, "tts")
++    except Exception:
++        pass
++    return cat
++
++
++class CatalogLoader(QObject):
++    """Runs :func:`fetch_catalog` in a thread; emits ``loaded`` on the GUI thread."""
++
++    loaded = Signal(object)
++
++    def refresh(self) -> None:
++        threading.Thread(target=self._run, daemon=True).start()
++
++    def _run(self) -> None:
++        try:
++            cat = asyncio.run(fetch_catalog())
++        except Exception:
++            cat = read_current()
++        self.loaded.emit(cat)
+diff --git a/Bella/src/ui/panel_widget.py b/Bella/src/ui/panel_widget.py
+new file mode 100644
+index 0000000..1e18de4
+--- /dev/null
++++ b/Bella/src/ui/panel_widget.py
+@@ -0,0 +1,215 @@
++"""The expandable panel that slides out of the bubble."""
++from __future__ import annotations
++
++from dataclasses import replace
++from typing import Optional
++
++from PySide6.QtCore import Qt, Signal
++from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout,
++                               QLabel, QPushButton, QSlider, QVBoxLayout, QWidget)
++
++from endpoint_catalog import Catalog
++from ui_settings import LIMITS, UiSettings
++from wave_math import LISTENING_RGB, THINKING_RGB, VisualMode
++
++PANEL_WIDTH = 340
++
++STATUS = {  # mode -> (label, colour)
++    VisualMode.IDLE: ("Starting up", "#8a90a6"),
++    VisualMode.LISTENING: ("Listening", "#%02x%02x%02x" % LISTENING_RGB),
++    VisualMode.THINKING: ("Thinking", "#%02x%02x%02x" % THINKING_RGB),
++    VisualMode.SPEAKING: ("Speaking", "#ff5d73"),
++}
++
++QSS = """
++QFrame#panel { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #171925, stop:1 #12131b);
++  border: 1px solid rgba(255,255,255,0.09); border-radius: 20px; }
++QLabel { color: #c9cde0; background: transparent; font-size: 13px; }
++QLabel#title { color: #eceef5; font-size: 17px; font-weight: 600; }
++QLabel#section { color: #8a90a6; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; }
++QLabel#hint, QLabel#value { color: #8a90a6; font-size: 11.5px; }
++QLabel#ok { color: #7fe0b0; font-size: 11.5px; }
++QLabel#down { color: #f5b84b; font-size: 11.5px; }
++QComboBox { background: #0d0e15; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
++  padding: 8px 12px; min-height: 28px; color: #eceef5; }
++QComboBox:disabled { color: #b4b9cc; }
++QComboBox QAbstractItemView { background: #12131b; color: #eceef5; selection-background-color: #2a2d42; }
++QSlider::groove:horizontal { height: 4px; background: #2a2d42; border-radius: 2px; }
++QSlider::sub-page:horizontal { background: #ff5d73; border-radius: 2px; }
++QSlider::handle:horizontal { background: #ffffff; width: 16px; height: 16px; margin: -6px 0; border-radius: 8px; }
++QCheckBox { color: #c9cde0; spacing: 10px; min-height: 44px; }
++QCheckBox::indicator { width: 40px; height: 22px; border-radius: 11px; background: #2a2d42; }
++QCheckBox::indicator:checked { background: #ff5d73; }
++QPushButton { background: transparent; border: 1px solid rgba(255,255,255,0.12); color: #c9cde0;
++  border-radius: 10px; min-height: 34px; padding: 0 14px; }
++QPushButton#quit { border-color: rgba(255,120,120,0.45); color: #ff9a9a; }
++QPushButton:hover { background: rgba(255,255,255,0.06); }
++QPushButton:focus, QSlider:focus, QCheckBox:focus, QComboBox:focus { border-color: #8aa4ff; }
++"""
++
++# (settings field, label, slider scale, number formatter)
++SLIDERS = [
++    ("size", "Size", 1, lambda v: f"{int(v)} px"),
++    ("opacity", "Opacity", 100, lambda v: f"{round(v * 100)}%"),
++    ("hue_speed", "Hue speed", 100, lambda v: f"{v:.2f}"),
++    ("saturation", "Saturation", 100, lambda v: f"{v:.2f}"),
++    ("wave_offset", "Wave offset", 100, lambda v: f"{v:.2f}"),
++    ("screen_glow", "Screen glow", 100, lambda v: f"{round(v * 100)}%"),
++]
++
++
++class PanelWidget(QFrame):
++    settings_changed = Signal(object)   # UiSettings
++    quit_requested = Signal()
++    collapse_requested = Signal()
++
++    def __init__(self, settings: UiSettings, parent: Optional[QWidget] = None):
++        super().__init__(parent)
++        self.setObjectName("panel")
++        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
++        self.setStyleSheet(QSS)
++        self.setFixedWidth(PANEL_WIDTH)
++        self._settings = settings
++        self._rows: dict[str, tuple[QSlider, QLabel]] = {}
++
++        root = QVBoxLayout(self)
++        root.setContentsMargins(18, 16, 18, 14)
++        root.setSpacing(6)
++
++        # header
++        head = QHBoxLayout()
++        col = QVBoxLayout()
++        title = QLabel("Bella")
++        title.setObjectName("title")
++        self._status = QLabel()
++        col.addWidget(title)
++        col.addWidget(self._status)
++        head.addLayout(col, 1)
++        collapse = QPushButton("›")
++        collapse.setAccessibleName("Collapse panel")
++        collapse.setFixedSize(34, 34)
++        collapse.clicked.connect(self.collapse_requested)
++        head.addWidget(collapse)
++        root.addLayout(head)
++        self.set_mode(VisualMode.IDLE)
++
++        # session (read-only in this phase; see hint)
++        root.addSpacing(10)
++        root.addWidget(self._section("SESSION"))
++        self._model = self._combo("Chat model", root)
++        self._voice = self._combo("Voice", root)
++        self._hint = QLabel("Shown from .env. Live switching needs the engine control "
++                            "socket (next phase).")
++        self._hint.setObjectName("hint")
++        self._hint.setWordWrap(True)
++        root.addWidget(self._hint)
++
++        # look
++        root.addSpacing(8)
++        root.addWidget(self._section("LOOK"))
++        grid = QGridLayout()
++        grid.setHorizontalSpacing(10)
++        grid.setVerticalSpacing(2)
++        for row, (name, label, scale, fmt) in enumerate(SLIDERS):
++            lo, hi = LIMITS[name]
++            slider = QSlider(Qt.Orientation.Horizontal)
++            slider.setRange(int(round(lo * scale)), int(round(hi * scale)))
++            slider.setAccessibleName(label)
++            val = QLabel()
++            val.setObjectName("value")
++            val.setMinimumWidth(52)
++            val.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
++            grid.addWidget(QLabel(label), row, 0)
++            grid.addWidget(slider, row, 1)
++            grid.addWidget(val, row, 2)
++            grid.setRowMinimumHeight(row, 30)
++            slider.valueChanged.connect(lambda v, n=name, s=scale: self._on_slider(n, v / s))
++            self._rows[name] = (slider, val)
++        grid.setColumnStretch(1, 1)
++        root.addLayout(grid)
++
++        self._top = QCheckBox("Always on top  (best effort on Wayland)")
++        self._top.toggled.connect(self._on_top)
++        root.addWidget(self._top)
++
++        # footer
++        foot = QHBoxLayout()
++        self._endpoint = QLabel("")
++        self._endpoint.setObjectName("ok")
++        foot.addWidget(self._endpoint, 1)
++        quit_btn = QPushButton("Quit Bella")
++        quit_btn.setObjectName("quit")
++        quit_btn.clicked.connect(self.quit_requested)
++        foot.addWidget(quit_btn)
++        root.addSpacing(4)
++        root.addLayout(foot)
++
++        self.load_settings(settings)
++
++    # ---- helpers --------------------------------------------------------
++
++    @staticmethod
++    def _section(text: str) -> QLabel:
++        lab = QLabel(text)
++        lab.setObjectName("section")
++        return lab
++
++    def _combo(self, label: str, root: QVBoxLayout) -> QComboBox:
++        root.addWidget(QLabel(label))
++        box = QComboBox()
++        box.setAccessibleName(label)
++        box.setEnabled(False)
++        box.setToolTip("Live switching arrives with the engine control socket.")
++        root.addWidget(box)
++        return box
++
++    def _on_slider(self, name: str, value: float) -> None:
++        if getattr(self, "_loading", False):
++            return
++        self._settings = replace(self._settings, **{name: value}).clamped()
++        fmt = next(f for n, _, _, f in SLIDERS if n == name)
++        self._rows[name][1].setText(fmt(getattr(self._settings, name)))
++        self.settings_changed.emit(self._settings)
++
++    def _on_top(self, on: bool) -> None:
++        if getattr(self, "_loading", False):
++            return
++        self._settings = replace(self._settings, always_on_top=on)
++        self.settings_changed.emit(self._settings)
++
++    # ---- public API -----------------------------------------------------
++
++    def load_settings(self, settings: UiSettings) -> None:
++        """Push settings into the controls without emitting changes."""
++        self._loading = True
++        self._settings = settings
++        for name, label, scale, fmt in SLIDERS:
++            slider, val = self._rows[name]
++            slider.setValue(int(round(getattr(settings, name) * scale)))
++            val.setText(fmt(getattr(settings, name)))
++        self._top.setChecked(settings.always_on_top)
++        self._loading = False
++
++    def set_mode(self, mode: VisualMode) -> None:
++        text, colour = STATUS[mode]
++        self._status.setText(f'<span style="color:{colour}">●</span>&nbsp;{text}')
++
++    def set_catalog(self, cat: Catalog) -> None:
++        self._fill(self._model, cat.chat_model, cat.chat_models)
++        self._fill(self._voice, cat.tts_voice, cat.voices)
++        if cat.base_url:
++            host = cat.base_url.split("://", 1)[-1]
++            self._endpoint.setObjectName("ok" if cat.reachable else "down")
++            self._endpoint.setText(("● " if cat.reachable else "○ offline · ") + host)
++            self._endpoint.style().unpolish(self._endpoint)
++            self._endpoint.style().polish(self._endpoint)
++
++    @staticmethod
++    def _fill(box: QComboBox, current: Optional[str], options: list) -> None:
++        box.clear()
++        items = list(options)
++        if current and current not in items:
++            items.insert(0, current)
++        box.addItems(items or ["(not configured)"])
++        if current:
++            box.setCurrentText(current)
+diff --git a/Bella/src/ui/trace_status.py b/Bella/src/ui/trace_status.py
+new file mode 100644
+index 0000000..7aa01f6
+--- /dev/null
++++ b/Bella/src/ui/trace_status.py
+@@ -0,0 +1,74 @@
++"""Follow the engine's trace file to learn the pipeline state (Qt-free).
++
++The engine appends JSON lines to ``/tmp/bella_trace.jsonl`` (see
++``src/utility/tracer.py``).  The UI process only *reads* that file, so the
++engine needs no changes.  The tailer tolerates: a file that does not exist
++yet, truncation (``tracer.reset()`` at engine start), half-written lines and
++malformed JSON.
++"""
++from __future__ import annotations
++
++import json
++import os
++from typing import List, Optional
++
++DEFAULT_TRACE_FILE = "/tmp/bella_trace.jsonl"
++
++
++def trace_path() -> str:
++    return os.getenv("BELLA_TRACE_FILE", DEFAULT_TRACE_FILE)
++
++
++def parse_trace_line(line: bytes | str) -> Optional[dict]:
++    """Parse one JSONL line; return None for blank or malformed input."""
++    if isinstance(line, bytes):
++        line = line.decode("utf-8", errors="replace")
++    line = line.strip()
++    if not line:
++        return None
++    try:
++        event = json.loads(line)
++    except json.JSONDecodeError:
++        return None
++    return event if isinstance(event, dict) else None
++
++
++class TraceTail:
++    """Incrementally read new trace events and remember the latest state."""
++
++    def __init__(self, path: Optional[str] = None):
++        self.path = path or trace_path()
++        self.state: Optional[str] = None
++        self._pos = 0
++        self._partial = b""
++
++    def poll(self) -> List[dict]:
++        """Return events appended since the last call (possibly empty)."""
++        try:
++            size = os.path.getsize(self.path)
++        except OSError:
++            return []
++        if size < self._pos:  # truncated / replaced: start over
++            self._pos = 0
++            self._partial = b""
++            self.state = None
++        if size == self._pos:
++            return []
++        try:
++            with open(self.path, "rb") as f:
++                f.seek(self._pos)
++                chunk = f.read()
++        except OSError:
++            return []
++        self._pos += len(chunk)
++        data = self._partial + chunk
++        *lines, self._partial = data.split(b"\n")  # last piece may be incomplete
++        events = []
++        for raw in lines:
++            event = parse_trace_line(raw)
++            if event is None:
++                continue
++            events.append(event)
++            if event.get("kind") == "state" and isinstance(event.get("state"), str):
++                self.state = event["state"]
++        return events
+diff --git a/Bella/src/ui/ui_settings.py b/Bella/src/ui/ui_settings.py
+new file mode 100644
+index 0000000..ec105d3
+--- /dev/null
++++ b/Bella/src/ui/ui_settings.py
+@@ -0,0 +1,82 @@
++"""Persistent, validated UI settings (Qt-free).
++
++Stored as JSON under ``$XDG_CONFIG_HOME/bella/ui.json`` (override with
++``BELLA_UI_SETTINGS``).  Loading never raises: a missing or corrupt file gives
++defaults, unknown keys are ignored and every value is clamped to its range.
++"""
++from __future__ import annotations
++
++import json
++import os
++from dataclasses import asdict, dataclass, fields
++from pathlib import Path
++
++# name: (min, max)
++LIMITS = {
++    "size": (150, 400),
++    "opacity": (0.2, 1.0),
++    "hue_speed": (0.0, 1.0),
++    "saturation": (0.0, 1.0),
++    "wave_offset": (0.0, 1.0),
++    "screen_glow": (0.0, 1.0),
++    "sensitivity": (0.5, 4.0),
++}
++
++
++@dataclass
++class UiSettings:
++    size: int = 200
++    opacity: float = 0.85
++    always_on_top: bool = True
++    hue_speed: float = 0.04       # speaking-hue drift, wheel turns per second
++    saturation: float = 1.0
++    wave_offset: float = 0.25     # ring hue offset relative to the ribbon
++    screen_glow: float = 0.4      # glass highlight + outer glow strength
++    sensitivity: float = 2.0      # intensity ** (1 / sensitivity)
++
++    def clamped(self) -> "UiSettings":
++        data = asdict(self)
++        for name, (lo, hi) in LIMITS.items():
++            data[name] = min(max(data[name], lo), hi)
++        data["size"] = int(round(data["size"]))
++        data["always_on_top"] = bool(data["always_on_top"])
++        return UiSettings(**data)
++
++
++def settings_path() -> Path:
++    override = os.getenv("BELLA_UI_SETTINGS")
++    if override:
++        return Path(override)
++    base = os.getenv("XDG_CONFIG_HOME") or str(Path.home() / ".config")
++    return Path(base) / "bella" / "ui.json"
++
++
++def load_settings(path: Path | None = None) -> UiSettings:
++    path = path or settings_path()
++    defaults = UiSettings()
++    try:
++        raw = json.loads(path.read_text())
++    except (OSError, ValueError):
++        return defaults
++    if not isinstance(raw, dict):
++        return defaults
++    values = asdict(defaults)
++    for f in fields(UiSettings):
++        if f.name in raw:
++            try:
++                values[f.name] = type(getattr(defaults, f.name))(raw[f.name])
++            except (TypeError, ValueError):
++                pass
++    return UiSettings(**values).clamped()
++
++
++def save_settings(settings: UiSettings, path: Path | None = None) -> bool:
++    path = path or settings_path()
++    try:
++        path.parent.mkdir(parents=True, exist_ok=True)
++        tmp = path.with_suffix(".tmp")
++        tmp.write_text(json.dumps(asdict(settings.clamped()), indent=2))
++        tmp.replace(path)
++        return True
++    except OSError:
++        return False
+diff --git a/Bella/src/ui/voice_intensity_meter.py b/Bella/src/ui/voice_intensity_meter.py
+index c446219..803b092 100755
+--- a/Bella/src/ui/voice_intensity_meter.py
++++ b/Bella/src/ui/voice_intensity_meter.py
+@@ -227,7 +227,7 @@ def main():
+     # If using simulation, create simulated audio
+     if args.simulate:
+         import threading
+-        from PyQt5.QtCore import QCoreApplication, QTimer
++        from PySide6.QtCore import QCoreApplication, QTimer
+         
+         # Create Qt application for signals
+         app = QCoreApplication([])
+@@ -244,7 +244,7 @@ def main():
+             
+             # Run for a limited time
+             QTimer.singleShot(120000, app.quit)  # 2 minutes
+-            app.exec_()
++            app.exec()
+         
+         # Start simulation thread
+         threading.Thread(target=audio_simulation, daemon=True).start()
+diff --git a/Bella/src/ui/voice_visualizer.py b/Bella/src/ui/voice_visualizer.py
+index 9cc630e..a2bd3eb 100755
+--- a/Bella/src/ui/voice_visualizer.py
++++ b/Bella/src/ui/voice_visualizer.py
+@@ -1,746 +1,299 @@
+ #!/usr/bin/env python3
++"""Bella voice visualizer window (PySide6).
++
++A frameless, translucent, always-on-top bubble that follows Bella's voice,
++with an expandable panel that slides out to the right.
++
++* Drag the bubble to move it (uses the compositor's native move, which is
++  the Wayland-safe way; falls back to manual moves where unavailable).
++* Double-click the bubble, or use the menu, to open/close the panel.
++* Right-click for the quick menu.
++* Pipeline state (listening/thinking/speaking) is read from the engine's
++  trace file; voice intensity comes from the audio processor.
+ """
+-Bella Voice Visualizer - PyQt Implementation
+-
+-A transparent floating window that visualizes Bella's voice audio
+-using pre-generated wave animations. The visualization intensity 
+-changes with voice volume, while maintaining a continuous animated
+-wave effect through phase transitions.
+-
+-Features:
+-- Linux-optimized transparent floating window
+-- Automatic audio intensity visualization
+-- Color-shifting visual effects
+-- Adjustable size and positioning
+-- Responsive drag and resize functionality
+-"""
++from __future__ import annotations
+ 
+-import sys
+ import os
+-import re
+-import time
+-import numpy as np
+-from pathlib import Path
+-from typing import Dict, List, Tuple, Optional, Union
+-import asyncio
+-import threading
+-import argparse
+-
+-# PyQt imports
+-from PyQt5.QtWidgets import (
+-    QApplication, QMainWindow, QWidget, QVBoxLayout,
+-    QLabel, QMenu, QAction, QSlider, QDialog, QColorDialog
+-)
+-from PyQt5.QtGui import (
+-    QPixmap, QPainter, QColor, QBrush, QPen, QFont, 
+-    QCursor, QMouseEvent, QResizeEvent, QPaintEvent, QImage
+-)
+-from PyQt5.QtCore import (
+-    Qt, QRectF, QTimer, QPoint, QSize, pyqtSignal, 
+-    pyqtSlot, QObject, QPropertyAnimation, QEasingCurve
+-)
+-
+-# Import PIL for image processing
+-from PIL import Image, ImageEnhance, ImageOps, ImageChops
+-
+-# Define constants
++import signal
++import sys
++from dataclasses import replace
++from typing import Optional
++
++from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer, Qt
++from PySide6.QtGui import QActionGroup, QKeyEvent
++from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QMenu, QWidget)
++
++from bubble_widget import BubbleWidget
++from endpoint_catalog import CatalogLoader, read_current
++from panel_widget import PANEL_WIDTH, STATUS, PanelWidget
++from trace_status import TraceTail
++from ui_settings import UiSettings, load_settings, save_settings
++from wave_math import VisualMode, mode_for_state
++
+ DEFAULT_SIZE = 200
+-DEFAULT_OPACITY = 0.85
+ DEFAULT_POSITION = (100, 100)
+-DEFAULT_FPS = 30
+-FRAME_INTERVAL_MS = int(1000 / DEFAULT_FPS)
+-
+-# Color and hue shifting constants
+-DEFAULT_HUE_SHIFT_SPEED = 0.1  # Hue shift per second (0.0 to 1.0)
+-DEFAULT_SATURATION = 1.0       # Saturation level (0.0 to 1.0) - increased for better visibility
+-DEFAULT_WAVE_HUE_OFFSET = 0.25  # Hue offset for wave relative to screen (0.0 to 1.0)
+-DEFAULT_SCREEN_OPACITY = 0.4   # Screen overlay opacity - reduced to make wave more visible
+-DEFAULT_SCREEN_ENABLED = True  # Enable hue shift for screen
+-DEFAULT_WAVE_COLOR_ENABLED = False  # Enable hue shift for wave
+-
+-class FrameManager:
+-    """
+-    Manages loading and caching of animation frames, organizing them by amplitude and phase.
+-    Provides methods to select appropriate frames based on audio intensity and time position.
+-    """
+-    
+-    def __init__(self, frames_dir: str):
+-        """
+-        Initialize the frame manager with the directory containing wave frames
+-        Progressive frame loading: only a minimal set of frames is loaded at startup.
+-        """
+-        self.frames_dir = Path(frames_dir)
+-        self.frames_by_amplitude = {}
+-        self.amplitudes = []
+-        self.phases_per_amplitude = 0
+-        self.cached_pixmaps = {}
+-        self.loading_complete = False
+-        self.load_lock = threading.Lock()
+-        # Load frame index (just metadata, not images)
+-        self._load_frame_index()
+-        # Load minimal set of frames for immediate display
+-        self._load_minimal_frames()
+-        # Start background loading of remaining frames
+-        threading.Thread(target=self._load_remaining_frames_background, daemon=True).start()
+-
+-    def _load_minimal_frames(self):
+-        """Load just enough frames to start the visualization (first phase of each amplitude)."""
+-        with self.load_lock:
+-            for amplitude in self.amplitudes:
+-                # Only load the first phase for each amplitude
+-                if 0 in self.frames_by_amplitude[amplitude]:
+-                    frame_path = self.frames_by_amplitude[amplitude][0]
+-                    if frame_path not in self.cached_pixmaps:
+-                        self.cached_pixmaps[frame_path] = QPixmap(frame_path)
+-
+-    def _load_remaining_frames_background(self):
+-        """Load all remaining frames in a background thread, updating the cache."""
+-        import time
+-        for amplitude in self.amplitudes:
+-            for phase_idx in self.frames_by_amplitude[amplitude]:
+-                frame_path = self.frames_by_amplitude[amplitude][phase_idx]
+-                with self.load_lock:
+-                    if frame_path not in self.cached_pixmaps:
+-                        self.cached_pixmaps[frame_path] = QPixmap(frame_path)
+-                # Small pause to avoid UI blocking
+-                time.sleep(0.005)
+-                # Process Qt events to keep UI responsive
+-                if QApplication.instance() is not None:
+-                    QApplication.instance().processEvents()
+-        self.loading_complete = True
+-    
+-    def _load_frame_index(self):
+-        """Load and index all frame files from the frames directory"""
+-        if not self.frames_dir.exists():
+-            raise FileNotFoundError(f"Frames directory not found: {self.frames_dir}")
+-        
+-        frame_files = sorted([f for f in os.listdir(self.frames_dir) if f.endswith('.png')])
+-        
+-        # Parse amplitude and phase from filenames (e.g., wave_frame_a30.0_p05.png)
+-        for filename in frame_files:
+-            match = re.search(r'a(\d+\.\d+)_p(\d+)', filename)
+-            if match:
+-                amplitude = float(match.group(1))
+-                phase_idx = int(match.group(2))
+-                
+-                if amplitude not in self.frames_by_amplitude:
+-                    self.frames_by_amplitude[amplitude] = {}
+-                
+-                frame_path = self.frames_dir / filename
+-                self.frames_by_amplitude[amplitude][phase_idx] = str(frame_path)
+-        
+-        # Store sorted list of available amplitudes
+-        self.amplitudes = sorted(self.frames_by_amplitude.keys())
+-        
+-        # Store the number of phases per amplitude (assuming all have the same number)
+-        if self.amplitudes and self.frames_by_amplitude[self.amplitudes[0]]:
+-            self.phases_per_amplitude = len(self.frames_by_amplitude[self.amplitudes[0]])
+-        
+-        print(f"Loaded {len(frame_files)} frames across {len(self.amplitudes)} amplitude levels")
+-        print(f"Each amplitude has {self.phases_per_amplitude} phase positions")
+-    
+-    def get_frame_pixmap(self, intensity: float, time_position: float, max_intensity: float = 1.0) -> QPixmap:
+-        """
+-        Get the appropriate frame based on audio intensity and time position
+-        
+-        Args:
+-            intensity: Audio intensity value (0.0 to max_intensity)
+-            time_position: Current time position in seconds (for phase selection)
+-            max_intensity: Maximum expected intensity value
+-            
+-        Returns:
+-            QPixmap of the selected frame
+-        """
+-        # Map intensity to amplitude (with constraint to available range)
+-        normalized_intensity = min(max(0.0, intensity), max_intensity)
+-        target_amplitude = normalized_intensity * max(self.amplitudes) / max_intensity
+-        
+-        # Find the closest available amplitude
+-        amplitude = min(self.amplitudes, key=lambda a: abs(a - target_amplitude))
+-        
+-        # Select phase based on time position (creates continuous movement)
+-        phase_idx = int(time_position * self.phases_per_amplitude) % self.phases_per_amplitude
+-        
+-        # Get frame path
+-        frame_path = self.frames_by_amplitude[amplitude][phase_idx]
+-        
+-        # Use cached pixmap or create a new one
+-        if frame_path not in self.cached_pixmaps:
+-            self.cached_pixmaps[frame_path] = QPixmap(frame_path)
+-        
+-        return self.cached_pixmaps[frame_path]
+-
+-    def preload_frames(self):
+-        """Preload all frames to cache for smoother animation"""
+-        print("Preloading frames to cache...")
+-        for amplitude in self.amplitudes:
+-            for phase_idx in self.frames_by_amplitude[amplitude]:
+-                frame_path = self.frames_by_amplitude[amplitude][phase_idx]
+-                if frame_path not in self.cached_pixmaps:
+-                    self.cached_pixmaps[frame_path] = QPixmap(frame_path)
+-        print(f"Preloaded {len(self.cached_pixmaps)} frames")
+-
+-
+-
+-
+-class VoiceVisualizerWindow(QMainWindow):
+-    """
+-    Main visualizer window that displays animated wave frames
+-    and responds to user interactions.
+-    """
+-    
+-    def __init__(self, frames_dir=None, size=DEFAULT_SIZE, position=DEFAULT_POSITION):
++TRACE_POLL_MS = 100
++SAVE_DEBOUNCE_MS = 400
++PANEL_ANIM_MS = 220
++SIZES = [150, 200, 250, 300, 350, 400]
++OPACITIES = [1.0, 0.85, 0.7, 0.55, 0.4]
++
++MENU_QSS = """
++QMenu { background: #181a26; color: #dfe2f0; border: 1px solid rgba(255,255,255,0.10);
++  border-radius: 12px; padding: 6px; }
++QMenu::item { padding: 7px 24px 7px 14px; border-radius: 8px; }
++QMenu::item:selected { background: #2a2d42; }
++QMenu::item:disabled { color: #8a90a6; }
++QMenu::separator { height: 1px; background: rgba(255,255,255,0.08); margin: 5px 6px; }
++"""
++
++
++def _is_engine_process(pid: int) -> bool:
++    """True if ``pid`` looks like Bella's engine (guards the exit signal)."""
++    try:
++        with open(f"/proc/{pid}/cmdline", "rb") as f:
++            return b"main.py" in f.read()
++    except OSError:
++        return False
++
++
++class VoiceVisualizerWindow(QWidget):
++    """Top-level window hosting the bubble and the slide-out panel."""
++
++    def __init__(self, size: Optional[int] = None, position=None,
++                 settings: Optional[UiSettings] = None, trace=True,
++                 load_catalog: bool = True, persist: bool = True):
+         super().__init__()
+-        
+-        # If no frames directory specified, use default location
+-        if frames_dir is None:
+-            frames_dir = os.path.join(os.path.dirname(__file__), "wave_frames")
+-        
+-        # Initialize frame manager
+-        self.frame_manager = FrameManager(frames_dir)
+-        
+-        # Set up window properties
+-        self.setWindowFlags(
+-            Qt.FramelessWindowHint |  # No window frame
+-            Qt.WindowStaysOnTopHint |  # Stay on top of other windows
+-            Qt.Tool  # No taskbar entry
+-        )
+-        self.setAttribute(Qt.WA_TranslucentBackground)  # Allow transparency
+-        self.setFixedSize(size, size)
+-        self.move(*position)
+-        
+-        # Initialize central widget and layout
+-        self.central_widget = QWidget(self)
+-        self.setCentralWidget(self.central_widget)
+-        self.layout = QVBoxLayout(self.central_widget)
+-        self.layout.setContentsMargins(0, 0, 0, 0)
+-        
+-        # Create label to display frames
+-        self.frame_label = QLabel(self)
+-        self.frame_label.setAlignment(Qt.AlignCenter)
+-        self.layout.addWidget(self.frame_label)
+-        
+-        # Load screen overlay
+-        self.screen_overlay = None
+-        self.screen_opacity = DEFAULT_SCREEN_OPACITY
+-        self._load_screen_overlay()
+-        
+-        # Color and hue shifting settings
+-        self.hue_shift_speed = DEFAULT_HUE_SHIFT_SPEED
+-        self.saturation = DEFAULT_SATURATION
+-        self.wave_hue_offset = DEFAULT_WAVE_HUE_OFFSET
+-        self.screen_enabled = DEFAULT_SCREEN_ENABLED
+-        self.wave_color_enabled = DEFAULT_WAVE_COLOR_ENABLED
+-        self.current_hue = 0.0  # Current hue value (0.0 to 1.0)
+-        
+-        # Track mouse position for dragging
+-        self.dragging = False
+-        self.drag_start_position = QPoint()
+-        
+-        # Animation state
+-        self.start_time = time.time()
+-        self.last_frame_time = time.time()
+-        self.current_intensity = 0.0
+-        
+-        # Set up animation timer
+-        self.animation_timer = QTimer(self)
+-        self.animation_timer.setInterval(FRAME_INTERVAL_MS)
+-        self.animation_timer.timeout.connect(self._update_animation)
+-        self.animation_timer.start()
+-        
+-        # No audio simulator: always use real audio
+-        
+-        # Preload frames in a separate thread to avoid freezing the UI
+-        threading.Thread(target=self.frame_manager.preload_frames, daemon=True).start()
+-        
+-        # Set window title
+-        self.setWindowTitle("Bella Voice Visualizer")
+-        
+-    def _load_screen_overlay(self):
+-        """Load the screen overlay image with hue shift and opacity"""
+-        screen_path = os.path.join(os.path.dirname(__file__), "elements", "screen.png")
+-        if os.path.exists(screen_path):
+-            try:
+-                # Use PIL to load with transparency
+-                screen_img = Image.open(screen_path).convert("RGBA")
+-                
+-                # Store the original image for dynamic hue shifting
+-                self.original_screen_img = screen_img.copy()
+-                
+-                # Apply hue shift if enabled
+-                if hasattr(self, 'screen_enabled') and self.screen_enabled:
+-                    screen_img = self._apply_hue_shift(
+-                        screen_img, 
+-                        hue_shift=self.current_hue, 
+-                        saturation=self.saturation
+-                    )
+-                
+-                # Apply opacity
+-                if self.screen_opacity < 1.0:
+-                    # Create a new image with same size but with applied opacity
+-                    alpha = screen_img.split()[3]
+-                    alpha = alpha.point(lambda p: int(p * self.screen_opacity))
+-                    screen_img.putalpha(alpha)
+-                
+-                # Convert to QPixmap
+-                data = screen_img.tobytes("raw", "RGBA")
+-                qimage = QImage(data, screen_img.width, screen_img.height, QImage.Format_RGBA8888)
+-                self.screen_overlay = QPixmap.fromImage(qimage)
+-            except Exception as e:
+-                print(f"Error loading screen overlay: {e}")
+-                self.screen_overlay = None
+-        else:
+-            print(f"Screen overlay not found at {screen_path}")
+-            self.screen_overlay = None
+-    
+-    def _update_animation(self):
+-        """Update the animation frame based on current time and intensity, throttled to target FPS."""
+-        current_time = time.time()
+-        # Throttle: skip update if called too soon (allow a little jitter for timer drift)
+-        min_interval = FRAME_INTERVAL_MS * 0.8 / 1000  # 80% of frame interval
+-        if hasattr(self, '_last_anim_update'):
+-            if (current_time - self._last_anim_update) < min_interval:
+-                return
+-        self._last_anim_update = current_time
+-
+-        elapsed = current_time - self.start_time
+-
+-        # Calculate time delta for hue shifting
+-        dt = current_time - self.last_frame_time
+-        self.last_frame_time = current_time
+-
+-        # Update the current hue value based on shift speed
+-        self.current_hue = (self.current_hue + self.hue_shift_speed * dt) % 1.0
+-
+-        # Get the wave frame for current intensity and time
+-        pixmap = self.frame_manager.get_frame_pixmap(
+-            intensity=self.current_intensity,
+-            time_position=elapsed,
+-            max_intensity=1.0
+-        )
+-
+-        # Convert pixmap to PIL Image for color processing if wave color is enabled
+-        if self.wave_color_enabled:
+-            buffer = pixmap.toImage()
+-            buffer_width = buffer.width()
+-            buffer_height = buffer.height()
+-            ptr = buffer.constBits()
+-            ptr.setsize(buffer_height * buffer_width * 4)
+-            array = np.array(ptr).reshape(buffer_height, buffer_width, 4)
+-            pil_image = Image.fromarray(array)
+-            wave_hue = (self.current_hue + self.wave_hue_offset) % 1.0
+-            pil_image = self._apply_hue_shift(pil_image, hue_shift=wave_hue, saturation=self.saturation)
+-            data = pil_image.tobytes("raw", "RGBA")
+-            qimage = QImage(data, pil_image.width, pil_image.height, QImage.Format_RGBA8888)
+-            pixmap = QPixmap.fromImage(qimage)
+-
+-        # Scale pixmap to window size if needed
+-        if pixmap.width() != self.width() or pixmap.height() != self.height():
+-            pixmap = pixmap.scaled(
+-                self.width(),
+-                self.height(),
+-                Qt.KeepAspectRatio,
+-                Qt.SmoothTransformation
+-            )
+-
+-        # Update screen overlay with new hue if enabled
+-        if hasattr(self, 'screen_enabled') and self.screen_enabled and hasattr(self, 'original_screen_img'):
+-            screen_img = self._apply_hue_shift(
+-                self.original_screen_img,
+-                hue_shift=self.current_hue,
+-                saturation=self.saturation
+-            )
+-            if self.screen_opacity < 1.0:
+-                alpha = screen_img.split()[3]
+-                alpha = alpha.point(lambda p: int(p * self.screen_opacity))
+-                screen_img.putalpha(alpha)
+-            data = screen_img.tobytes("raw", "RGBA")
+-            qimage = QImage(data, screen_img.width, screen_img.height, QImage.Format_RGBA8888)
+-            self.screen_overlay = QPixmap.fromImage(qimage)
+-
+-        # Apply screen overlay if available
+-        if self.screen_overlay:
+-            final_pixmap = QPixmap(pixmap.size())
+-            final_pixmap.fill(Qt.transparent)
+-            painter = QPainter(final_pixmap)
+-            painter.setRenderHint(QPainter.Antialiasing)
+-            painter.setRenderHint(QPainter.SmoothPixmapTransform)
+-            painter.drawPixmap(0, 0, pixmap)
+-            scaled_overlay = self.screen_overlay.scaled(
+-                pixmap.width(),
+-                pixmap.height(),
+-                Qt.IgnoreAspectRatio,
+-                Qt.SmoothTransformation
+-            )
+-            painter.drawPixmap(0, 0, scaled_overlay)
+-            painter.end()
+-            pixmap = final_pixmap
+-
+-        # Update display
+-        self.frame_label.setPixmap(pixmap)
+-    
+-    @pyqtSlot(float)
+-    def _on_intensity_update(self, intensity):
+-        # Sensitivity adjustment: higher = more sensitive
+-        sensitivity = getattr(self, 'intensity_sensitivity', 2.0)  # Default 2.0, can be set externally
+-        scaled_intensity = intensity ** (1 / sensitivity)
+-        scaled_intensity = min(max(scaled_intensity, 0.0), 1.0)
+-        self.current_intensity = scaled_intensity
+-    
+-    def mousePressEvent(self, event):
+-        """Handle mouse press events for dragging and context menu"""
+-        if event.button() == Qt.LeftButton:
+-            self.dragging = True
+-            self.drag_start_position = event.pos()
+-        elif event.button() == Qt.RightButton:
+-            # Use local position for context menu (fix for some window managers)
+-            self.activateWindow()
+-            self.raise_()
+-            self._show_context_menu(event.pos())
+-            
+-    def mouseMoveEvent(self, event):
+-        """Handle mouse move events for dragging the window"""
+-        if self.dragging and event.buttons() & Qt.LeftButton:
+-            diff = event.pos() - self.drag_start_position
+-            new_pos = self.pos() + diff
+-            self.move(new_pos)
+-            
+-    def mouseReleaseEvent(self, event):
+-        """Handle mouse release events to end dragging"""
+-        if event.button() == Qt.LeftButton:
+-            self.dragging = False
+-            
+-    def mouseDoubleClickEvent(self, event):
+-        """Handle double-click events to open settings dialog"""
+-        self._show_settings_dialog()
+-    
+-    def _show_context_menu(self, position):
+-        """Show the context menu with visualizer options"""
+-        context_menu = QMenu(self)
+-
+-        # Size submenu
+-        size_menu = context_menu.addMenu("Size")
+-        sizes = [150, 200, 250, 300, 350, 400]
+-        for size in sizes:
+-            # Use a lambda with a default argument to capture the current value of size
+-            action = size_menu.addAction(f"{size}x{size}")
+-            action.triggered.connect(lambda checked, s=size: self._set_visualizer_size(s))
+-
+-        # Screen overlay opacity submenu
+-        opacity_menu = context_menu.addMenu("Screen Overlay")
+-        opacities = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
+-        for opacity in opacities:
+-            # Use a lambda with a default argument to capture the current value of opacity
+-            action = opacity_menu.addAction(f"{int(opacity * 100)}%")
+-            action.setCheckable(True)
+-            action.setChecked(abs(self.screen_opacity - opacity) < 0.01)
+-            action.triggered.connect(lambda checked, o=opacity: self._set_screen_opacity(o))
+-
+-        # Always on top toggle
+-        always_on_top_action = context_menu.addAction("Always on Top")
+-        always_on_top_action.setCheckable(True)
+-        always_on_top_action.setChecked(self.windowFlags() & Qt.WindowStaysOnTopHint)
+-        always_on_top_action.triggered.connect(self._toggle_always_on_top)
+-
+-        # Settings action
+-        settings_action = context_menu.addAction("Settings...")
+-        settings_action.triggered.connect(self._show_settings_dialog)
+-
+-        # Exit action
+-        exit_action = context_menu.addAction("Exit")
+-        exit_action.triggered.connect(self._exit_all)
+-
+-        # Show the menu at the correct position (global coordinates)
+-        context_menu.exec_(self.mapToGlobal(position))
+-
+-    def _exit_all(self):
+-        """Exit the visualizer and terminate the parent process (assistant) as well."""
+-        import os
+-        import signal
+-        # Attempt to kill the parent process (the assistant)
++        self.settings = (settings or load_settings()).clamped()
++        if size:
++            self.settings = replace(self.settings, size=size).clamped()
++        self._persist = persist
++        self._mode = VisualMode.IDLE
++        self._panel_open = False
++        self._have_trace_state = False
++
++        self.setWindowTitle("Bella")
++        self._apply_flags()
++        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
++
++        self.bubble = BubbleWidget(self.settings)
++        self.panel = PanelWidget(self.settings)
++        self.holder = QWidget()                       # clips the sliding panel
++        hl = QHBoxLayout(self.holder)
++        hl.setContentsMargins(0, 0, 0, 0)
++        hl.addWidget(self.panel, 0, Qt.AlignmentFlag.AlignTop)
++        self.holder.setMaximumWidth(0)
++        self.holder.setVisible(False)
++
++        layout = QHBoxLayout(self)
++        layout.setContentsMargins(0, 0, 0, 0)
++        layout.setSpacing(8)
++        layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
++        layout.addWidget(self.bubble, 0, Qt.AlignmentFlag.AlignTop)
++        layout.addWidget(self.holder, 0, Qt.AlignmentFlag.AlignTop)
++
++        self._anim = QPropertyAnimation(self.holder, b"maximumWidth", self)
++        self._anim.setDuration(PANEL_ANIM_MS)
++        self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
++        self._anim.finished.connect(self._after_anim)
++
++        self.bubble.drag_requested.connect(self._start_drag)
++        self.bubble.double_clicked.connect(self.toggle_panel)
++        self.bubble.context_requested.connect(
++            lambda pos: self._show_menu(pos.toPoint()))
++        self.panel.settings_changed.connect(self.apply_settings)
++        self.panel.collapse_requested.connect(self.toggle_panel)
++        self.panel.quit_requested.connect(self.exit_all)
++
++        self._save_timer = QTimer(self)
++        self._save_timer.setSingleShot(True)
++        self._save_timer.setInterval(SAVE_DEBOUNCE_MS)
++        self._save_timer.timeout.connect(lambda: save_settings(self.settings))
++
++        self._tail: Optional[TraceTail] = TraceTail() if trace else None
++        if self._tail is not None:
++            self._trace_timer = QTimer(self)
++            self._trace_timer.setInterval(TRACE_POLL_MS)
++            self._trace_timer.timeout.connect(self._poll_trace)
++            self._trace_timer.start()
++
++        self.panel.set_catalog(read_current())
++        self._loader = CatalogLoader(self)
++        self._loader.loaded.connect(self.panel.set_catalog)
++        if load_catalog:
++            self._loader.refresh()
++
++        self.setWindowOpacity(self.settings.opacity)
++        if position:
++            self.move(*position)   # honoured on X11; compositors may ignore it on Wayland
++
++    # ---- state ----------------------------------------------------------
++
++    @property
++    def mode(self) -> VisualMode:
++        return self._mode
++
++    def set_mode(self, mode: VisualMode) -> None:
++        self._mode = mode
++        self.bubble.set_mode(mode)
++        self.panel.set_mode(mode)
++
++    def set_voice_intensity(self, intensity: float) -> None:
++        """Called from the audio processor (0..1)."""
++        self.bubble.set_intensity(intensity)
++        # No trace (BELLA_TRACE=0): fall back to "loud audio means speaking".
++        if self._tail is not None and not self._have_trace_state:
++            if intensity > 0.03 and self._mode is VisualMode.IDLE:
++                self.bubble.set_mode(VisualMode.SPEAKING)
++            elif intensity <= 0.03 and self.bubble.mode is VisualMode.SPEAKING:
++                self.bubble.set_mode(VisualMode.IDLE)
++
++    def _poll_trace(self) -> None:
++        assert self._tail is not None
++        self._tail.poll()
++        if self._tail.state is None:
++            if self._have_trace_state:       # trace was reset by a new engine run
++                self._have_trace_state = False
++                self.set_mode(VisualMode.IDLE)
++            return
++        self._have_trace_state = True
++        mode = mode_for_state(self._tail.state)
++        if mode is not self._mode or mode is not self.bubble.mode:
++            self.set_mode(mode)
++
++    # ---- settings -------------------------------------------------------
++
++    def _apply_flags(self) -> None:
++        flags = Qt.WindowType.FramelessWindowHint | Qt.WindowType.Tool
++        if getattr(self, "settings", UiSettings()).always_on_top:
++            flags |= Qt.WindowType.WindowStaysOnTopHint
++        self.setWindowFlags(flags)
++
++    def apply_settings(self, new: UiSettings) -> None:
++        new = new.clamped()
++        old, self.settings = self.settings, new
++        self.bubble.apply_settings(new)
++        self.setWindowOpacity(new.opacity)
++        if new.always_on_top != old.always_on_top:
++            visible = self.isVisible()
++            self._apply_flags()          # flags change hides the window
++            if visible:
++                self.show()
++        if self.panel._settings != new:
++            self.panel.load_settings(new)
++        if self._persist:
++            self._save_timer.start()
++
++    # ---- panel ----------------------------------------------------------
++
++    def toggle_panel(self) -> None:
++        self.set_panel_open(not self._panel_open)
++
++    def set_panel_open(self, open_: bool) -> None:
++        if open_ == self._panel_open:
++            return
++        self._panel_open = open_
++        self.holder.setVisible(True)
++        self._anim.stop()
++        self._anim.setStartValue(self.holder.maximumWidth())
++        self._anim.setEndValue(PANEL_WIDTH if open_ else 0)
++        self._anim.start()
++
++    def _after_anim(self) -> None:
++        if not self._panel_open:
++            self.holder.setVisible(False)
++
++    @property
++    def panel_open(self) -> bool:
++        return self._panel_open
++
++    # ---- window interaction ---------------------------------------------
++
++    def _start_drag(self) -> None:
++        handle = self.windowHandle()
++        if handle is not None and handle.startSystemMove():
++            return
++        # Fallback for platforms without native move support.
++        self._manual_drag_origin = self.pos() - self.cursor().pos()
++        self._manual_timer = QTimer(self)
++        self._manual_timer.setInterval(16)
++
++        def step():
++            if QApplication.mouseButtons() & Qt.MouseButton.LeftButton:
++                self.move(self.cursor().pos() + self._manual_drag_origin)
++            else:
++                self._manual_timer.stop()
++        self._manual_timer.timeout.connect(step)
++        self._manual_timer.start()
++
++    def _show_menu(self, global_pos: QPoint) -> None:
++        menu = QMenu(self)
++        menu.setStyleSheet(MENU_QSS)
++        text, _ = STATUS[self._mode]
++        header = menu.addAction(f"● {text}")
++        header.setEnabled(False)
++        menu.addAction("Close panel" if self._panel_open else "Open panel",
++                       self.toggle_panel)
++        menu.addSeparator()
++
++        size_menu = menu.addMenu("Size")
++        group = QActionGroup(size_menu)
++        for s in SIZES:
++            act = size_menu.addAction(f"{s} px")
++            act.setCheckable(True)
++            act.setChecked(s == self.settings.size)
++            group.addAction(act)
++            act.triggered.connect(lambda _=False, s=s: self.apply_settings(
++                replace(self.settings, size=s)))
++        op_menu = menu.addMenu("Opacity")
++        group = QActionGroup(op_menu)
++        for o in OPACITIES:
++            act = op_menu.addAction(f"{round(o * 100)}%")
++            act.setCheckable(True)
++            act.setChecked(abs(o - self.settings.opacity) < 0.01)
++            group.addAction(act)
++            act.triggered.connect(lambda _=False, o=o: self.apply_settings(
++                replace(self.settings, opacity=o)))
++        top = menu.addAction("Always on top")
++        top.setCheckable(True)
++        top.setChecked(self.settings.always_on_top)
++        top.triggered.connect(lambda on: self.apply_settings(
++            replace(self.settings, always_on_top=on)))
++        menu.addSeparator()
++        menu.addAction("Quit Bella", self.exit_all)
++        menu.exec(global_pos)
++
++    def exit_all(self) -> None:
++        """Quit the UI and ask the engine (our parent) to shut down too."""
+         ppid = os.getppid()
+-        try:
+-            # Send SIGTERM to the parent process
+-            os.kill(ppid, signal.SIGTERM)
+-        except Exception:
+-            pass
+-        # Close the visualizer window
++        if ppid > 1 and _is_engine_process(ppid):
++            try:
++                os.kill(ppid, signal.SIGTERM)
++            except OSError:
++                pass
+         self.close()
+-    
+-    def _toggle_always_on_top(self, checked):
+-        """Toggle the always-on-top window flag"""
+-        flags = self.windowFlags()
+-        if checked:
+-            flags |= Qt.WindowStaysOnTopHint
+-        else:
+-            flags &= ~Qt.WindowStaysOnTopHint
+-        
+-        # Need to hide and show to apply flag changes
+-        self.setWindowFlags(flags)
+-        self.show()
+-    
+-    def _show_settings_dialog(self):
+-        """Show a dialog with detailed visualizer settings"""
+-        dialog = QDialog(self)
+-        dialog.setWindowTitle("Visualizer Settings")
+-        dialog.resize(400, 450)
+-        
+-        # Create layout for the dialog
+-        main_layout = QVBoxLayout(dialog)
+-        main_layout.setSpacing(10)
+-        main_layout.setContentsMargins(20, 20, 20, 20)
+-        
+-        # Hue Shift Speed slider
+-        hue_speed_label = QLabel("Hue Shift Speed:", dialog)
+-        main_layout.addWidget(hue_speed_label)
+-        
+-        hue_speed_slider = QSlider(Qt.Horizontal, dialog)
+-        hue_speed_slider.setMinimum(0)
+-        hue_speed_slider.setMaximum(100)
+-        hue_speed_slider.setValue(int(self.hue_shift_speed * 100))
+-        hue_speed_slider.setTickPosition(QSlider.TicksBelow)
+-        hue_speed_slider.setTickInterval(10)
+-        main_layout.addWidget(hue_speed_slider)
+-        
+-        hue_speed_value = QLabel(f"{self.hue_shift_speed:.2f}", dialog)
+-        main_layout.addWidget(hue_speed_value)
+-        
+-        # Saturation slider
+-        saturation_label = QLabel("Saturation:", dialog)
+-        main_layout.addWidget(saturation_label)
+-        
+-        saturation_slider = QSlider(Qt.Horizontal, dialog)
+-        saturation_slider.setMinimum(0)
+-        saturation_slider.setMaximum(100)
+-        saturation_slider.setValue(int(self.saturation * 100))
+-        saturation_slider.setTickPosition(QSlider.TicksBelow)
+-        saturation_slider.setTickInterval(10)
+-        main_layout.addWidget(saturation_slider)
+-        
+-        saturation_value = QLabel(f"{self.saturation:.2f}", dialog)
+-        main_layout.addWidget(saturation_value)
+-        
+-        # Wave Hue Offset slider
+-        wave_offset_label = QLabel("Wave Hue Offset:", dialog)
+-        main_layout.addWidget(wave_offset_label)
+-        
+-        wave_offset_slider = QSlider(Qt.Horizontal, dialog)
+-        wave_offset_slider.setMinimum(0)
+-        wave_offset_slider.setMaximum(100)
+-        wave_offset_slider.setValue(int(self.wave_hue_offset * 100))
+-        wave_offset_slider.setTickPosition(QSlider.TicksBelow)
+-        wave_offset_slider.setTickInterval(10)
+-        main_layout.addWidget(wave_offset_slider)
+-        
+-        wave_offset_value = QLabel(f"{self.wave_hue_offset:.2f}", dialog)
+-        main_layout.addWidget(wave_offset_value)
+-        
+-        # Screen Opacity slider
+-        screen_opacity_label = QLabel("Screen Opacity:", dialog)
+-        main_layout.addWidget(screen_opacity_label)
+-        
+-        screen_opacity_slider = QSlider(Qt.Horizontal, dialog)
+-        screen_opacity_slider.setMinimum(0)
+-        screen_opacity_slider.setMaximum(100)
+-        screen_opacity_slider.setValue(int(self.screen_opacity * 100))
+-        screen_opacity_slider.setTickPosition(QSlider.TicksBelow)
+-        screen_opacity_slider.setTickInterval(10)
+-        main_layout.addWidget(screen_opacity_slider)
+-        
+-        screen_opacity_value = QLabel(f"{self.screen_opacity:.2f}", dialog)
+-        main_layout.addWidget(screen_opacity_value)
+-        
+-        # Checkboxes for toggles
+-        from PyQt5.QtWidgets import QCheckBox
+-        
+-        screen_enabled_cb = QCheckBox("Enable Screen Color Shifting", dialog)
+-        screen_enabled_cb.setChecked(self.screen_enabled)
+-        main_layout.addWidget(screen_enabled_cb)
+-        
+-        wave_color_cb = QCheckBox("Enable Wave Color Shifting", dialog)
+-        wave_color_cb.setChecked(self.wave_color_enabled)
+-        main_layout.addWidget(wave_color_cb)
+-        
+-        always_on_top_cb = QCheckBox("Always on Top", dialog)
+-        always_on_top_cb.setChecked(bool(self.windowFlags() & Qt.WindowStaysOnTopHint))
+-        main_layout.addWidget(always_on_top_cb)
+-        
+-        # Connect value change events
+-        def update_hue_speed():
+-            self.hue_shift_speed = hue_speed_slider.value() / 100
+-            hue_speed_value.setText(f"{self.hue_shift_speed:.2f}")
+-            
+-        def update_saturation():
+-            self.saturation = saturation_slider.value() / 100
+-            saturation_value.setText(f"{self.saturation:.2f}")
+-            
+-        def update_wave_offset():
+-            self.wave_hue_offset = wave_offset_slider.value() / 100
+-            wave_offset_value.setText(f"{self.wave_hue_offset:.2f}")
+-            
+-        def update_screen_opacity():
+-            self.screen_opacity = screen_opacity_slider.value() / 100
+-            screen_opacity_value.setText(f"{self.screen_opacity:.2f}")
+-            self._load_screen_overlay()
+-        
+-        # Connect signals
+-        hue_speed_slider.valueChanged.connect(update_hue_speed)
+-        saturation_slider.valueChanged.connect(update_saturation)
+-        wave_offset_slider.valueChanged.connect(update_wave_offset)
+-        screen_opacity_slider.valueChanged.connect(update_screen_opacity)
+-        
+-        screen_enabled_cb.toggled.connect(lambda checked: setattr(self, 'screen_enabled', checked))
+-        wave_color_cb.toggled.connect(lambda checked: setattr(self, 'wave_color_enabled', checked))
+-        always_on_top_cb.toggled.connect(self._toggle_always_on_top)
+-        
+-        # Add spacer
+-        main_layout.addStretch()
+-        
+-        # Execute the dialog
+-        dialog.exec_()
+-    
+-    def set_voice_intensity(self, intensity: float):
+-        """
+-        Set the voice intensity directly (to be called from external voice processing)
+-        
+-        Args:
+-            intensity: Audio intensity value (0.0 to 1.0)
+-        """
+-        self._on_intensity_update(intensity)
+-    
+-    # start_speaking and stop_speaking methods removed (simulation only)
+-    
+-    def keyPressEvent(self, event):
+-        """Handle key press events for keyboard shortcuts"""
+-        # Escape or Ctrl+Q to exit
+-        if event.key() == Qt.Key_Escape or (event.key() == Qt.Key_Q and event.modifiers() & Qt.ControlModifier):
++
++    def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
++        if event.key() == Qt.Key.Key_Escape or (
++                event.key() == Qt.Key.Key_Q
++                and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
+             self.close()
+         else:
+             super().keyPressEvent(event)
+-    
+-    def _set_screen_opacity(self, opacity):
+-        """
+-        Set the opacity of the screen overlay and reload it
+-        
+-        Args:
+-            opacity: Opacity value between 0.0 and 1.0
+-        """
+-        self.screen_opacity = opacity
+-        self._load_screen_overlay()  # Reload the screen overlay with new opacity
+-    
+-    def _apply_hue_shift(self, image, hue_shift=0.0, saturation=1.0):
+-        """
+-        Apply a hue shift to a PIL Image
+-        
+-        Args:
+-            image: PIL Image in RGBA format
+-            hue_shift: Amount of hue shift (0.0 to 1.0)
+-            saturation: Saturation level (0.0 to 1.0)
+-            
+-        Returns:
+-            PIL Image with hue shift applied
+-        """
+-        if image.mode != 'RGBA':
+-            image = image.convert('RGBA')
+-        
+-        # Split the image into RGBA channels
+-        r, g, b, a = image.split()
+-        
+-        # Convert RGB channels to HSV
+-        rgb_image = Image.merge('RGB', (r, g, b))
+-        hsv_image = rgb_image.convert('HSV')
+-        
+-        # Split into H, S, V channels
+-        h, s, v = hsv_image.split()
+-        
+-        # Apply hue shift - each pixel value is shifted by the same amount (mod 256)
+-        h_data = np.array(h)
+-        # Cast to int32 to avoid overflow during addition
+-        h_data = np.int32(h_data)
+-        h_data = (h_data + int(hue_shift * 255)) % 256
+-        h = Image.fromarray(h_data.astype('uint8'))
+-        
+-        # Apply saturation adjustment (increase saturation to make colors pop)
+-        s_data = np.array(s)
+-        s_data = np.clip(s_data * saturation * 1.2, 0, 255).astype('uint8')
+-        s = Image.fromarray(s_data)
+-        
+-        # Enhance brightness for better visibility
+-        v_data = np.array(v)
+-        v_data = np.clip(v_data * 1.15, 0, 255).astype('uint8')  # Increase brightness by 15%
+-        v = Image.fromarray(v_data)
+-        
+-        # Recombine HSV channels
+-        hsv_image = Image.merge('HSV', (h, s, v))
+-        
+-        # Convert back to RGB
+-        rgb_image = hsv_image.convert('RGB')
+-        
+-        # Recombine with alpha channel
+-        r, g, b = rgb_image.split()
+-        result = Image.merge('RGBA', (r, g, b, a))
+-        
+-        return result
+-    
+-    def _set_visualizer_size(self, size):
+-        """
+-        Set the size of the visualizer window
+-        
+-        Args:
+-            size: Size in pixels (both width and height)
+-        """
+-        # Update the fixed size constraint
+-        self.setFixedSize(size, size)
+-        
+-        # Update frame label size
+-        self.frame_label.setFixedSize(size, size)
+-        
+-        # Request an immediate animation update to reflect new size
+-        self._update_animation()
+-        
+-        # Center the window if position is off-screen
+-        screen_geometry = QApplication.desktop().screenGeometry()
+-        x = max(0, min(self.pos().x(), screen_geometry.width() - size))
+-        y = max(0, min(self.pos().y(), screen_geometry.height() - size))
+-        self.move(x, y)
+-        
+-
+-def parse_args():
+-    """Parse command line arguments"""
+-    parser = argparse.ArgumentParser(description="Bella Voice Visualizer")
+-    parser.add_argument("--size", type=int, default=DEFAULT_SIZE, 
+-                        help=f"Size of the visualizer in pixels (default: {DEFAULT_SIZE})")
+-    parser.add_argument("--position", type=str, default=f"{DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]}",
+-                        help=f"Position of the visualizer as X,Y (default: {DEFAULT_POSITION[0]},{DEFAULT_POSITION[1]})")
+-    parser.add_argument("--always-on-top", action="store_true", default=True,
+-                        help="Keep the visualizer on top of other windows")
+-    parser.add_argument("--frames-dir", type=str, default=None,
+-                        help="Directory containing wave frame images (default: ./wave_frames)")
+-    return parser.parse_args()
+-
+-
+-def main():
+-    """Main entry point"""
+-    # Parse command line arguments
+-    args = parse_args()
+-    
+-    # Parse position
+-    position = tuple(map(int, args.position.split(',')))
+-    
+-    # Create application
++
++    def closeEvent(self, event) -> None:  # noqa: N802
++        if self._persist:
++            save_settings(self.settings)
++        super().closeEvent(event)
++        QApplication.quit()
++
++
++def main() -> int:
+     app = QApplication(sys.argv)
+-    
+-    # Create and show visualizer window
+-    visualizer = VoiceVisualizerWindow(
+-        frames_dir=args.frames_dir,
+-        size=args.size,
+-        position=position
+-    )
+-    visualizer.show()
+-    
+-    # Start the application event loop
+-    sys.exit(app.exec_())
++    win = VoiceVisualizerWindow(position=DEFAULT_POSITION)
++    win.show()
++    return app.exec()
+ 
+ 
+ if __name__ == "__main__":
+-    main()
++    sys.exit(main())
+diff --git a/Bella/src/ui/wave_math.py b/Bella/src/ui/wave_math.py
+new file mode 100644
+index 0000000..bc6f20b
+--- /dev/null
++++ b/Bella/src/ui/wave_math.py
+@@ -0,0 +1,194 @@
++"""Pure (Qt-free) maths behind the Bella bubble.
++
++Everything the bubble draws is computed here so it can be tested offline:
++
++* the speaking *ribbon*: a lens-shaped band whose centre line is a sine
++  (the same shape the old pre-rendered PNG frames showed),
++* the listening / thinking *ripples*: concentric rings that contract inward
++  (listening) or expand outward (thinking),
++* the :class:`StateFader`, which crossfades between the three looks and their
++  colours when the engine state changes.
++
++Coordinates are normalised: ``x`` runs 0..1 across the bubble and ``y``
++offsets are in units of the bubble diameter, centred on 0.
++"""
++from __future__ import annotations
++
++import colorsys
++import enum
++import math
++from dataclasses import dataclass
++from typing import List, Tuple
++
++import numpy as np
++
++RGB = Tuple[int, int, int]
++
++# Fixed hues for the two non-speaking states (the app fades to these).
++LISTENING_RGB: RGB = (0x5E, 0xE0, 0xD0)  # teal
++THINKING_RGB: RGB = (0xF5, 0xB8, 0x4B)   # amber
++# Speaking starts from this hue (coral) and drifts with the hue-speed setting.
++SPEAKING_BASE_HUE = 0.975
++SPEAKING_BASE_SAT = 0.64
++
++RIBBON_POINTS = 90
++FADE_SECONDS = 0.4
++
++
++class VisualMode(enum.Enum):
++    """What the bubble is showing."""
++    IDLE = "idle"
++    LISTENING = "listening"
++    THINKING = "thinking"
++    SPEAKING = "speaking"
++
++
++# Engine state names (tracer "state" events) -> visual mode.
++_STATE_TO_MODE = {
++    "WARMUP": VisualMode.IDLE,
++    "LISTENING": VisualMode.LISTENING,
++    "THINKING": VisualMode.THINKING,
++    "SPEAKING": VisualMode.SPEAKING,
++}
++
++
++def mode_for_state(state) -> VisualMode:
++    """Map an engine state string to a VisualMode (unknown -> IDLE)."""
++    if not isinstance(state, str):
++        return VisualMode.IDLE
++    return _STATE_TO_MODE.get(state.upper(), VisualMode.IDLE)
++
++
++def scale_intensity(raw: float, sensitivity: float = 2.0) -> float:
++    """Sensitivity curve applied to the 0..1 audio intensity."""
++    raw = min(max(float(raw), 0.0), 1.0)
++    sensitivity = max(float(sensitivity), 0.1)
++    return min(max(raw ** (1.0 / sensitivity), 0.0), 1.0)
++
++
++# --------------------------------------------------------------------------
++# Speaking ribbon
++# --------------------------------------------------------------------------
++
++_U = np.linspace(0.0, 1.0, RIBBON_POINTS + 1)
++_T = 2.0 * _U - 1.0
++_ENVELOPE = 1.0 - _T ** 6                      # keeps the ends inside the glass
++_LENS = np.sqrt(np.clip(1.0 - _T * _T, 0.0, 1.0))  # tapered tips
++
++
++def ribbon_amplitude(intensity: float) -> float:
++    """Centre-line amplitude (diameter units) for an intensity in 0..1."""
++    return 0.006 + 0.31 * min(max(intensity, 0.0), 1.0)
++
++
++def ribbon_half_thickness(intensity: float) -> float:
++    """Band half thickness (diameter units); thins slightly when loud."""
++    return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
++
++
++def ribbon_edges(amplitude: float, phase: float, half_thickness: float,
++                 cycles: float = 5.5, x_margin: float = 0.07):
++    """Return ``(x, upper, lower)`` arrays describing the ribbon.
++
++    ``x`` is 0..1 across the widget (inset by ``x_margin``); ``upper`` and
++    ``lower`` are y offsets (diameter units, 0 = centre, down is positive).
++    The centre line is displaced *vertically* by a sine, exactly as the old
++    frame generator did, so steep slopes look thinner.
++    """
++    centre = amplitude * _ENVELOPE * np.sin(2.0 * math.pi * cycles * _U + phase)
++    half = np.maximum(half_thickness * _LENS, 0.0015)
++    x = x_margin + (1.0 - 2.0 * x_margin) * _U
++    return x, centre - half, centre + half
++
++
++# --------------------------------------------------------------------------
++# Listening / thinking ripples
++# --------------------------------------------------------------------------
++
++@dataclass(frozen=True)
++class Ring:
++    radius: float   # 0..1 of the glass radius
++    alpha: float    # 0..1
++    width: float    # stroke width in diameter units
++
++
++def ripple_rings(t: float, outward: bool, count: int = 5,
++                 period: float = 1.6) -> List[Ring]:
++    """Concentric rings at time ``t`` seconds.
++
++    ``outward=True`` (thinking): rings are born at the centre, expand with a
++    pond-like deceleration and fade with age.  ``outward=False`` (listening):
++    the opposite wave, born at the rim and travelling inward.
++    """
++    rings: List[Ring] = []
++    r_min, r_max = 0.06, 0.92
++    for i in range(count):
++        age = ((t / period) + i / count) % 1.0
++        ease = 1.0 - (1.0 - age) ** 2          # fast start, slow finish
++        frac = ease if outward else 1.0 - ease
++        radius = r_min + (r_max - r_min) * frac
++        fade_in = min(1.0, age / 0.12)
++        alpha = max(0.0, min(1.0, (1.0 - age) ** 1.2 * fade_in))
++        width = (0.016 - 0.011 * age) if outward else (0.006 + 0.008 * (1.0 - age))
++        rings.append(Ring(radius, alpha, max(width, 0.003)))
++    return rings
++
++
++# --------------------------------------------------------------------------
++# Colour + crossfade
++# --------------------------------------------------------------------------
++
++def hsv_rgb(h: float, s: float, v: float = 1.0) -> RGB:
++    r, g, b = colorsys.hsv_to_rgb(h % 1.0, min(max(s, 0.0), 1.0), min(max(v, 0.0), 1.0))
++    return int(round(r * 255)), int(round(g * 255)), int(round(b * 255))
++
++
++def blend_rgb(colors: List[RGB], weights: List[float]) -> RGB:
++    total = sum(weights)
++    if total <= 0:
++        return colors[0]
++    return tuple(  # type: ignore[return-value]
++        int(round(sum(c[i] * w for c, w in zip(colors, weights)) / total))
++        for i in range(3))
++
++
++class StateFader:
++    """Crossfades visual weights and colours between modes.
++
++    Three layers carry a weight: ``ribbon`` (speaking/idle), ``inward``
++    (listening) and ``outward`` (thinking).  Weights always sum to 1 and ease
++    toward the target mode with a time constant chosen so the fade is ~95 %
++    complete after ``fade_seconds``.
++    """
++
++    def __init__(self, fade_seconds: float = FADE_SECONDS):
++        self.tau = max(fade_seconds, 0.01) / 3.0
++        self.ribbon = 1.0
++        self.inward = 0.0
++        self.outward = 0.0
++        self.mode = VisualMode.IDLE
++
++    def update(self, dt: float, mode: VisualMode) -> None:
++        self.mode = mode
++        k = 1.0 - math.exp(-max(dt, 0.0) / self.tau)
++        t_ribbon = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
++        t_in = 1.0 if mode is VisualMode.LISTENING else 0.0
++        t_out = 1.0 if mode is VisualMode.THINKING else 0.0
++        self.ribbon += (t_ribbon - self.ribbon) * k
++        self.inward += (t_in - self.inward) * k
++        self.outward += (t_out - self.outward) * k
++
++    def colors(self, hue: float, saturation: float = 1.0,
++               hue_offset: float = 0.25) -> Tuple[RGB, RGB]:
++        """Return ``(main, ring_end)`` colours for the current mix.
++
++        Listening and thinking use fixed colours; only the speaking colour
++        follows ``hue``/``saturation``/``hue_offset``.
++        """
++        s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
++        speak_main = hsv_rgb(SPEAKING_BASE_HUE + hue, s)
++        speak_end = hsv_rgb(SPEAKING_BASE_HUE + hue - hue_offset, s)
++        weights = [self.ribbon, self.inward, self.outward]
++        main = blend_rgb([speak_main, LISTENING_RGB, THINKING_RGB], weights)
++        end = blend_rgb([speak_end, LISTENING_RGB, THINKING_RGB], weights)
++        return main, end
+diff --git a/Bella/tests/conftest.py b/Bella/tests/conftest.py
+index c985fc2..4e42b93 100644
+--- a/Bella/tests/conftest.py
++++ b/Bella/tests/conftest.py
+@@ -3,8 +3,6 @@
+ Import path setup lives in pyproject.toml ([tool.pytest.ini_options]
+ pythonpath), so no sys.path manipulation is needed here.
+ 
+-The files under tests/ui are manual GUI smoke scripts (they open floating
+-windows and play audio); they are excluded from automated collection.
++The tests under tests/ui run headless (QT_QPA_PLATFORM=offscreen, set in
++tests/ui/conftest.py) and need no display, audio device or endpoint.
+ """
+-
+-collect_ignore = ["ui"]
+diff --git a/Bella/tests/ui/conftest.py b/Bella/tests/ui/conftest.py
+new file mode 100644
+index 0000000..0073d1a
+--- /dev/null
++++ b/Bella/tests/ui/conftest.py
+@@ -0,0 +1,5 @@
++"""UI tests run Qt headless; no display or compositor is required."""
++import os
++
++os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
++os.environ.setdefault("BELLA_UI_SETTINGS", "/nonexistent/bella-ui-test.json")
+diff --git a/Bella/tests/ui/test_audio_monitor.py b/Bella/tests/ui/test_audio_monitor.py
+new file mode 100644
+index 0000000..bb278a8
+--- /dev/null
++++ b/Bella/tests/ui/test_audio_monitor.py
+@@ -0,0 +1,63 @@
++import subprocess
++
++import audio_monitor
++
++SOURCES = ("1\talsa_input.mic\tmodule\ts16le\tRUNNING\n"
++           "2\talsa_output.usb.analog-stereo.monitor\tmodule\ts16le\tIDLE\n"
++           "3\talsa_output.pci.analog-stereo.monitor\tmodule\ts16le\tIDLE\n")
++
++
++def fake_pactl(sources=SOURCES, default="alsa_output.pci.analog-stereo"):
++    def run(*args):
++        return default + "\n" if args[0] == "get-default-sink" else sources
++    return run
++
++
++def quiet(_msg):
++    pass
++
++
++def test_explicit_monitor_wins(monkeypatch):
++    monkeypatch.setenv("BELLA_MONITOR_SOURCE", "my.monitor")
++    assert audio_monitor.detect_monitor_source(quiet) == "my.monitor"
++
++
++def test_auto_means_detect(monkeypatch):
++    monkeypatch.setenv("BELLA_MONITOR_SOURCE", "auto")
++    monkeypatch.delenv("BELLA_SINK", raising=False)
++    monkeypatch.setattr(audio_monitor, "_pactl", fake_pactl())
++    assert audio_monitor.detect_monitor_source(quiet) == "alsa_output.pci.analog-stereo.monitor"
++
++
++def test_bella_sink_selects_its_monitor(monkeypatch):
++    monkeypatch.delenv("BELLA_MONITOR_SOURCE", raising=False)
++    monkeypatch.setenv("BELLA_SINK", "alsa_output.usb.analog-stereo")
++    monkeypatch.setattr(audio_monitor, "_pactl", fake_pactl())
++    assert audio_monitor.detect_monitor_source(quiet) == "alsa_output.usb.analog-stereo.monitor"
++
++
++def test_falls_back_to_first_monitor(monkeypatch):
++    monkeypatch.delenv("BELLA_MONITOR_SOURCE", raising=False)
++    monkeypatch.setenv("BELLA_SINK", "unknown_sink")
++    monkeypatch.setattr(audio_monitor, "_pactl", fake_pactl())
++    assert audio_monitor.detect_monitor_source(quiet) == "alsa_output.usb.analog-stereo.monitor"
++
++
++def test_no_monitors_returns_none(monkeypatch):
++    monkeypatch.delenv("BELLA_MONITOR_SOURCE", raising=False)
++    monkeypatch.delenv("BELLA_SINK", raising=False)
++    monkeypatch.setattr(audio_monitor, "_pactl", fake_pactl(sources="1\tmic\tm\tf\tR\n"))
++    assert audio_monitor.detect_monitor_source(quiet) is None
++
++
++def test_pactl_failures_return_none(monkeypatch):
++    monkeypatch.delenv("BELLA_MONITOR_SOURCE", raising=False)
++
++    def missing(*a):
++        raise FileNotFoundError("pactl")
++
++    def failing(*a):
++        raise subprocess.CalledProcessError(1, "pactl")
++    for boom in (missing, failing):
++        monkeypatch.setattr(audio_monitor, "_pactl", boom)
++        assert audio_monitor.detect_monitor_source(quiet) is None
+diff --git a/Bella/tests/ui/test_trace_status.py b/Bella/tests/ui/test_trace_status.py
+new file mode 100644
+index 0000000..cca54a7
+--- /dev/null
++++ b/Bella/tests/ui/test_trace_status.py
+@@ -0,0 +1,82 @@
++import json
++
++from trace_status import TraceTail, parse_trace_line
++
++
++def write(path, *events, mode="a"):
++    with open(path, mode) as f:
++        for e in events:
++            f.write((e if isinstance(e, str) else json.dumps(e)) + "\n")
++
++
++def test_parse_line_variants():
++    assert parse_trace_line('{"kind": "state", "state": "SPEAKING"}')["state"] == "SPEAKING"
++    assert parse_trace_line(b'{"kind": "x"}') == {"kind": "x"}
++    assert parse_trace_line("") is None
++    assert parse_trace_line("not json") is None
++    assert parse_trace_line("[1, 2]") is None
++
++
++def test_missing_file_is_quiet(tmp_path):
++    tail = TraceTail(str(tmp_path / "nope.jsonl"))
++    assert tail.poll() == []
++    assert tail.state is None
++
++
++def test_tracks_latest_state_incrementally(tmp_path):
++    p = tmp_path / "t.jsonl"
++    tail = TraceTail(str(p))
++    write(p, {"kind": "state", "state": "WARMUP"}, {"kind": "warmup.tts", "ms": 5})
++    assert len(tail.poll()) == 2 and tail.state == "WARMUP"
++    assert tail.poll() == []
++    write(p, {"kind": "state", "state": "LISTENING"}, {"kind": "state", "state": "THINKING"})
++    tail.poll()
++    assert tail.state == "THINKING"
++
++
++def test_non_state_events_do_not_change_state(tmp_path):
++    p = tmp_path / "t.jsonl"
++    tail = TraceTail(str(p))
++    write(p, {"kind": "state", "state": "SPEAKING"}, {"kind": "chat.chunk", "text": "hi"})
++    tail.poll()
++    assert tail.state == "SPEAKING"
++
++
++def test_half_written_line_waits_for_completion(tmp_path):
++    p = tmp_path / "t.jsonl"
++    tail = TraceTail(str(p))
++    with open(p, "w") as f:
++        f.write('{"kind": "state", "state": "THIN')
++    assert tail.poll() == [] and tail.state is None
++    with open(p, "a") as f:
++        f.write('KING"}\n')
++    tail.poll()
++    assert tail.state == "THINKING"
++
++
++def test_malformed_lines_are_skipped(tmp_path):
++    p = tmp_path / "t.jsonl"
++    tail = TraceTail(str(p))
++    write(p, "garbage", {"kind": "state", "state": "LISTENING"}, "{broken")
++    assert len(tail.poll()) == 1
++    assert tail.state == "LISTENING"
++
++
++def test_truncation_resets_state(tmp_path):
++    """tracer.reset() truncates the file when a new engine run starts."""
++    p = tmp_path / "t.jsonl"
++    tail = TraceTail(str(p))
++    write(p, {"kind": "state", "state": "SPEAKING"}, {"kind": "chat.chunk", "text": "a" * 50})
++    tail.poll()
++    assert tail.state == "SPEAKING"
++    write(p, mode="w")  # truncated, nothing written yet
++    tail.poll()
++    assert tail.state is None
++    write(p, {"kind": "state", "state": "WARMUP"})
++    tail.poll()
++    assert tail.state == "WARMUP"
++
++
++def test_default_path_honours_env(monkeypatch, tmp_path):
++    monkeypatch.setenv("BELLA_TRACE_FILE", str(tmp_path / "x.jsonl"))
++    assert TraceTail().path == str(tmp_path / "x.jsonl")
+diff --git a/Bella/tests/ui/test_ui_settings.py b/Bella/tests/ui/test_ui_settings.py
+new file mode 100644
+index 0000000..bb35095
+--- /dev/null
++++ b/Bella/tests/ui/test_ui_settings.py
+@@ -0,0 +1,54 @@
++import json
++
++from ui_settings import LIMITS, UiSettings, load_settings, save_settings, settings_path
++
++
++def test_roundtrip(tmp_path):
++    p = tmp_path / "ui.json"
++    s = UiSettings(size=300, opacity=0.5, always_on_top=False, hue_speed=0.2)
++    assert save_settings(s, p)
++    assert load_settings(p) == s
++
++
++def test_missing_file_gives_defaults(tmp_path):
++    assert load_settings(tmp_path / "none.json") == UiSettings()
++
++
++def test_corrupt_file_gives_defaults(tmp_path):
++    p = tmp_path / "ui.json"
++    p.write_text("{not json")
++    assert load_settings(p) == UiSettings()
++    p.write_text("[1,2,3]")
++    assert load_settings(p) == UiSettings()
++
++
++def test_values_are_clamped_and_unknown_keys_ignored(tmp_path):
++    p = tmp_path / "ui.json"
++    p.write_text(json.dumps({"size": 9999, "opacity": -3, "hue_speed": 7,
++                             "bogus": 1, "always_on_top": 0}))
++    s = load_settings(p)
++    assert s.size == LIMITS["size"][1]
++    assert s.opacity == LIMITS["opacity"][0]
++    assert s.hue_speed == LIMITS["hue_speed"][1]
++    assert s.always_on_top is False
++
++
++def test_wrong_types_fall_back_per_field(tmp_path):
++    p = tmp_path / "ui.json"
++    p.write_text(json.dumps({"size": "big", "opacity": 0.6}))
++    s = load_settings(p)
++    assert s.size == UiSettings().size and s.opacity == 0.6
++
++
++def test_save_failure_is_reported_not_raised(tmp_path):
++    blocker = tmp_path / "file"
++    blocker.write_text("x")
++    assert save_settings(UiSettings(), blocker / "sub" / "ui.json") is False
++
++
++def test_path_resolution(monkeypatch, tmp_path):
++    monkeypatch.delenv("BELLA_UI_SETTINGS", raising=False)
++    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
++    assert settings_path() == tmp_path / "bella" / "ui.json"
++    monkeypatch.setenv("BELLA_UI_SETTINGS", str(tmp_path / "custom.json"))
++    assert settings_path() == tmp_path / "custom.json"
+diff --git a/Bella/tests/ui/test_visualizer.py b/Bella/tests/ui/test_visualizer.py
+deleted file mode 100755
+index a6de097..0000000
+--- a/Bella/tests/ui/test_visualizer.py
++++ /dev/null
+@@ -1,79 +0,0 @@
+-#!/usr/bin/env python3
+-"""
+-Test script for Bella Voice Visualizer
+-
+-This script runs the visualizer with simulated audio to test its appearance
+-and functionality without needing to integrate with Bella's voice system.
+-
+-Usage (from the repository root):
+-    python tests/ui/test_visualizer.py
+-"""
+-
+-import sys
+-import os
+-from PyQt5.QtWidgets import QApplication
+-
+-# Add the ui package directory to the path
+-UI_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "ui"))
+-sys.path.append(UI_DIR)
+-
+-try:
+-    # Import the visualizer components
+-    from voice_visualizer import VoiceVisualizerWindow
+-except ImportError as e:
+-    print(f"Error importing visualizer components: {e}")
+-    print("Make sure the visualizer implementation exists in src/ui.")
+-    sys.exit(1)
+-
+-def main():
+-    """Main entry point for the test script"""
+-    # Path to wave frames directory
+-    frames_dir = os.path.join(UI_DIR, "wave_frames")
+-    
+-    # Check if frames directory exists
+-    if not os.path.exists(frames_dir):
+-        print(f"ERROR: Wave frames directory not found at {frames_dir}")
+-        print("You need to generate the wave frames first by running:")
+-        print("    python wave_frame_generator.py")
+-        sys.exit(1)
+-    
+-    # Check if frames exist in the directory
+-    frames = [f for f in os.listdir(frames_dir) if f.endswith('.png')]
+-    if not frames:
+-        print(f"ERROR: No frame files found in {frames_dir}")
+-        print("You need to generate the wave frames first by running:")
+-        print("    python wave_frame_generator.py")
+-        sys.exit(1)
+-    
+-    print(f"Found {len(frames)} wave frames in {frames_dir}")
+-    
+-    # Create QApplication
+-    app = QApplication(sys.argv)
+-    
+-    # Create and configure the visualizer
+-    size = 300  # Size in pixels
+-    position = (100, 100)  # Position on screen (x, y)
+-    
+-    print(f"Creating visualizer with size {size}x{size} at position {position}")
+-    visualizer = VoiceVisualizerWindow(
+-        frames_dir=frames_dir,
+-        size=size,
+-        position=position
+-    )
+-    
+-    # Enable speech simulation
+-    visualizer.audio_simulator.set_speaking(True)
+-    
+-    # Show the visualizer
+-    visualizer.show()
+-    
+-    print("Visualizer started with simulated speech.")
+-    print("- Left-click and drag to move the visualizer")
+-    print("- Right-click for settings menu")
+-    print("- Press Esc to exit")
+-    
+-    # Run the application event loop
+-    return app.exec_()
+-
+-if __name__ == "__main__":
+-    sys.exit(main())
+diff --git a/Bella/tests/ui/test_visualizer_integration.py b/Bella/tests/ui/test_visualizer_integration.py
+deleted file mode 100755
+index 3eb9726..0000000
+--- a/Bella/tests/ui/test_visualizer_integration.py
++++ /dev/null
+@@ -1,86 +0,0 @@
+-"""
+-Test script to verify integration between SystemAudioListener and VoiceVisualizerWindow.
+-
+-- Ensures that intensity updates from system audio are received and visualized.
+-- Prints debug output for both listener and visualizer.
+-
+-Usage (from the repository root):
+-    python tests/ui/test_visualizer_integration.py
+-"""
+-
+-
+-import sys
+-import os
+-import time
+-import numpy as np
+-from PyQt5.QtWidgets import QApplication
+-from PyQt5.QtCore import QTimer
+-
+-# Make the ui package and project root importable
+-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "ui")))
+-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+-
+-# Import your modules (adjust import paths as needed)
+-from voice_visualizer import VoiceVisualizerWindow
+-from system_audio_listener import SystemAudioListener
+-
+-
+-def main():
+-    app = QApplication(sys.argv)
+-
+-
+-    # Create the visualizer window
+-    visualizer = VoiceVisualizerWindow()
+-    visualizer.show()
+-
+-    # Create the system audio listener (force correct monitor source)
+-    monitor_source = "alsa_output.pci-0000_30_00.6.analog-stereo.monitor"
+-
+-    def audio_chunk_callback(audio_chunk):
+-        # Compute intensity (RMS)
+-        if len(audio_chunk) == 0:
+-            intensity = 0.0
+-        else:
+-            rms = np.sqrt(np.mean(np.square(audio_chunk)))
+-            # Normalize: typical float32 PCM is in [-1, 1], so clamp to [0, 1]
+-            intensity = min(max(rms, 0.0), 1.0)
+-        # Sensitivity adjustment: higher = more sensitive
+-        sensitivity = 2.0  # Try 1.5 to 3.0 for more/less sensitivity
+-        intensity = intensity ** (1 / sensitivity)
+-        intensity = min(max(intensity, 0.0), 1.0)
+-        print(f"[Test] Intensity from listener: {intensity}")
+-        visualizer.set_voice_intensity(intensity)
+-
+-    listener = SystemAudioListener(monitor_source=monitor_source, callback=audio_chunk_callback)
+-    listener.start()
+-
+-    # --- Run remote TTS test automatically ---
+-    import asyncio
+-    import threading
+-    from src.inference.remote_tts import RemoteTTS
+-
+-    def run_tts():
+-        async def tts_task():
+-            tts = RemoteTTS()
+-            test_text = "Hello, this is an automated test of the Bella remote TTS system. The visualizer should react to this speech."
+-            await tts.generate_speech(test_text)
+-        asyncio.run(tts_task())
+-
+-    tts_thread = threading.Thread(target=run_tts, daemon=True)
+-    tts_thread.start()
+-
+-    # Optionally, stop after some time
+-    def stop_all():
+-        print("[Test] Stopping listener and closing visualizer.")
+-        listener.stop()
+-        visualizer.close()
+-        app.quit()
+-
+-    # Uncomment to auto-stop after 30 seconds
+-    # QTimer.singleShot(30000, stop_all)
+-
+-    sys.exit(app.exec_())
+-
+-
+-if __name__ == "__main__":
+-    main()
+diff --git a/Bella/tests/ui/test_wave_math.py b/Bella/tests/ui/test_wave_math.py
+new file mode 100644
+index 0000000..21b26e5
+--- /dev/null
++++ b/Bella/tests/ui/test_wave_math.py
+@@ -0,0 +1,144 @@
++import numpy as np
++import pytest
++
++import wave_math as wm
++from wave_math import (LISTENING_RGB, THINKING_RGB, StateFader, VisualMode,
++                       mode_for_state, ribbon_amplitude, ribbon_edges,
++                       ribbon_half_thickness, ripple_rings, scale_intensity)
++
++
++class TestStateMapping:
++    @pytest.mark.parametrize("state,mode", [
++        ("LISTENING", VisualMode.LISTENING), ("THINKING", VisualMode.THINKING),
++        ("SPEAKING", VisualMode.SPEAKING), ("WARMUP", VisualMode.IDLE),
++        ("listening", VisualMode.LISTENING), ("???", VisualMode.IDLE),
++        (None, VisualMode.IDLE), (3, VisualMode.IDLE)])
++    def test_mode_for_state(self, state, mode):
++        assert mode_for_state(state) is mode
++
++
++class TestIntensity:
++    def test_clamped_to_unit_interval(self):
++        assert scale_intensity(-1) == 0.0
++        assert scale_intensity(5) == 1.0
++
++    def test_sensitivity_curve_boosts_quiet_audio(self):
++        assert scale_intensity(0.25, 2.0) == pytest.approx(0.5)
++        assert scale_intensity(0.25, 1.0) == pytest.approx(0.25)
++
++    def test_zero_sensitivity_does_not_blow_up(self):
++        assert 0.0 <= scale_intensity(0.5, 0.0) <= 1.0
++
++
++class TestRibbon:
++    def test_flat_when_silent_and_symmetric_thickness(self):
++        x, up, lo = ribbon_edges(0.0, 0.0, 0.02)
++        assert np.allclose((up + lo) / 2, 0.0)           # centre line flat
++        assert np.all(lo >= up)
++
++    def test_tips_taper_and_stay_inside(self):
++        x, up, lo = ribbon_edges(0.3, 1.0, 0.024)
++        assert lo[0] - up[0] < 0.01 and lo[-1] - up[-1] < 0.01   # pointed ends
++        assert lo[len(lo) // 2] - up[len(up) // 2] > 0.04        # fat middle
++        assert x[0] > 0.0 and x[-1] < 1.0
++
++    def test_amplitude_bounds_centre_line(self):
++        amp = ribbon_amplitude(1.0)
++        x, up, lo = ribbon_edges(amp, 0.3, ribbon_half_thickness(1.0))
++        assert np.max(np.abs((up + lo) / 2)) <= amp + 1e-9
++        assert amp < 0.5   # never taller than the bubble radius
++
++    def test_louder_means_taller_and_thinner(self):
++        assert ribbon_amplitude(0.9) > ribbon_amplitude(0.1) > 0
++        assert ribbon_half_thickness(0.9) < ribbon_half_thickness(0.1)
++
++    def test_phase_moves_the_wave(self):
++        _, up1, _ = ribbon_edges(0.2, 0.0, 0.02)
++        _, up2, _ = ribbon_edges(0.2, 1.0, 0.02)
++        assert not np.allclose(up1, up2)
++
++    def test_point_count_is_constant(self):
++        x, up, lo = ribbon_edges(0.2, 0.0, 0.02)
++        assert len(x) == len(up) == len(lo) == wm.RIBBON_POINTS + 1
++
++
++class TestRipples:
++    def test_rings_are_valid(self):
++        for outward in (True, False):
++            for t in np.linspace(0, 5, 40):
++                for r in ripple_rings(t, outward):
++                    assert 0.0 < r.radius <= 1.0
++                    assert 0.0 <= r.alpha <= 1.0
++                    assert r.width > 0
++
++    def test_thinking_expands_listening_contracts(self):
++        for outward in (True, False):
++            before = sorted(r.radius for r in ripple_rings(0.20, outward))
++            after = sorted(r.radius for r in ripple_rings(0.25, outward))
++            moved = [b - a for a, b in zip(before, after)]
++            ok = [m for m in moved if abs(m) <= 0.3]   # ignore the ring that wrapped
++            assert len(ok) >= len(moved) - 1 and ok
++            assert all(m > 0 for m in ok) if outward else all(m < 0 for m in ok)
++
++    def test_period_repeats(self):
++        a = ripple_rings(0.3, True, period=1.6)
++        b = ripple_rings(0.3 + 1.6, True, period=1.6)
++        assert [round(r.radius, 6) for r in a] == [round(r.radius, 6) for r in b]
++
++    def test_rings_are_staggered(self):
++        radii = [r.radius for r in ripple_rings(0.4, True, count=5)]
++        assert len(set(round(x, 3) for x in radii)) == 5
++
++
++class TestFader:
++    def run(self, fader, mode, seconds, dt=1 / 30):
++        for _ in range(int(seconds / dt)):
++            fader.update(dt, mode)
++
++    def test_weights_always_sum_to_one(self):
++        f = StateFader()
++        for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.SPEAKING):
++            for _ in range(20):
++                f.update(1 / 30, mode)
++                assert f.ribbon + f.inward + f.outward == pytest.approx(1.0)
++
++    def test_starts_as_ribbon(self):
++        f = StateFader()
++        assert (f.ribbon, f.inward, f.outward) == (1.0, 0.0, 0.0)
++
++    def test_fades_to_target_within_the_fade_time(self):
++        f = StateFader(fade_seconds=0.4)
++        self.run(f, VisualMode.LISTENING, 0.4)
++        assert f.inward > 0.93
++        self.run(f, VisualMode.THINKING, 0.4)
++        assert f.outward > 0.93 and f.inward < 0.07
++
++    def test_fade_is_gradual_not_instant(self):
++        f = StateFader(fade_seconds=0.4)
++        f.update(1 / 30, VisualMode.THINKING)
++        assert 0.0 < f.outward < 0.5
++
++    def test_idle_and_speaking_both_show_the_ribbon(self):
++        f = StateFader()
++        self.run(f, VisualMode.THINKING, 1.0)
++        self.run(f, VisualMode.IDLE, 1.0)
++        assert f.ribbon > 0.99
++
++    def test_fixed_hues_ignore_hue_drift(self):
++        f = StateFader()
++        self.run(f, VisualMode.LISTENING, 2.0)
++        assert f.colors(0.0)[0] == f.colors(0.6, saturation=0.2)[0]
++        assert all(abs(a - b) <= 3 for a, b in zip(f.colors(0.0)[0], LISTENING_RGB))
++        self.run(f, VisualMode.THINKING, 2.0)
++        assert all(abs(a - b) <= 3 for a, b in zip(f.colors(0.3)[0], THINKING_RGB))
++
++    def test_speaking_hue_drifts(self):
++        f = StateFader()
++        assert f.colors(0.0)[0] != f.colors(0.3)[0]
++
++    def test_colour_crossfades_through_intermediate_values(self):
++        f = StateFader(fade_seconds=0.4)
++        start = f.colors(0.0)[0]
++        f.update(0.05, VisualMode.LISTENING)
++        mid = f.colors(0.0)[0]
++        assert mid != start and mid != LISTENING_RGB
+diff --git a/Bella/tests/ui/test_window.py b/Bella/tests/ui/test_window.py
+new file mode 100644
+index 0000000..8b46dd8
+--- /dev/null
++++ b/Bella/tests/ui/test_window.py
+@@ -0,0 +1,229 @@
++"""Headless Qt tests for the bubble, panel and window."""
++import json
++import os
++import signal
++import time
++
++import numpy as np
++import pytest
++from PySide6.QtWidgets import QApplication
++
++import voice_visualizer as vv
++from audio_processor import AudioProcessor
++from bubble_widget import BubbleWidget
++from endpoint_catalog import Catalog
++from ui_settings import UiSettings
++from voice_visualizer import VoiceVisualizerWindow
++from wave_math import VisualMode
++
++
++@pytest.fixture(scope="session")
++def app():
++    return QApplication.instance() or QApplication([])
++
++
++def pump(app, seconds):
++    end = time.monotonic() + seconds
++    while time.monotonic() < end:
++        app.processEvents()
++        time.sleep(0.005)
++
++
++def make_window(**kw):
++    kw.setdefault("trace", False)
++    kw.setdefault("load_catalog", False)
++    kw.setdefault("persist", False)
++    return VoiceVisualizerWindow(**kw)
++
++
++def mean_rgb(img):
++    """Average colour of the visible (alpha-weighted) pixels of a QImage."""
++    img = img.convertToFormat(img.Format.Format_RGBA8888)
++    arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(img.height(), img.width(), 4)
++    a = arr[..., 3].astype(float)
++    return tuple((arr[..., i] * a).sum() / a.sum() for i in range(3))
++
++
++def render(app, mode, intensity=0.0, seconds=1.0):
++    b = BubbleWidget(UiSettings(size=200))
++    b.show()
++    b.set_mode(mode)
++    b._target_intensity = b._intensity = intensity
++    pump(app, seconds)
++    img = b.grab().toImage()
++    b.close()
++    return img
++
++
++class TestBubble:
++    def test_renders_every_mode_with_visible_pixels(self, app):
++        for mode in VisualMode:
++            img = render(app, mode, 0.5, seconds=0.3)
++            assert img.width() == 200 and img.height() == 200
++            assert img.pixelColor(100, 100).alpha() > 0          # sphere is drawn
++            assert img.pixelColor(0, 0).alpha() == 0              # corners stay transparent
++
++    def test_listening_is_teal_and_thinking_is_amber(self, app):
++        r, g, b = mean_rgb(render(app, VisualMode.LISTENING))
++        assert g > r and b > r * 0.9                              # teal: green/blue over red
++        r, g, b = mean_rgb(render(app, VisualMode.THINKING))
++        assert r > b and r > g * 0.9                              # amber: red/yellow over blue
++        r, g, b = mean_rgb(render(app, VisualMode.SPEAKING, 0.6))
++        assert r > g and r > b                                    # coral
++
++    def test_louder_voice_draws_more_ribbon(self, app):
++        quiet = render(app, VisualMode.SPEAKING, 0.05, seconds=0.2)
++        loud = render(app, VisualMode.SPEAKING, 0.95, seconds=0.2)
++
++        def lit_rows(img):
++            rows = 0
++            for y in range(40, 160):
++                px = [img.pixelColor(x, y) for x in range(20, 180, 2)]
++                if any(c.red() > 150 and c.green() < 140 for c in px):
++                    rows += 1
++            return rows
++        assert lit_rows(loud) > lit_rows(quiet) + 20
++
++    def test_mode_change_crossfades_over_frames(self, app):
++        b = BubbleWidget(UiSettings())
++        b.show()
++        b.set_mode(VisualMode.THINKING)
++        pump(app, 0.08)
++        assert 0.0 < b._fader.outward < 0.95
++        pump(app, 0.8)
++        assert b._fader.outward > 0.95
++        b.close()
++
++    def test_frame_paint_is_cheap(self, app):
++        b = BubbleWidget(UiSettings(size=400))
++        b.show()
++        b.set_mode(VisualMode.SPEAKING)
++        b._intensity = 0.8
++        b.grab()  # warm the sphere cache
++        n = 60
++        t0 = time.perf_counter()
++        for _ in range(n):
++            b.grab()
++        per_frame_ms = (time.perf_counter() - t0) / n * 1000
++        b.close()
++        assert per_frame_ms < 25, f"{per_frame_ms:.1f} ms per frame at 400px"
++
++
++class TestWindow:
++    def test_panel_slides_open_and_closed(self, app):
++        w = make_window(settings=UiSettings(size=200))
++        w.show()
++        pump(app, 0.1)
++        closed_width = w.width()
++        assert closed_width == 200 and not w.panel_open
++        w.toggle_panel()
++        pump(app, 0.5)
++        assert w.panel_open and w.width() == 200 + 8 + vv.PANEL_WIDTH
++        w.toggle_panel()
++        pump(app, 0.5)
++        assert not w.panel_open and w.width() == closed_width
++        w.close()
++
++    def test_slider_changes_reach_bubble_and_window(self, app):
++        w = make_window()
++        w.show()
++        slider, _ = w.panel._rows["size"]
++        slider.setValue(300)
++        pump(app, 0.1)
++        assert w.settings.size == 300 and w.bubble.width() == 300
++        slider, _ = w.panel._rows["opacity"]
++        slider.setValue(50)
++        assert w.settings.opacity == pytest.approx(0.5)
++        assert w.windowOpacity() == pytest.approx(0.5, abs=0.02)
++        w.close()
++
++    def test_always_on_top_toggle(self, app):
++        w = make_window(settings=UiSettings(always_on_top=True))
++        w.show()
++        assert w.windowFlags() & vv.Qt.WindowType.WindowStaysOnTopHint
++        w.panel._top.setChecked(False)
++        assert not (w.windowFlags() & vv.Qt.WindowType.WindowStaysOnTopHint)
++        assert w.isVisible()
++        w.close()
++
++    def test_settings_are_persisted(self, app, tmp_path, monkeypatch):
++        path = tmp_path / "ui.json"
++        monkeypatch.setenv("BELLA_UI_SETTINGS", str(path))
++        w = make_window(persist=True, settings=UiSettings())
++        w.show()
++        w.panel._rows["size"][0].setValue(250)
++        pump(app, vv.SAVE_DEBOUNCE_MS / 1000 + 0.3)
++        assert json.loads(path.read_text())["size"] == 250
++        w.close()
++
++    def test_trace_file_drives_mode(self, app, tmp_path, monkeypatch):
++        trace = tmp_path / "trace.jsonl"
++        monkeypatch.setenv("BELLA_TRACE_FILE", str(trace))
++        w = make_window(trace=True)
++        w.show()
++        trace.write_text(json.dumps({"kind": "state", "state": "THINKING"}) + "\n")
++        pump(app, 0.35)
++        assert w.mode is VisualMode.THINKING and w.bubble.mode is VisualMode.THINKING
++        with open(trace, "a") as f:
++            f.write(json.dumps({"kind": "state", "state": "SPEAKING"}) + "\n")
++        pump(app, 0.35)
++        assert w.mode is VisualMode.SPEAKING
++        trace.write_text("")                       # new engine run truncates the file
++        pump(app, 0.35)
++        assert w.mode is VisualMode.IDLE
++        w.close()
++
++    def test_without_trace_loud_audio_means_speaking(self, app, tmp_path, monkeypatch):
++        monkeypatch.setenv("BELLA_TRACE_FILE", str(tmp_path / "absent.jsonl"))
++        w = make_window(trace=True)
++        w.show()
++        w.set_voice_intensity(0.6)
++        assert w.bubble.mode is VisualMode.SPEAKING
++        w.set_voice_intensity(0.0)
++        assert w.bubble.mode is VisualMode.IDLE
++        w.close()
++
++    def test_catalog_populates_pickers_and_keeps_current(self, app):
++        w = make_window()
++        w.panel.set_catalog(Catalog(chat_model="b", chat_models=["a", "c"], tts_voice="v1",
++                                    voices=["v1", "v2"], base_url="http://h:1/v1", reachable=True))
++        items = [w.panel._model.itemText(i) for i in range(w.panel._model.count())]
++        assert items == ["b", "a", "c"] and w.panel._model.currentText() == "b"
++        assert w.panel._voice.currentText() == "v1"
++        assert not w.panel._model.isEnabled()      # live switching is a later phase
++        w.panel.set_catalog(Catalog())             # endpoint down: no crash
++        w.close()
++
++
++class TestExit:
++    def test_does_not_signal_an_unrelated_parent(self, app, monkeypatch):
++        sent = []
++        monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
++        monkeypatch.setattr(vv, "_is_engine_process", lambda pid: False)
++        w = make_window()
++        w.show()
++        w.exit_all()
++        assert sent == []
++
++    def test_signals_the_engine_parent(self, app, monkeypatch):
++        sent = []
++        monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
++        monkeypatch.setattr(os, "getppid", lambda: 4242)
++        monkeypatch.setattr(vv, "_is_engine_process", lambda pid: pid == 4242)
++        w = make_window()
++        w.show()
++        w.exit_all()
++        assert sent == [(4242, signal.SIGTERM)]
++        assert not w.isVisible()
++
++
++class TestAudioProcessor:
++    def test_emits_intensity_for_loud_audio(self, app):
++        proc = AudioProcessor(smoothing_factor=0.0, update_interval_ms=10)
++        got = []
++        proc.intensity_updated.connect(got.append)
++        proc.start()
++        proc.add_audio_chunk((0.3 * np.sin(np.linspace(0, 100, 2048))).astype(np.float32))
++        pump(app, 0.15)
++        proc.stop()
++        assert got and max(got) > 0.5
+diff --git a/Makefile b/Makefile
+index e48325e..3bba0d4 100644
+--- a/Makefile
++++ b/Makefile
+@@ -9,19 +9,21 @@
+ #   make sync                 create/update the dev environment (.venv)
+ #   make dev                  run the voice assistant (repo, dev env)
+ #   make dev ARGS="--sink X"  pass arguments through to the app
++#   make ui-demo              preview the bubble/panel without the engine
+ #   make dev-no-visualizer    run without the visualizer window
+ #   make test                 offline test suite (unit + mocked end-to-end)
+ #   make test-live            tests against the real endpoint (.env)
+ 
+ VENV_PY := .venv/bin/python
+ 
+-.PHONY: help sync dev dev-no-visualizer test test-live clean
++.PHONY: help sync dev demo ui-demo dev-no-visualizer test test-live clean
+ 
+ help:
+ 	@echo "Bella development targets:"
+ 	@echo "  make sync                create/update the dev environment (.venv)"
+ 	@echo "  make dev [ARGS=...]      run the voice assistant in dev mode"
+ 	@echo "  make demo [ARGS=...]     dev mode plus the live trace panel"
++	@echo "  make ui-demo             preview the bubble/panel (no engine needed)"
+ 	@echo "  make dev-no-visualizer   run without the visualizer window"
+ 	@echo "  make test                offline test suite"
+ 	@echo "  make test-live           live tests against the endpoint in .env"
+@@ -35,6 +37,9 @@ dev:
+ demo:
+ 	uv run python Bella/main.py --panel $(ARGS)
+ 
++ui-demo:
++	uv run python Bella/src/ui/demo.py
++
+ dev-no-visualizer:
+ 	uv run python Bella/main.py --no-visualizer $(ARGS)
+ 
+diff --git a/pyproject.toml b/pyproject.toml
+index 3cd6a85..0d08a94 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -10,9 +10,7 @@ dependencies = [
+     "numpy>=2.2.4",
+     "webrtcvad>=2.0.10",
+     "setuptools<70",  # webrtcvad imports pkg_resources at runtime (removed in newer setuptools)
+-    "PyQt5>=5.15.11",
+-    "Pillow>=11.0.0",
+-    "matplotlib>=3.10.0",
++    "PySide6>=6.8",
+     # remote inference clients
+     "httpx>=0.28.1",
+     "openai>=2.24.0",
+@@ -31,12 +29,18 @@ dev = [
+     "pytest>=9.2.0",
+     "pytest-asyncio>=1.5.0",
+ ]
++# Offline helper utilities only (not used by the running app):
++# wave_frame_generator.py (legacy art pipeline) and voice_intensity_meter.py.
++tools = [
++    "Pillow>=11.0.0",
++    "matplotlib>=3.10.0",
++]
+ 
+ [tool.pytest.ini_options]
+ testpaths = ["Bella/tests"]
+ # Make the Bella project directory importable (src package) without sys.path
+ # hacks; tests/inference holds the shared mock endpoint library.
+-pythonpath = ["Bella", "Bella/tests/inference"]
++pythonpath = ["Bella", "Bella/src/ui", "Bella/tests/inference"]
+ asyncio_mode = "strict"
+ asyncio_default_fixture_loop_scope = "function"
+ # Live tests need a running inference endpoint, so they are deselected by
+diff --git a/tasks/ui-rework/design-note.md b/tasks/ui-rework/design-note.md
+new file mode 100644
+index 0000000..055776a
+--- /dev/null
++++ b/tasks/ui-rework/design-note.md
+@@ -0,0 +1,39 @@
++# UI rework — design note (phase 1)
++
++Approved mockups: bubble states, expanded panel, context menu.
++
++## What changed
++- **Rendering:** `QPainter` draws the bubble live (`bubble_widget.py`). The 276
++  pre-rendered PNG frames, the PIL hue-shift pipeline and the background
++  loader thread are no longer used. Static glass sphere is one cached pixmap;
++  per frame only vector paths are drawn (~2 ms at 200 px, ~5 ms at 400 px,
++  software raster).
++- **Toolkit:** PySide6 replaces PyQt5. Pillow/matplotlib moved to the optional
++  `tools` dependency group (only offline utilities use them).
++- **Looks per state** (`wave_math.py`):
++  - *Speaking*: the familiar lens-shaped ribbon with a sine centre line; hue
++    drifts (`hue speed`, `saturation`, `wave offset`).
++  - *Listening*: fixed teal, concentric rings **contracting inward**.
++  - *Thinking*: fixed amber, concentric rings **expanding outward**.
++  - State changes crossfade shape *and* colour over ~400 ms (`StateFader`).
++- **State source:** the UI tails `/tmp/bella_trace.jsonl` (`trace_status.py`);
++  no engine change. If tracing is off, loud audio is treated as speaking.
++- **Panel / menu:** double-click the bubble or use the right-click menu.
++  Size, opacity, hue speed, saturation, wave offset, screen glow and
++  always-on-top persist to `~/.config/bella/ui.json` (`ui_settings.py`).
++- **Dragging** uses the compositor's native move (`startSystemMove`), the
++  Wayland-correct way, with a manual fallback.
++
++## Not in phase 1 (needs engine work)
++- Live switching of chat model / voice: the pickers list what the endpoint
++  offers but are read-only. Needs the control socket (phase 2).
++- Persona switching: `profile_manager.py` is not on `main` (phase 3).
++
++## Known limits
++- Wayland: window position, "always on top" and the panel opening to the
++  right of a bubble near the screen's right edge are compositor-dependent.
++- Mic-level reactivity during *listening* is not implemented (the visualizer
++  only taps Bella's output).
++
++## Try it
++`make ui-demo` cycles all states with a synthetic voice (no engine needed).
+diff --git a/uv.lock b/uv.lock
+index cdb140d..b62922e 100644
+--- a/uv.lock
++++ b/uv.lock
+@@ -30,11 +30,9 @@ version = "0.1.0"
+ source = { virtual = "." }
+ dependencies = [
+     { name = "httpx" },
+-    { name = "matplotlib" },
+     { name = "numpy" },
+     { name = "openai" },
+-    { name = "pillow" },
+-    { name = "pyqt5" },
++    { name = "pyside6" },
+     { name = "python-dotenv" },
+     { name = "pyyaml" },
+     { name = "setuptools" },
+@@ -46,15 +44,17 @@ dev = [
+     { name = "pytest" },
+     { name = "pytest-asyncio" },
+ ]
++tools = [
++    { name = "matplotlib" },
++    { name = "pillow" },
++]
+ 
+ [package.metadata]
+ requires-dist = [
+     { name = "httpx", specifier = ">=0.28.1" },
+-    { name = "matplotlib", specifier = ">=3.10.0" },
+     { name = "numpy", specifier = ">=2.2.4" },
+     { name = "openai", specifier = ">=2.24.0" },
+-    { name = "pillow", specifier = ">=11.0.0" },
+-    { name = "pyqt5", specifier = ">=5.15.11" },
++    { name = "pyside6", specifier = ">=6.8" },
+     { name = "python-dotenv", specifier = ">=1.2.2" },
+     { name = "pyyaml", specifier = ">=6.0.2" },
+     { name = "setuptools", specifier = "<70" },
+@@ -66,6 +66,10 @@ dev = [
+     { name = "pytest", specifier = ">=9.2.0" },
+     { name = "pytest-asyncio", specifier = ">=1.5.0" },
+ ]
++tools = [
++    { name = "matplotlib", specifier = ">=3.10.0" },
++    { name = "pillow", specifier = ">=11.0.0" },
++]
+ 
+ [[package]]
+ name = "certifi"
+@@ -441,43 +445,81 @@ wheels = [
+ ]
+ 
+ [[package]]
+-name = "pyqt5"
+-version = "5.15.11"
++name = "pyside6"
++version = "6.12.1"
+ source = { registry = "https://pypi.org/simple" }
+ dependencies = [
+-    { name = "pyqt5-qt5" },
+-    { name = "pyqt5-sip" },
++    { name = "pyside6-addons" },
++    { name = "pyside6-essentials" },
++    { name = "pyside6-pdf" },
++    { name = "pyside6-webengine" },
+ ]
+-sdist = { url = "https://files.pythonhosted.org/packages/0e/07/c9ed0bd428df6f87183fca565a79fee19fa7c88c7f00a7f011ab4379e77a/PyQt5-5.15.11.tar.gz", hash = "sha256:fda45743ebb4a27b4b1a51c6d8ef455c4c1b5d610c90d2934c7802b5c1557c52", size = 3216775, upload-time = "2024-07-19T08:39:57.756Z" }
+ wheels = [
+-    { url = "https://files.pythonhosted.org/packages/11/64/42ec1b0bd72d87f87bde6ceb6869f444d91a2d601f2e67cd05febc0346a1/PyQt5-5.15.11-cp38-abi3-macosx_11_0_arm64.whl", hash = "sha256:c8b03dd9380bb13c804f0bdb0f4956067f281785b5e12303d529f0462f9afdc2", size = 6579776, upload-time = "2024-07-19T08:39:19.775Z" },
+-    { url = "https://files.pythonhosted.org/packages/49/f5/3fb696f4683ea45d68b7e77302eff173493ac81e43d63adb60fa760b9f91/PyQt5-5.15.11-cp38-abi3-macosx_11_0_x86_64.whl", hash = "sha256:6cd75628f6e732b1ffcfe709ab833a0716c0445d7aec8046a48d5843352becb6", size = 7016415, upload-time = "2024-07-19T08:39:32.977Z" },
+-    { url = "https://files.pythonhosted.org/packages/b4/8c/4065950f9d013c4b2e588fe33cf04e564c2322842d84dbcbce5ba1dc28b0/PyQt5-5.15.11-cp38-abi3-manylinux_2_17_x86_64.whl", hash = "sha256:cd672a6738d1ae33ef7d9efa8e6cb0a1525ecf53ec86da80a9e1b6ec38c8d0f1", size = 8188103, upload-time = "2024-07-19T08:39:40.561Z" },
+-    { url = "https://files.pythonhosted.org/packages/f3/f0/ae5a5b4f9b826b29ea4be841b2f2d951bcf5ae1d802f3732b145b57c5355/PyQt5-5.15.11-cp38-abi3-win32.whl", hash = "sha256:76be0322ceda5deecd1708a8d628e698089a1cea80d1a49d242a6d579a40babd", size = 5433308, upload-time = "2024-07-19T08:39:46.932Z" },
+-    { url = "https://files.pythonhosted.org/packages/56/d5/68eb9f3d19ce65df01b6c7b7a577ad3bbc9ab3a5dd3491a4756e71838ec9/PyQt5-5.15.11-cp38-abi3-win_amd64.whl", hash = "sha256:bdde598a3bb95022131a5c9ea62e0a96bd6fb28932cc1619fd7ba211531b7517", size = 6865864, upload-time = "2024-07-19T08:39:53.572Z" },
++    { url = "https://files.pythonhosted.org/packages/d0/41/2b11d793a9047e193f7bab061af0c59227930a104486243115b0523e396f/pyside6-6.12.1-cp310-abi3-macosx_14_0_universal2.whl", hash = "sha256:19ece99d33e4094434288013abaaa6ddd64ee1ad26eea30b5ee095e86086228c", size = 3064, upload-time = "2026-12-01T07:47:27.644Z" },
++    { url = "https://files.pythonhosted.org/packages/e8/1e/a4b27457219f540bf251de2ff51d5e13b613d0a66b278172700f60045101/pyside6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:f118b4e8867da9213c8a802e32db86ffd4a282059d853f04729c43c78620add9", size = 3066, upload-time = "2026-12-01T07:47:28.736Z" },
++    { url = "https://files.pythonhosted.org/packages/bd/6f/a01e4ffb460fd9e2255b755612ceed80b3f8eae2a6cc5fe6019fa73238de/pyside6-6.12.1-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:104cc9277345d1006763d4402b689864c7713083ab1832e6a2073d86f676a252", size = 3065, upload-time = "2026-12-01T07:47:29.606Z" },
++    { url = "https://files.pythonhosted.org/packages/82/1f/fba083bb3863b45492da1a639313bf2c50136fab08e7cfdc9597fa48fc3d/pyside6-6.12.1-cp310-abi3-win_amd64.whl", hash = "sha256:16e83d63c1d859e028c0073459119afeed041fd37d6d3bd04915460e1bdfedc6", size = 3641, upload-time = "2026-12-01T07:47:30.487Z" },
++    { url = "https://files.pythonhosted.org/packages/42/fd/129468d3388ed0a56161cfecbb9ce1de887bde09bdab0dd5b2809ddb33ab/pyside6-6.12.1-cp310-abi3-win_arm64.whl", hash = "sha256:33a31cc9c329853bc9321426c2f35b9b659e53449368a9ffef6b6025414696e8", size = 3641, upload-time = "2026-12-01T07:47:31.354Z" },
+ ]
+ 
+ [[package]]
+-name = "pyqt5-qt5"
+-version = "5.15.18"
++name = "pyside6-addons"
++version = "6.12.1"
+ source = { registry = "https://pypi.org/simple" }
++dependencies = [
++    { name = "pyside6-essentials" },
++]
+ wheels = [
+-    { url = "https://files.pythonhosted.org/packages/46/90/bf01ac2132400997a3474051dd680a583381ebf98b2f5d64d4e54138dc42/pyqt5_qt5-5.15.18-py3-none-macosx_10_13_x86_64.whl", hash = "sha256:8bb997eb903afa9da3221a0c9e6eaa00413bbeb4394d5706118ad05375684767", size = 39715743, upload-time = "2025-11-09T12:56:42.936Z" },
+-    { url = "https://files.pythonhosted.org/packages/24/8e/76366484d9f9dbe28e3bdfc688183433a7b82e314216e9b14c89e5fab690/pyqt5_qt5-5.15.18-py3-none-macosx_11_0_arm64.whl", hash = "sha256:c656af9c1e6aaa7f59bf3d8995f2fa09adbf6762b470ed284c31dca80d686a26", size = 36798484, upload-time = "2025-11-09T12:56:59.998Z" },
+-    { url = "https://files.pythonhosted.org/packages/9a/46/ffe177f99f897a59dc237a20059020427bd2d3853d713992b8081933ddfe/pyqt5_qt5-5.15.18-py3-none-manylinux2014_x86_64.whl", hash = "sha256:bf2457e6371969736b4f660a0c153258fa03dbc6a181348218e6f05421682af7", size = 60864590, upload-time = "2025-11-09T12:57:26.724Z" },
++    { url = "https://files.pythonhosted.org/packages/e5/15/63e78771d28f34a36652be0289a4969dd2f9172d51fe46e3527242393e62/pyside6_addons-6.12.1-cp310-abi3-macosx_14_0_universal2.whl", hash = "sha256:347dced5ab927f49c2411570d05e96beb0b6f1a8877dc0e2e1f304169a70ef75", size = 90738389, upload-time = "2026-12-01T07:43:19.322Z" },
++    { url = "https://files.pythonhosted.org/packages/dc/de/e479c2f6debdb365029c5e7270636732900d12fcecbe0d6ffb9b1cb0e511/pyside6_addons-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:c6a0f5f9a0b20ee3e90f0213ad91502d42d7537e462aa4f60b5ea4cd0c71acd3", size = 59355089, upload-time = "2026-12-01T07:43:29.748Z" },
++    { url = "https://files.pythonhosted.org/packages/19/fc/17d4c2c1e839ba4178ff2dcf110c6347a97d9467caaba1691109f2ffce70/pyside6_addons-6.12.1-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:ef4a007254f95fb880a08f68cfe954a9aeb189e0c3483f0f5f0cd6fbea509369", size = 63854034, upload-time = "2026-12-01T07:43:37.065Z" },
++    { url = "https://files.pythonhosted.org/packages/0a/26/fcf4afdbba5c9594b3dab24891363561ef1aafbcbd966914ab834923315e/pyside6_addons-6.12.1-cp310-abi3-win_amd64.whl", hash = "sha256:14c5264550e47d0a0647cee989bb1568021c37c8cec976c39a492a14e9ca2bb7", size = 40544147, upload-time = "2026-12-01T07:43:43.13Z" },
++    { url = "https://files.pythonhosted.org/packages/00/e8/70cb2826b0dbf920c0e2a30b8b972356e36fd99026f6ee38572f262a190e/pyside6_addons-6.12.1-cp310-abi3-win_arm64.whl", hash = "sha256:dc18518ab46ee42508df1e4ac708897c7e4e72f7408d5bca0d4328826f980963", size = 36026978, upload-time = "2026-12-01T07:43:49.014Z" },
+ ]
+ 
+ [[package]]
+-name = "pyqt5-sip"
+-version = "12.18.0"
++name = "pyside6-essentials"
++version = "6.12.1"
+ source = { registry = "https://pypi.org/simple" }
+-sdist = { url = "https://files.pythonhosted.org/packages/f3/31/5ef342de9faee0f3801088946ae103db9b9eaeba3d6a64fefd5ce74df244/pyqt5_sip-12.18.0.tar.gz", hash = "sha256:71c37db75a0664325de149f43e2a712ec5fa1f90429a21dafbca005cb6767f94", size = 104143, upload-time = "2026-01-13T15:53:19.576Z" }
++dependencies = [
++    { name = "shiboken6" },
++]
+ wheels = [
+-    { url = "https://files.pythonhosted.org/packages/9a/59/3dd29bcfde479ac241f618235bf7d76e65e47afdcd91743554d490ae0d19/pyqt5_sip-12.18.0-cp311-cp311-macosx_10_9_universal2.whl", hash = "sha256:13c32e9025d0ab5fe960ef64dcb4c6f7ec26156ddce2cf2f195600aa26e8f9fe", size = 122724, upload-time = "2026-01-13T15:52:49.875Z" },
+-    { url = "https://files.pythonhosted.org/packages/87/c4/ac4deee3249d3ceb703103acbbf76d89f3782fa7ad2ca5a15fcb5bcf5c73/pyqt5_sip-12.18.0-cp311-cp311-manylinux1_x86_64.manylinux_2_5_x86_64.whl", hash = "sha256:dd855149c724634eb1f92d10e04e1be0751068a8521d5f9f06e5c2dbe32fd89f", size = 327560, upload-time = "2026-01-13T15:52:53.584Z" },
+-    { url = "https://files.pythonhosted.org/packages/79/53/64373ba9311288b0ea6b5ab375d9c9743a41ac93df7137655498c95a08e5/pyqt5_sip-12.18.0-cp311-cp311-manylinux_2_5_x86_64.manylinux1_x86_64.whl", hash = "sha256:521729e4ce44db555005f4e6987c4a5164d45ea03f5a7d08519813d4776acd15", size = 277067, upload-time = "2026-01-13T15:52:51.22Z" },
+-    { url = "https://files.pythonhosted.org/packages/ce/dd/4026bba8355ceaba222db0369fe4a480d55aa61d3f14dbe1458886ccc032/pyqt5_sip-12.18.0-cp311-cp311-win32.whl", hash = "sha256:c738949863d88b78f86f28e13151989ca3b1a302934811af41856dc8a27838bd", size = 49323, upload-time = "2026-01-13T15:52:55.859Z" },
+-    { url = "https://files.pythonhosted.org/packages/41/35/39e549ca7f7c9fbb025912a5db7f55f3b9c22d7f9718f41c2e7a17c806e9/pyqt5_sip-12.18.0-cp311-cp311-win_amd64.whl", hash = "sha256:ac0be1a8ce145ed78c7e8d45243749405bee7e3a87e9810b0542bca010c50bd7", size = 58795, upload-time = "2026-01-13T15:52:54.995Z" },
++    { url = "https://files.pythonhosted.org/packages/5b/3e/1ed44e5d0a6eb2b075b18cd66095f735989310d4c566909c3a5f8b5a2f82/pyside6_essentials-6.12.1-cp310-abi3-macosx_14_0_universal2.whl", hash = "sha256:57145211a3d42fef0e03053e2e95558e9f46e719a7144533b04d50820666c66c", size = 116204328, upload-time = "2026-12-01T07:44:13.292Z" },
++    { url = "https://files.pythonhosted.org/packages/84/58/7ecca315073e1ef37bacc1d5afcf005cb91a9ca1c98224d17cfd7bb252f4/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:a00502f8690532b30eb5a40fc2b9268cb43448c668030812f29b542c09f5cec2", size = 84588205, upload-time = "2026-12-01T07:44:21.52Z" },
++    { url = "https://files.pythonhosted.org/packages/39/0d/1c7559f3bd46a3b2edbf721e55a0bf573a0b6d2e1a111ff6f82594f8ac31/pyside6_essentials-6.12.1-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:4974e608791e40f5280a5f6f001151705be0a3f5624c789b953a54ca56939b55", size = 83999011, upload-time = "2026-12-01T07:44:30.036Z" },
++    { url = "https://files.pythonhosted.org/packages/6f/f0/8db372b4730d9a847edd7c1007f23a468e5ee529a322a2e7d26fc788186f/pyside6_essentials-6.12.1-cp310-abi3-win_amd64.whl", hash = "sha256:b5b31abbf2d5c64e8b756d81b198744ef62b0a3c47f0e33ca87523fdd369a9ea", size = 81906382, upload-time = "2026-12-01T07:44:40.414Z" },
++    { url = "https://files.pythonhosted.org/packages/fd/e8/6c62f41a10d826ee23f54200359f1388d4eb5f09f035427a71a5345a075a/pyside6_essentials-6.12.1-cp310-abi3-win_arm64.whl", hash = "sha256:5a7896a4778b44305181a25770edd324d6177ca89a984ec8d2327285b8e2cbcd", size = 61959001, upload-time = "2026-12-01T07:44:49.465Z" },
++]
++
++[[package]]
++name = "pyside6-pdf"
++version = "6.12.1.140"
++source = { registry = "https://pypi.org/simple" }
++dependencies = [
++    { name = "pyside6-essentials" },
++]
++wheels = [
++    { url = "https://files.pythonhosted.org/packages/8d/89/8dc10d8887a1bd8af03f48349c7622fe8363ede5d822049723bb84fda7aa/pyside6_pdf-6.12.1.140-cp310-abi3-macosx_14_0_universal2.whl", hash = "sha256:14f3b9a39dcc99a46915eb49d145d134b056700031604c52af67e1a0f0a7ff37", size = 8655916, upload-time = "2026-12-01T07:41:47.019Z" },
++    { url = "https://files.pythonhosted.org/packages/89/a7/2336ce055db186452223548fbaa9a4f753bef36fb65fba8abbe102775f80/pyside6_pdf-6.12.1.140-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:e20fb5f050e7e9d18cbbf5bbd067d18d161085f84866d9103b911e08ca45296d", size = 2852138, upload-time = "2026-12-01T07:41:49.781Z" },
++    { url = "https://files.pythonhosted.org/packages/7c/3f/78710f943e2f42bb64b265b62b44f19c045df630a1765d9ca14e36bab24f/pyside6_pdf-6.12.1.140-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:5a209b55a32887f79d32b1144554f1331df9cf7edc3fe969da47ccaf253e2278", size = 2846953, upload-time = "2026-12-01T07:41:51.434Z" },
++    { url = "https://files.pythonhosted.org/packages/b3/f1/51187623a8d9d226e720f44577cca2319a02dbee69677275c863185b7dde/pyside6_pdf-6.12.1.140-cp310-abi3-win_amd64.whl", hash = "sha256:e52e2bdac52639e09ad5067ef7b1e91f3a1dc992107658e1f500ff2b35bd4f75", size = 2988697, upload-time = "2026-12-01T07:41:53.096Z" },
++    { url = "https://files.pythonhosted.org/packages/3a/36/73de471f5a1f50b80661735260a078b523f73ff7cb26ba9a9b3eb2034930/pyside6_pdf-6.12.1.140-cp310-abi3-win_arm64.whl", hash = "sha256:b0950f50c5a92d58e101f48cdd2bc88de067e943e3c9a4104c9f185571432884", size = 2764514, upload-time = "2026-12-01T07:41:54.782Z" },
++]
++
++[[package]]
++name = "pyside6-webengine"
++version = "6.12.1.140"
++source = { registry = "https://pypi.org/simple" }
++dependencies = [
++    { name = "pyside6-addons" },
++]
++wheels = [
++    { url = "https://files.pythonhosted.org/packages/92/38/e04012bbbca28bf3ca133557f6ad73bb60cef0341ee6a5abb845e8fe165b/pyside6_webengine-6.12.1.140-cp310-abi3-macosx_14_0_universal2.whl", hash = "sha256:6489c00197a56cac45544c4cb42c0ccc6acf5b9fc3aa10522b37e4d78c0635ca", size = 250540740, upload-time = "2026-12-01T07:39:16.764Z" },
++    { url = "https://files.pythonhosted.org/packages/e0/7b/73f8ff53d41a89348ab63a83699662bda365810c3fe975f8169e4a255cfb/pyside6_webengine-6.12.1.140-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:f45705ea632c2d54fab512cb158b98e33a6fa7c682c31b5680191c3d67507572", size = 117038031, upload-time = "2026-12-01T07:39:53.951Z" },
++    { url = "https://files.pythonhosted.org/packages/e7/64/a9b3a597f5b608699ca33a9248b6cc4732ba87a332b7f9fd1da99881185c/pyside6_webengine-6.12.1.140-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:f6e6b33617dfb28612bba2a24c78c5126748599dbdfd385b2fe8efa9d2bfc733", size = 114342851, upload-time = "2026-12-01T07:40:40.332Z" },
++    { url = "https://files.pythonhosted.org/packages/ee/09/342258fc4f1aa13ac3e7052a83d5ad92fdc2bbbceca6a7f47963efee08f8/pyside6_webengine-6.12.1.140-cp310-abi3-win_amd64.whl", hash = "sha256:53e48784eb270d75e2f6551bcb7285a9774f2a645c75d9be1f001d45caea65b6", size = 131976157, upload-time = "2026-12-01T07:41:24.912Z" },
++    { url = "https://files.pythonhosted.org/packages/cf/09/1a11464cfc62fb89109e9fc8ddc8d85255d198b234af6bf7b17449045a9a/pyside6_webengine-6.12.1.140-cp310-abi3-win_arm64.whl", hash = "sha256:2c8d369b7cbb5e8edca61d68460746e5496cf07ff874b3c54f9abc5f6f08aacd", size = 72929, upload-time = "2026-12-01T07:41:28.18Z" },
+ ]
+ 
+ [[package]]
+@@ -556,6 +598,18 @@ wheels = [
+     { url = "https://files.pythonhosted.org/packages/f7/29/13965af254e3373bceae8fb9a0e6ea0d0e571171b80d6646932131d6439b/setuptools-69.5.1-py3-none-any.whl", hash = "sha256:c636ac361bc47580504644275c9ad802c50415c7522212252c033bd15f301f32", size = 894566, upload-time = "2024-04-13T21:06:23.256Z" },
+ ]
+ 
++[[package]]
++name = "shiboken6"
++version = "6.12.1"
++source = { registry = "https://pypi.org/simple" }
++wheels = [
++    { url = "https://files.pythonhosted.org/packages/d2/b6/f9ae48ca4831a5c22527453da80348537ef86b418dd6febac4e29d0a317d/shiboken6-6.12.1-cp310-abi3-macosx_14_0_universal2.whl", hash = "sha256:65674daaf4722d392c7d01859bf26a38e878a7a7d9d49ae2a8eba49ff70df084", size = 498476, upload-time = "2026-12-01T07:45:07.508Z" },
++    { url = "https://files.pythonhosted.org/packages/09/5d/9312919bf4b9697d55eab81345e7e549e0d45f0414452ef7624782f5721e/shiboken6-6.12.1-cp310-abi3-manylinux_2_34_x86_64.whl", hash = "sha256:d03e14ac31e1c14929ac3962120000165a14d87ffef518c6b06457786c1b6f03", size = 296599, upload-time = "2026-12-01T07:45:09.341Z" },
++    { url = "https://files.pythonhosted.org/packages/bf/0f/bc297bc07a0bd424ea5e098c348536b8c9b40dba7afc3edca3780840894a/shiboken6-6.12.1-cp310-abi3-manylinux_2_39_aarch64.whl", hash = "sha256:dfaa78c84515c0ca6c960092e0482e92792073020afaa986e6ac5d4e35fb4cab", size = 293860, upload-time = "2026-12-01T07:45:11.027Z" },
++    { url = "https://files.pythonhosted.org/packages/d7/6e/afda9ab9c5a148af65ac154815b1a857407e35c3b9a629bf08bceb308ff2/shiboken6-6.12.1-cp310-abi3-win_amd64.whl", hash = "sha256:2f1946526681a6b18c5cb9bc3dd40c30d1eb1e074d5ae092ab05ecdd9b50b8ff", size = 1284082, upload-time = "2026-12-01T07:45:13.553Z" },
++    { url = "https://files.pythonhosted.org/packages/38/a2/99252fc9148b24e223a6ae62ed7ff0f08a89d92e96ffec43635c47d87775/shiboken6-6.12.1-cp310-abi3-win_arm64.whl", hash = "sha256:91d3cc78364fb9c0c493d1d1bf5ea7815d74ddeac7241f714538006c9ff911d0", size = 1857319, upload-time = "2026-12-01T07:45:16.232Z" },
++]
++
+ [[package]]
+ name = "sniffio"
+ version = "1.3.1"
+-- 
+2.43.0
+
