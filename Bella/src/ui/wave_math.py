@@ -46,25 +46,33 @@ TURN_SILENCE_SECONDS = 2.0   # silence that ends a speaking turn: the line
                              # the wave) and contracts after this
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
 LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diameter units)
-# The dot->line lens is a COMPACT mass at the centre, decoupled from the
-# line's reach (user-settled: "the circle shrinking as the line pulls, a
-# bit elastic" — not a circle smearing into a long oval along the wave).
-# Height and the circle term of the width share the (1-e)^LENS_SHRINK
-# schedule, so the lens stays round and shrinks as it feeds the line; the
-# width's e^LENS_W_EXP term adds the elastic stretch only late, at the
-# edges where the line pulls out.
-LENS_SHRINK = 1.5            # how fast the circle gives its mass to the line
-LENS_W_MAX = 0.09            # late stretch: max extra half-width (diameter units)
-LENS_W_EXP = 2.5             # late-acting: the stretch only bites near full reach
+# The dot->line lens under tension (user-settled force model): the line's
+# pull is resisted by the circle's structure.  While the line is closer
+# than LENS_YIELD_AT the circle HOLDS its volume — round, full size — and
+# only deforms slightly at the contact points, up to a capped tension
+# (LENS_HOLD_SHAPE).  Past that distance the tension wins: the circle
+# gives in mostly by LOSING VOLUME (height collapses toward the line's own
+# thickness) and slightly by growing the deformed area (width stretch,
+# capped by LENS_W_MAX) — fully consumed exactly at full extension.
+LENS_YIELD_AT = 0.5          # line distance that forces the circle to yield
+LENS_HOLD_SHAPE = 0.3        # capped silhouette warp while the circle holds
+LENS_VOL_EXP = 1.3           # volume-loss curve during yield
+LENS_W_MAX = 0.05            # max extra half-width from the deformed area
+LENS_W_EXP = 2.5             # late-acting stretch of the deformed area
 # Lens profile h(u) = (1 - |u|^p)^q, u in -1..1 (parametric morph family:
-# p shapes the central mass, q the tips).  The schedules are late-acting
-# (e^LENS_SHAPE_EXP), so the silhouette stays a circle (p=2, q=0.5) through
-# the early morph and only warps at the edges near full reach.
-LENS_SHAPE_EXP = 2.0
+# p shapes the central mass, q the tips).  Both run on k, which blends the
+# capped hold-time warp with the full yield warp.
 LENS_P0 = 2.0
 LENS_P1 = 5.0
 LENS_Q0 = 0.5
 LENS_Q1 = 1.2
+# Tendril: while the pull is close (line extent below TENDRIL_END) the
+# leading tips are thin and curved — the line is circle material being
+# pulled out; the curvature and thinning heal inward as the line extends,
+# and return as the last of the line retracts.
+TENDRIL_END = 0.3            # line extent below which the tendril shows
+TENDRIL_THIN = 0.7           # tip width reduction at full tendril
+TENDRIL_CURVE = 0.015        # tip curvature (diameter units)
 LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 
@@ -171,36 +179,39 @@ def ribbon_half_thickness(intensity: float) -> float:
     return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
 
 
-def core_lens_height(e: float) -> float:
-    """Central half-height of the dot->line lens (diameter units).
-
-    DOT_HALF at rest, LINE_HALF (the line's own thickness) at full
-    reach, shrinking steadily as the circle feeds its mass to the line.
-    """
+def core_lens_yield(e: float) -> float:
+    """Tension yield in 0..1: 0 while the line is closer than
+    LENS_YIELD_AT (the circle holds its volume), 1 at full extension
+    (the circle is fully consumed)."""
     e = min(max(e, 0.0), 1.0)
-    return LINE_HALF + (DOT_HALF - LINE_HALF) * (1.0 - e) ** LENS_SHRINK
+    return min(max((e - LENS_YIELD_AT) / (1.0 - LENS_YIELD_AT), 0.0), 1.0)
+
+
+def core_lens_height(e: float) -> float:
+    """Central half-height of the lens (diameter units): DOT_HALF while
+    the circle holds its volume, collapsing to LINE_HALF as the tension
+    wins — the circle gives in by losing volume."""
+    y = core_lens_yield(e)
+    return DOT_HALF + (LINE_HALF - DOT_HALF) * y ** LENS_VOL_EXP
 
 
 def core_lens_half_width(e: float) -> float:
-    """Half-width of the lens (diameter units) — its OWN compact reach,
-    decoupled from the line's.  Starts as the circle's radius (round at
-    rest), shrinks with the mass, then stretches elastically late.
-    """
-    e = min(max(e, 0.0), 1.0)
-    return (DOT_HALF * (1.0 - e) ** LENS_SHRINK
-            + LENS_W_MAX * e ** LENS_W_EXP)
+    """Half-width of the lens (diameter units): equals the height while
+    the circle holds (round), plus a capped elastic stretch of the
+    deformed area as it yields."""
+    y = core_lens_yield(e)
+    return core_lens_height(e) + LENS_W_MAX * y ** LENS_W_EXP
 
 
 def core_lens_exponents(e: float) -> tuple[float, float]:
-    """``(p, q)`` of the lens profile at reach ``e``.
+    """``(p, q)`` of the lens profile at line extent ``e``.
 
-    Late-acting schedules: the silhouette stays a circle (p=2, q=0.5)
-    through the early morph; p climbs to ``LENS_P1`` (a fuller central
-    mass) and q to ``LENS_Q1`` (pointed tips) only near full reach, so
-    the warp happens at the edges where the line pulls out.
+    ``k`` blends the capped hold-time warp (the circle resists,
+    deforming only slightly at the contact points) with the full yield
+    warp: ``p`` shapes the central mass, ``q`` the tips.
     """
     e = min(max(e, 0.0), 1.0)
-    k = e ** LENS_SHAPE_EXP
+    k = max(LENS_HOLD_SHAPE * min(e / LENS_YIELD_AT, 1.0), core_lens_yield(e))
     p = LENS_P0 + (LENS_P1 - LENS_P0) * k
     q = LENS_Q0 + (LENS_Q1 - LENS_Q0) * k
     return p, q

@@ -18,7 +18,8 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
 from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
-from wave_math import (RIBBON_POINTS, TURN_SILENCE_SECONDS, EnvelopeHistory,
+from wave_math import (LINE_HALF, RIBBON_POINTS, TENDRIL_CURVE, TENDRIL_END,
+                       TENDRIL_THIN, TURN_SILENCE_SECONDS, EnvelopeHistory,
                        StateFader, VisualMode, core_lens_height,
                        core_lens_half_width, core_lens_profile,
                        ribbon_amplitudes, ribbon_centre, ribbon_centre_at,
@@ -27,10 +28,13 @@ from wave_math import (RIBBON_POINTS, TURN_SILENCE_SECONDS, EnvelopeHistory,
 FPS = 30
 DRAG_THRESHOLD_PX = 6
 
-# The ribbon is the sine centre line drawn as stacked strokes (width in
-# diameter units, alpha), the same visual language as the rings: a wide dim
-# halo, a mid glow, a thin bright core.  No filled band.
-RIBBON_STROKES = ((0.016, 0.16), (0.009, 0.40), (0.004, 1.0))
+# The ribbon's neon: stacked glow strokes (width in diameter units, alpha)
+# around a bright core.  The core is a filled band with per-point half-width
+# so the leading tips can thin into a tendril while the pull is close; the
+# glow stays constant-width strokes.
+RIBBON_GLOW_STROKES = ((0.016, 0.16), (0.009, 0.40))
+CORE_HALF_MIN_PX = 0.7       # core band half-width floor, px (matches the old stroke)
+CORE_HALF_UNITS = 0.002      # core band half-width, diameter units
 
 # Speaking extent: the wave grows out of the centre point when the voice
 # starts and then HOLDS for the whole turn — pauses only flatten the wave
@@ -42,9 +46,6 @@ EXTENT_FLOOR = 0.08
 EXTEND_RATE = 20.0     # per second, exponential attack (snappy)
 RETRACT_RATE = 4.0     # reach units per second, LINEAR slew: the last of the
                        # line merges into the dot in finite time, no trailing
-LENS_LAG_RATE = 10.0   # per second: the lens lags the line's reach, so on
-                       # expand the line leads the mass (the pull look) and on
-                       # retract the mass is wider than the stub (no seam)
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -68,7 +69,6 @@ class BubbleWidget(QWidget):
         self._intensity = 0.0
         self._env = EnvelopeHistory()
         self._audio_extent = 1.0     # speaking: voice-driven reach of the wave
-        self._lens_extent = 1.0      # the lens lags this (LENS_LAG_RATE)
         self._turn_active = False    # the line holds while a turn is live
         self._silence_t = 0.0        # silence accumulated within the turn
         self._extent_level = 0.0     # fast-release follower of the voice, for the reach
@@ -157,12 +157,6 @@ class BubbleWidget(QWidget):
                                    * min(1.0, dt * EXTEND_RATE))
         else:
             self._audio_extent = max(target, self._audio_extent - dt * RETRACT_RATE)
-        # the lens lags the line's reach: on expand the line leads the mass
-        # (the pull look), on retract the mass stays wider than the stub so
-        # the line hides inside it
-        e_now = self._fader.ribbon_extent * self._audio_extent
-        self._lens_extent += ((e_now - self._lens_extent)
-                              * min(1.0, dt * LENS_LAG_RATE))
 
     # ---- painting -------------------------------------------------------
 
@@ -228,10 +222,10 @@ class BubbleWidget(QWidget):
             self._paint_rings(p, d, main, k)
         if e_eff > 0.001:
             # glow first, then the opaque lens covers it, then the core
-            # stroke in the same ink: where line and lens overlap the
+            # band in the same ink: where line and lens overlap the
             # pixels are identical, so no seam shows inside the circle
             self._paint_ribbon_glow(p, d, main, e_eff)
-        self._paint_core(p, d, main, self._lens_extent, e_eff)
+        self._paint_core(p, d, main, e_eff)
         if e_eff > 0.001:
             self._paint_ribbon_core(p, d, main, e_eff)
         p.setClipping(False)
@@ -246,31 +240,29 @@ class BubbleWidget(QWidget):
         p.drawEllipse(c, d * 0.46, d * 0.46)
         p.end()
 
-    def _paint_core(self, p: QPainter, d: float, rgb, lens_e: float,
-                    line_e: float) -> None:
-        """The dot<->line lens: a compact filled mass riding the wave's
-        centre line (reference: mocks/Circle-to-Line Morph Animation.gif).
+    def _paint_core(self, p: QPainter, d: float, rgb, e: float) -> None:
+        """The dot<->line lens: the circle under the line's tension
+        (reference: mocks/Circle-to-Line Morph Animation.gif).
 
-        The circle stays ROUND and shrinks as it feeds the line — its
-        own half-width (core_lens_half_width) is decoupled from the
-        line's reach, so the mass never smears into a long oval along
-        the wave; the elastic stretch only bites late, at the edges
-        where the line pulls out.  Constant ink, shape only.
-
-        The mass rides the LINE's curve (sampled over its own lagging
-        reach), so lens and line are one wave — never two lines.
+        Force model: while the line is closer than LENS_YIELD_AT the
+        circle HOLDS its volume — round, full size, deforming only
+        slightly at the contact points up to a capped tension.  Past
+        that distance it gives in mostly by losing volume (height
+        collapses toward the line's thickness) and slightly by growing
+        the deformed area — fully consumed exactly at full extension.
+        Constant ink, shape only; rides the line's curve, one wave.
         """
-        h_center = core_lens_height(lens_e)
-        if h_center * d < 0.75:          # thinner than the line itself: done
-            return
+        h_center = core_lens_height(e)
+        if h_center * d < 0.75 or h_center <= LINE_HALF * 1.01:
+            return                     # thinner than the line itself: consumed
         prof = self._env.profile(self._anim_t)
-        amp = ribbon_amplitudes(prof) * line_e ** 1.5
+        amp = ribbon_amplitudes(prof) * e ** 1.5
         phase = 2 * math.pi * 0.6 * self._anim_t
-        half_w = core_lens_half_width(lens_e)
+        half_w = core_lens_half_width(e)
         x = 0.5 + np.linspace(-1.0, 1.0, RIBBON_POINTS + 1) * half_w
-        centre = ribbon_centre_at(amp, phase, line_e, x)
+        centre = ribbon_centre_at(amp, phase, e, x)
         u = (x - 0.5) / half_w
-        h = h_center * core_lens_profile(lens_e, u)
+        h = h_center * core_lens_profile(e, u)
         path = QPainterPath()
         path.moveTo(x[0] * d, d / 2 + (centre[0] - h[0]) * d)
         for xi, yi in zip(x[1:], centre[1:] - h[1:]):
@@ -279,11 +271,12 @@ class BubbleWidget(QWidget):
             path.lineTo(xi * d, d / 2 + yi * d)
         path.closeSubpath()
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(_qcolor(rgb))       # opaque, same ink as the core stroke
+        p.setBrush(_qcolor(rgb))       # opaque, same ink as the core band
         p.drawPath(path)
 
-    def _ribbon_path(self, d: float, extent: float) -> QPainterPath:
-        """The wave's centre line as a path (shared by glow and core).
+    def _ribbon_curve(self, extent: float):
+        """``(x, centre, u, tendril)``: the wave's centre line with the
+        tendril curvature applied while the pull is close.
 
         Per-point amplitude: each point shows the intensity of a moment
         ago, the tips furthest back — changes sweep centre -> outward.
@@ -291,6 +284,18 @@ class BubbleWidget(QWidget):
         prof = self._env.profile(self._anim_t)
         x, centre = ribbon_centre(ribbon_amplitudes(prof) * extent ** 1.5,
                                   2 * math.pi * 0.6 * self._anim_t, extent=extent)
+        u = np.linspace(-1.0, 1.0, len(x))
+        f_t = min(max(1.0 - extent / TENDRIL_END, 0.0), 1.0)
+        if f_t > 0.0:
+            # the leading tips curl while the pull is close — circle
+            # material being drawn out; the curve heals inward as the
+            # line extends (and returns as the last of it retracts)
+            centre = centre + TENDRIL_CURVE * f_t * u ** 5
+        return x, centre, u, f_t
+
+    def _ribbon_path(self, d: float, extent: float) -> QPainterPath:
+        """The wave's centre line as a path (shared by glow and core)."""
+        x, centre, _, _ = self._ribbon_curve(extent)
         path = QPainterPath()
         path.moveTo(x[0] * d, d / 2 + centre[0] * d)
         for xi, yi in zip(x[1:], centre[1:]):
@@ -302,7 +307,7 @@ class BubbleWidget(QWidget):
         hides them; they only show around the line outside the mass."""
         path = self._ribbon_path(d, extent)
         p.setBrush(Qt.BrushStyle.NoBrush)
-        for w, a in RIBBON_STROKES[:-1]:
+        for w, a in RIBBON_GLOW_STROKES:
             # constant alpha: the line never fades, it only changes shape
             p.setPen(QPen(_qcolor(rgb, a), max(1.4, d * w),
                           Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
@@ -310,14 +315,23 @@ class BubbleWidget(QWidget):
             p.drawPath(path)
 
     def _paint_ribbon_core(self, p: QPainter, d: float, rgb, extent: float) -> None:
-        """The bright core stroke, drawn OVER the lens in the same opaque
-        ink — crossing the circle body is pixel-identical, hence invisible."""
-        path = self._ribbon_path(d, extent)
-        w, a = RIBBON_STROKES[-1]
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(_qcolor(rgb, a), max(1.4, d * w),
-                      Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
-                      Qt.PenJoinStyle.RoundJoin))
+        """The bright core as a filled band with per-point half-width,
+        drawn OVER the lens in the same opaque ink — crossing the circle
+        body is pixel-identical, hence invisible.  Uniform along the
+        settled line; thinning toward the leading tips while the pull is
+        close (the tendril), thickening back as the line extends."""
+        x, centre, u, f_t = self._ribbon_curve(extent)
+        base = max(CORE_HALF_MIN_PX / d, CORE_HALF_UNITS)
+        th = base * (1.0 - TENDRIL_THIN * f_t * np.abs(u) ** 4)
+        path = QPainterPath()
+        path.moveTo(x[0] * d, d / 2 + (centre[0] - th[0]) * d)
+        for xi, yi in zip(x[1:], centre[1:] - th[1:]):
+            path.lineTo(xi * d, d / 2 + yi * d)
+        for xi, yi in zip(x[::-1], (centre + th)[::-1]):
+            path.lineTo(xi * d, d / 2 + yi * d)
+        path.closeSubpath()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(_qcolor(rgb))
         p.drawPath(path)
 
     def _paint_rings(self, p: QPainter, d: float, rgb, scale: float) -> None:
