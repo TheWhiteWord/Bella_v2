@@ -1,26 +1,18 @@
-"""Pure (Qt-free) maths behind the Bella bubble.
+"""Pure (Qt-free) state, colour and timing logic behind the Bella bubble.
 
-Everything the bubble draws is computed here so it can be tested offline:
+What gets *drawn* for each theme lives in :mod:`ripple_themes`; this module
+decides *how much* of each state is showing:
 
-* the speaking *ribbon*: a lens-shaped band whose centre line is a sine
-  (the same shape the old pre-rendered PNG frames showed),
-* the listening / thinking *ripples*: concentric rings that contract inward
-  (listening) or expand outward (thinking),
-* the :class:`StateFader`, which crossfades between the three looks and their
-  colours when the engine state changes.
-
-Coordinates are normalised: ``x`` runs 0..1 across the bubble and ``y``
-offsets are in units of the bubble diameter, centred on 0.
+* :class:`StateFader` crossfades the three states (listening, thinking,
+  speaking), accumulates the ring phase and glides the ring direction between
+  inward (listening) and outward (thinking).
 """
 from __future__ import annotations
 
 import colorsys
 import enum
 import math
-from dataclasses import dataclass
 from typing import List, Tuple
-
-import numpy as np
 
 RGB = Tuple[int, int, int]
 
@@ -31,13 +23,8 @@ THINKING_RGB: RGB = (0xF5, 0xB8, 0x4B)   # amber
 SPEAKING_BASE_HUE = 0.975
 SPEAKING_BASE_SAT = 0.64
 
-RIBBON_POINTS = 90
-FADE_SECONDS = 0.6           # colour crossfade
-GATHER_SECONDS = 0.30        # rings <-> point
-EXPAND_SECONDS = 0.38        # point <-> ribbon
-FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
-RING_PERIOD = 1.6            # seconds for one ring to cross the glass
-DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
+FADE_SECONDS = 0.6           # state crossfade (colour and layers)
+RING_PERIOD = 1.6            # seconds for one ambient ring to cross the glass
 
 
 class VisualMode(enum.Enum):
@@ -71,95 +58,16 @@ def scale_intensity(raw: float, sensitivity: float = 2.0) -> float:
     return min(max(raw ** (1.0 / sensitivity), 0.0), 1.0)
 
 
-# --------------------------------------------------------------------------
-# Speaking ribbon
-# --------------------------------------------------------------------------
-
-_U = np.linspace(0.0, 1.0, RIBBON_POINTS + 1)
-_T = 2.0 * _U - 1.0
-_ENVELOPE = 1.0 - _T ** 6                      # keeps the ends inside the glass
-_LENS = np.sqrt(np.clip(1.0 - _T * _T, 0.0, 1.0))  # tapered tips
-
-
-def ribbon_amplitude(intensity: float) -> float:
-    """Centre-line amplitude (diameter units) for an intensity in 0..1."""
-    return 0.006 + 0.31 * min(max(intensity, 0.0), 1.0)
-
-
-def ribbon_half_thickness(intensity: float) -> float:
-    """Band half thickness (diameter units); thins slightly when loud."""
-    return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
-
-
 def smoothstep(x: float) -> float:
     x = min(max(x, 0.0), 1.0)
     return x * x * (3.0 - 2.0 * x)
 
 
-def ribbon_edges(amplitude: float, phase: float, half_thickness: float,
-                 cycles: float = 5.5, x_margin: float = 0.07, extent: float = 1.0):
-    """Return ``(x, upper, lower)`` arrays describing the ribbon.
+def ease_out(age: float) -> float:
+    """Pond-like deceleration: fast start, slow finish (0..1 -> 0..1)."""
+    age = min(max(age, 0.0), 1.0)
+    return 1.0 - (1.0 - age) ** 2
 
-    ``x`` is 0..1 across the widget; ``upper`` and ``lower`` are y offsets
-    (diameter units, 0 = centre, down is positive).  The centre line is
-    displaced *vertically* by a sine, exactly as the old frame generator did,
-    so steep slopes look thinner.
-
-    ``extent`` (0..1) is how far the ribbon reaches: 1 = full width, 0 = the
-    round point (``DOT_HALF``) that the ring/ribbon transitions pass through.
-    The wavelength stays constant while it grows.
-    """
-    full_half = 0.5 - x_margin
-    half_w = DOT_HALF + (full_half - DOT_HALF) * min(max(extent, 0.0), 1.0)
-    cyc = max(cycles * half_w / full_half, 0.05)
-    centre = amplitude * _ENVELOPE * np.sin(2.0 * math.pi * cyc * _U + phase)
-    half = np.maximum(half_thickness * _LENS, 0.0015)
-    x = 0.5 + _T * half_w
-    return x, centre - half, centre + half
-
-
-# --------------------------------------------------------------------------
-# Listening / thinking ripples
-# --------------------------------------------------------------------------
-
-@dataclass(frozen=True)
-class Ring:
-    radius: float   # 0..1 of the glass radius
-    alpha: float    # 0..1
-    width: float    # stroke width in diameter units
-
-
-def ripple_rings(phase: float, flow: float, count: int = 5) -> List[Ring]:
-    """Concentric rings for an accumulated ``phase`` (in ring periods).
-
-    ``flow`` blends the two looks continuously: 0 = listening (rings are born
-    at the rim and travel inward, bright at the rim), 1 = thinking (born at the
-    centre, expand with pond-like deceleration, bright near the centre).  The
-    caller advances ``phase`` by ``(2*flow - 1) * dt / RING_PERIOD`` so rings
-    travel inward for flow 0, outward for flow 1, and slow to a hover while
-    reversing in between.  Rings fade to nothing at both ends of their travel,
-    so the wrap-around is invisible.
-    """
-    b = min(max(flow, 0.0), 1.0)
-    r_min, r_max = 0.06, 0.92
-    rings: List[Ring] = []
-    for i in range(count):
-        u = (phase + i / count) % 1.0
-        frac = u * u + ((1.0 - (1.0 - u) ** 2) - u * u) * b
-        a_out = (1.0 - u) ** 1.2 * min(1.0, u / 0.12)
-        a_in = u ** 1.2 * min(1.0, (1.0 - u) / 0.12)
-        alpha = a_in + (a_out - a_in) * b
-        w_out = 0.016 - 0.011 * u
-        w_in = 0.006 + 0.008 * u
-        width = w_in + (w_out - w_in) * b
-        rings.append(Ring(r_min + (r_max - r_min) * frac,
-                          max(0.0, min(1.0, alpha)), max(width, 0.003)))
-    return rings
-
-
-# --------------------------------------------------------------------------
-# Colour + crossfade
-# --------------------------------------------------------------------------
 
 def hsv_rgb(h: float, s: float, v: float = 1.0) -> RGB:
     r, g, b = colorsys.hsv_to_rgb(h % 1.0, min(max(s, 0.0), 1.0), min(max(v, 0.0), 1.0))
@@ -176,92 +84,68 @@ def blend_rgb(colors: List[RGB], weights: List[float]) -> RGB:
 
 
 class StateFader:
-    """Choreographs the bubble's shape and colour across state changes.
+    """Crossfades the three states and drives the ambient ring motion.
 
-    *Shape* is a two-step morph through a point:
-
-    * rings -> ribbon: the rings gather into the centre point
-      (``ring_scale`` 1 -> 0, ``GATHER_SECONDS``), then the point stretches
-      into the ribbon (``ribbon_extent`` 0 -> 1, ``EXPAND_SECONDS``);
-    * ribbon -> rings: the reverse.  Interrupting a morph midway simply
-      reverses it from where it is, so there are never jumps.
-
-    Between the two ring looks nothing collapses: ``flow`` glides from 0
-    (inward) to 1 (outward) over ``FLOW_SECONDS``, so the rings slow to a hover
-    and reverse.  While the rings are hidden ``flow`` snaps to the new target.
-
-    *Colour* uses three weights (``ribbon``/``inward``/``outward``, summing to
-    1) that ease toward the target mode with a ~``fade_seconds`` fade.
+    Three weights (``listening`` / ``thinking`` / ``speaking``, always summing
+    to 1) ease toward the target mode with a ~``fade_seconds`` fade.  The
+    *ambient* layer (listening + thinking) shows rings whose direction is
+    ``flow``: 0 = inward (listening), 1 = outward (thinking).  ``flow`` is
+    derived from the weights, so going listening <-> thinking makes the rings
+    slow to a hover and reverse while the colour slides teal <-> amber.  The
+    *speaking* layer is driven by the voice (see :mod:`ripple_themes`).
     """
 
     def __init__(self, fade_seconds: float = FADE_SECONDS):
         self.tau = max(fade_seconds, 0.01) / 3.0
-        self.ribbon = 1.0
-        self.inward = 0.0
-        self.outward = 0.0
+        self.speaking = 1.0       # IDLE counts as the (calm, silent) speaking layer
+        self.listening = 0.0
+        self.thinking = 0.0
         self.mode = VisualMode.IDLE
-        self._ring_lin = 0.0     # linear progress counters; eased on read
-        self._rib_lin = 1.0
-        self._flow_lin = 0.0
-        self.phase = 0.0         # accumulated ring phase (periods)
-
-    # ---- shape ------------------------------------------------------------
+        self.phase = 0.0          # accumulated ambient ring phase (ring periods)
+        self._flow = 0.0
 
     @property
-    def ring_scale(self) -> float:
-        """0 = rings gathered into the point, 1 = fully spread."""
-        return smoothstep(self._ring_lin)
-
-    @property
-    def ribbon_extent(self) -> float:
-        """0 = the point, 1 = full-width ribbon."""
-        return smoothstep(self._rib_lin)
+    def ambient(self) -> float:
+        """Combined weight of the listening + thinking ring layer."""
+        return self.listening + self.thinking
 
     @property
     def flow(self) -> float:
-        """0 = rings travel inward (listening), 1 = outward (thinking)."""
-        return smoothstep(self._flow_lin)
+        return self._flow
 
     def update(self, dt: float, mode: VisualMode) -> None:
         dt = max(dt, 0.0)
         self.mode = mode
         k = 1.0 - math.exp(-dt / self.tau)
-        t_ribbon = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
-        t_in = 1.0 if mode is VisualMode.LISTENING else 0.0
-        t_out = 1.0 if mode is VisualMode.THINKING else 0.0
-        self.ribbon += (t_ribbon - self.ribbon) * k
-        self.inward += (t_in - self.inward) * k
-        self.outward += (t_out - self.outward) * k
-
-        if t_ribbon:   # rings gather first, then the point opens into the ribbon
-            self._ring_lin = max(0.0, self._ring_lin - dt / GATHER_SECONDS)
-            if self._ring_lin <= 0.02:
-                self._rib_lin = min(1.0, self._rib_lin + dt / EXPAND_SECONDS)
-        else:          # the ribbon shrinks to the point, then the rings emerge
-            self._rib_lin = max(0.0, self._rib_lin - dt / EXPAND_SECONDS)
-            if self._rib_lin <= 0.02:
-                self._ring_lin = min(1.0, self._ring_lin + dt / GATHER_SECONDS)
-            target = 1.0 if t_out else 0.0
-            if self.ring_scale < 0.02:
-                self._flow_lin = target            # unseen: switch direction for free
-            else:
-                step = dt / FLOW_SECONDS
-                self._flow_lin += max(-step, min(step, target - self._flow_lin))
-        self.phase += (2.0 * self.flow - 1.0) * dt / RING_PERIOD
+        t_speak = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
+        t_listen = 1.0 if mode is VisualMode.LISTENING else 0.0
+        t_think = 1.0 if mode is VisualMode.THINKING else 0.0
+        self.speaking += (t_speak - self.speaking) * k
+        self.listening += (t_listen - self.listening) * k
+        self.thinking += (t_think - self.thinking) * k
+        if self.ambient > 1e-3:           # otherwise hold the last direction
+            self._flow = self.thinking / self.ambient
+        self.phase += (2.0 * self._flow - 1.0) * dt / RING_PERIOD
 
     # ---- colour -----------------------------------------------------------
 
+    def layer_colors(self, hue: float, saturation: float = 1.0) -> Tuple[RGB, RGB]:
+        """``(ambient_rgb, speaking_rgb)``.
+
+        The ambient colour slides teal <-> amber with the ring direction; only
+        the speaking colour follows ``hue`` and ``saturation``.
+        """
+        s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
+        ambient = blend_rgb([LISTENING_RGB, THINKING_RGB], [self.listening, self.thinking])
+        return ambient, hsv_rgb(SPEAKING_BASE_HUE + hue, s)
+
     def colors(self, hue: float, saturation: float = 1.0,
                hue_offset: float = 0.25) -> Tuple[RGB, RGB]:
-        """Return ``(main, ring_end)`` colours for the current mix.
-
-        Listening and thinking use fixed colours; only the speaking colour
-        follows ``hue``/``saturation``/``hue_offset``.
-        """
+        """Return ``(main, ring_end)`` colours for the current mix (rim and glow)."""
         s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
         speak_main = hsv_rgb(SPEAKING_BASE_HUE + hue, s)
         speak_end = hsv_rgb(SPEAKING_BASE_HUE + hue - hue_offset, s)
-        weights = [self.ribbon, self.inward, self.outward]
+        weights = [self.speaking, self.listening, self.thinking]
         main = blend_rgb([speak_main, LISTENING_RGB, THINKING_RGB], weights)
         end = blend_rgb([speak_end, LISTENING_RGB, THINKING_RGB], weights)
         return main, end

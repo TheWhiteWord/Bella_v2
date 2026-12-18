@@ -1,26 +1,29 @@
 """The Bella bubble: a dark glass sphere drawn live with QPainter.
 
-Replaces the old pre-rendered PNG frame matrix + per-frame PIL pipeline.
-Per frame the widget only blits one cached pixmap (the static glass sphere)
-and strokes/fills a handful of vector paths; nothing is rescaled.
+The shapes inside the glass come from the selected ripple theme
+(:mod:`ripple_themes`); this widget only animates time, feeds the voice and
+paints.  The static glass sphere is one cached pixmap, so per frame only a
+handful of vector shapes are drawn.
 """
 from __future__ import annotations
 
 import math
 import time
-from typing import Optional
+from typing import Optional, Sequence
 
-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
-from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
-                           QPainterPath, QPen, QPixmap, QRadialGradient)
+from PySide6.QtCore import QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter, QPainterPath,
+                           QPen, QPixmap, QPolygonF, QRadialGradient)
 from PySide6.QtWidgets import QWidget
 
+from ripple_themes import Curve, Dot, Glow, Ring, VoiceState, get_theme
 from ui_settings import UiSettings
-from wave_math import (DOT_HALF, StateFader, VisualMode, ribbon_amplitude, ribbon_edges,
-                       ribbon_half_thickness, ripple_rings, scale_intensity)
+from wave_math import StateFader, VisualMode, scale_intensity
 
 FPS = 30
 DRAG_THRESHOLD_PX = 6
+GLASS = 0.435            # glass radius as a fraction of the widget diameter
+HUE_SWING = 0.08         # speaking colour breathes +-8 % of the hue wheel around rose
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -29,8 +32,12 @@ def _qcolor(rgb, alpha: float = 1.0) -> QColor:
     return c
 
 
+def _mix(a, b, t: float):
+    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
+
+
 class BubbleWidget(QWidget):
-    """Animated bubble. Feed it ``set_intensity`` and ``set_mode``."""
+    """Animated bubble. Feed it ``set_intensity`` / ``set_bands`` and ``set_mode``."""
 
     drag_requested = Signal()
     double_clicked = Signal()
@@ -42,10 +49,12 @@ class BubbleWidget(QWidget):
         self._settings = settings
         self._target_intensity = 0.0
         self._intensity = 0.0
+        self._bands: Optional[Sequence[float]] = None
         self._mode = VisualMode.IDLE
         self._fader = StateFader()
+        self._voice = VoiceState()
+        self._theme = get_theme(settings.theme)
         self._hue = 0.0
-        self._anim_t = 0.0          # seconds of animation time (drives the wave phase)
         self._last = time.monotonic()
         self._cache: Optional[QPixmap] = None
         self._cache_key = None
@@ -62,13 +71,22 @@ class BubbleWidget(QWidget):
 
     def apply_settings(self, settings: UiSettings) -> None:
         self._settings = settings
+        self._theme = get_theme(settings.theme)
         self.setFixedSize(settings.size, settings.size)
         self._cache = None
         self.update()
 
+    @property
+    def theme_key(self) -> str:
+        return self._theme.key
+
     def set_intensity(self, raw: float) -> None:
         """Raw 0..1 intensity from the audio processor."""
         self._target_intensity = scale_intensity(raw, self._settings.sensitivity)
+
+    def set_bands(self, bands: Optional[Sequence[float]]) -> None:
+        """Per-band 0..1 energies (low -> high pitch) from the audio processor."""
+        self._bands = bands
 
     def set_mode(self, mode: VisualMode) -> None:
         self._mode = mode
@@ -88,12 +106,12 @@ class BubbleWidget(QWidget):
 
     def _advance(self, dt: float) -> None:
         """Step all animation state by ``dt`` seconds (no repaint, no clock)."""
-        self._anim_t += dt
         self._fader.update(dt, self._mode)
         self._hue = (self._hue + self._settings.hue_speed * dt) % 1.0
         # fast attack, slower release: voice-following without jitter
         rate = 18.0 if self._target_intensity > self._intensity else 7.0
         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
+        self._voice.update(dt, self._intensity, self._bands)
 
     # ---- painting -------------------------------------------------------
 
@@ -134,7 +152,9 @@ class BubbleWidget(QWidget):
         d = float(self.width())
         s = self._settings
         f = self._fader
-        main, end = f.colors(self._hue, s.saturation, s.wave_offset)
+        drift = HUE_SWING * math.sin(2 * math.pi * self._hue)
+        main, end = f.colors(drift, s.saturation, s.wave_offset)
+        amb_rgb, spk_rgb = f.layer_colors(drift, s.saturation)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = QPointF(d / 2, d / 2)
@@ -151,62 +171,48 @@ class BubbleWidget(QWidget):
 
         # everything animated lives inside the glass
         clip = QPainterPath()
-        clip.addEllipse(c, d * 0.435, d * 0.435)
+        clip.addEllipse(c, d * GLASS, d * GLASS)
         p.setClipPath(clip)
-        e, k = f.ribbon_extent, f.ring_scale
-        if e > 0.001:
-            self._paint_ribbon(p, d, main, e)
-        if k > 0.001:
-            self._paint_rings(p, d, main, k)
-        if e < 0.999:   # the point every transition passes through
-            core = _qcolor(main, 0.9 * (1.0 - e))
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(core)
-            p.drawEllipse(c, d * DOT_HALF, d * DOT_HALF)
+        shapes = self._theme.primitives(f.phase, f.flow, f.ambient, self._voice, f.speaking)
+        for shape in shapes:
+            self._paint_shape(p, d, shape, _mix(amb_rgb, spk_rgb, shape.speak))
         p.setClipping(False)
 
-        # ring
+        # rim
         grad = QLinearGradient(0, 0, d, d)
         grad.setColorAt(0.0, _qcolor(main, 0.95))
         grad.setColorAt(1.0, _qcolor(end, 0.95))
-        pen = QPen(QBrush(grad), max(1.5, d * 0.0125))
-        p.setPen(pen)
+        p.setPen(QPen(QBrush(grad), max(1.5, d * 0.0125)))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(c, d * 0.46, d * 0.46)
         p.end()
 
-    def _paint_ribbon(self, p: QPainter, d: float, rgb, extent: float) -> None:
-        i = self._intensity
-        x, up, lo = ribbon_edges(ribbon_amplitude(i) * extent ** 1.5,
-                                 2 * math.pi * 0.6 * self._anim_t,
-                                 ribbon_half_thickness(i), extent=extent)
-        path = QPainterPath()
-        path.moveTo(x[0] * d, d / 2 + up[0] * d)
-        for xi, yi in zip(x[1:], up[1:]):
-            path.lineTo(xi * d, d / 2 + yi * d)
-        for xi, yi in zip(x[::-1], lo[::-1]):
-            path.lineTo(xi * d, d / 2 + yi * d)
-        path.closeSubpath()
-        # cheap glow: a wide translucent stroke under the solid fill
-        p.setPen(QPen(_qcolor(rgb, 0.28 * extent), d * 0.03, Qt.PenStyle.SolidLine,
-                      Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(_qcolor(rgb))
-        p.drawPath(path)
-
-    def _paint_rings(self, p: QPainter, d: float, rgb, scale: float) -> None:
-        """Concentric rings; ``scale`` < 1 draws them gathered toward the centre."""
-        f = self._fader
-        c = QPointF(d / 2, d / 2)
-        glass_r = d * 0.435
-        p.setBrush(Qt.BrushStyle.NoBrush)
-        for ring in ripple_rings(f.phase, f.flow):
-            pen = QPen(_qcolor(rgb, ring.alpha), ring.width * d * (0.4 + 0.6 * scale))
-            p.setPen(pen)
-            r = ring.radius * glass_r * scale
-            p.drawEllipse(c, r, r)
+    def _paint_shape(self, p: QPainter, d: float, shape, rgb) -> None:
+        gr = d * GLASS
+        cx = cy = d / 2
+        if isinstance(shape, Ring):
+            p.setPen(QPen(_qcolor(rgb, shape.alpha), max(shape.width * d, 0.3)))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            r = shape.radius * gr
+            p.drawEllipse(QPointF(cx, cy), r, r)
+        elif isinstance(shape, Dot):
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(_qcolor(rgb, shape.alpha))
+            r = shape.radius * d
+            p.drawEllipse(QPointF(cx + shape.x * gr, cy + shape.y * gr), r, r)
+        elif isinstance(shape, Glow):
+            r = shape.radius * gr
+            g = QRadialGradient(QPointF(cx, cy), r)
+            g.setColorAt(0.0, _qcolor(rgb, shape.alpha))
+            g.setColorAt(1.0, _qcolor(rgb, 0.0))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QBrush(g))
+            p.drawEllipse(QPointF(cx, cy), r, r)
+        elif isinstance(shape, Curve):
+            poly = QPolygonF([QPointF(cx + x * gr, cy + y * gr) for x, y in shape.points])
+            p.setPen(QPen(_qcolor(rgb, shape.alpha), max(shape.width * d, 0.3)))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPolyline(poly)
 
     # ---- mouse ----------------------------------------------------------
 

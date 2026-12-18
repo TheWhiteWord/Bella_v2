@@ -52,3 +52,18 @@ def test_path_resolution(monkeypatch, tmp_path):
     assert settings_path() == tmp_path / "bella" / "ui.json"
     monkeypatch.setenv("BELLA_UI_SETTINGS", str(tmp_path / "custom.json"))
     assert settings_path() == tmp_path / "custom.json"
+
+
+def test_default_theme_is_stone_drops():
+    assert UiSettings().theme == "stone_drops"
+
+
+def test_theme_roundtrips_and_invalid_theme_resets(tmp_path):
+    p = tmp_path / "ui.json"
+    assert save_settings(UiSettings(theme="spectrum_pond"), p)
+    assert load_settings(p).theme == "spectrum_pond"
+    p.write_text(json.dumps({"theme": "does_not_exist"}))
+    assert load_settings(p).theme == "stone_drops"
+    p.write_text(json.dumps({"theme": 42}))
+    assert load_settings(p).theme == "stone_drops"
+    assert UiSettings(theme="nope").clamped().theme == "stone_drops"

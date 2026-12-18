@@ -19,6 +19,8 @@ from typing import Optional, Callable, Dict, List, Union, Tuple
 from queue import Queue, Empty
 from PySide6.QtCore import QObject, Signal, QTimer
 
+from audio_bands import N_BANDS, BandNormalizer, band_levels
+
 class AudioProcessor(QObject):
     """
     Processes audio from Bella's voice system to extract intensity information.
@@ -27,11 +29,14 @@ class AudioProcessor(QObject):
     
     # Signal emitted when audio intensity changes
     intensity_updated = Signal(float)
+    # Per-band (low -> high pitch) 0..1 energies, emitted next to each intensity update
+    bands_updated = Signal(object)
     
     def __init__(self, 
                  smoothing_factor: float = 0.3, 
                  update_interval_ms: int = 30,
-                 parent: Optional[QObject] = None):
+                 parent: Optional[QObject] = None,
+                 sample_rate: int = 48000):
         """
         Initialize the audio processor
         
@@ -46,6 +51,9 @@ class AudioProcessor(QObject):
         # Configuration
         self.smoothing_factor = smoothing_factor
         self.update_interval_ms = update_interval_ms
+        self.sample_rate = sample_rate
+        self._band_norm = BandNormalizer()
+        self.current_bands = np.zeros(N_BANDS)
         
         # State tracking
         self.current_intensity = 0.0
@@ -104,8 +112,10 @@ class AudioProcessor(QObject):
             self.current_intensity = (self.smoothing_factor * self.current_intensity + 
                                      (1 - self.smoothing_factor) * target_intensity)
             
-            # Emit updated intensity
+            # Emit updated intensity (bands fade out with it)
+            self.current_bands = self.current_bands * self.smoothing_factor
             self.intensity_updated.emit(self.current_intensity)
+            self.bands_updated.emit(self.current_bands.tolist())
             return
         
         # Process any audio in buffer
@@ -134,8 +144,14 @@ class AudioProcessor(QObject):
         self.current_intensity = (self.smoothing_factor * self.current_intensity + 
                                  (1 - self.smoothing_factor) * target_intensity)
         
+        # Frequency bands (for the spectrum-pond theme), smoothed like the intensity
+        bands = self._band_norm(band_levels(audio_data, self.sample_rate))
+        self.current_bands = (self.smoothing_factor * self.current_bands +
+                              (1 - self.smoothing_factor) * bands)
+
         # Emit updated intensity
         self.intensity_updated.emit(self.current_intensity)
+        self.bands_updated.emit(self.current_bands.tolist())
     
     def _loudness_mapping(self, rms_value: float) -> float:
         """

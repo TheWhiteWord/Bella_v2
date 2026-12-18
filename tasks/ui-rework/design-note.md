@@ -10,24 +10,34 @@ Approved mockups: bubble states, expanded panel, context menu.
   software raster).
 - **Toolkit:** PySide6 replaces PyQt5. Pillow/matplotlib moved to the optional
   `tools` dependency group (only offline utilities use them).
-- **Looks per state** (`wave_math.py`):
-  - *Speaking*: the familiar lens-shaped ribbon with a sine centre line; hue
-    drifts (`hue speed`, `saturation`, `wave offset`).
-  - *Listening*: fixed teal, concentric rings **contracting inward**.
-  - *Thinking*: fixed amber, concentric rings **expanding outward**.
-- **Transitions are choreographed, not faded** (`StateFader`):
-  - *rings -> ribbon*: the rings gather into a centre point (0.30 s), then the
-    point stretches sideways into the ribbon (0.38 s). *ribbon -> rings* is
-    the exact reverse: the ribbon retracts to the point, the rings bloom out
-    of it.
-  - *listening <-> thinking*: the rings never collapse; their direction
-    glides from inward to outward over 0.7 s (they slow to a hover, then
-    reverse) while the colour slides teal <-> amber.
-  - Interrupting a morph reverses it from where it is (no jumps). If the rings
-    are hidden when the state changes (e.g. speaking -> thinking) they simply
-    emerge already travelling the right way.
-  - Colour crossfades alongside the shape (~0.6 s). Timings are the
-    `*_SECONDS` constants at the top of `wave_math.py`.
+- **Ripple themes** (`ripple_themes.py`, user-selectable in the panel or the
+  right-click menu, saved in `ui.json`, **Stone drops** is the default). All
+  four share one calm visual family - concentric ripples on dark glass - and
+  differ in how they describe the voice:
+  - *Stone drops*: every syllable is a stone dropped in water: a soft plop,
+    then crest-and-trough rings; louder syllables splash bigger and brighter.
+  - *Radial timeline*: a steady train of rings; each ring's thickness and
+    brightness is the voice level when it was born (silence nearly vanishes).
+  - *Dot ripple field*: a lattice of dots on concentric rings; ripples swell
+    the dots as each crest passes (digital water).
+  - *Spectrum pond*: six still rings, one per pitch band (low centre -> high
+    rim); each ripples in proportion to its band's energy.
+- **Same states in every theme:** *listening* = teal rings contracting inward,
+  *thinking* = amber rings expanding outward, *speaking* = the voice-driven
+  layer (idle = calm still glass). The speaking colour breathes gently around
+  rose (hue speed / saturation / wave offset sliders); teal and amber are fixed.
+- **Transitions:** layers crossfade (~0.6 s) with the colour. Listening <->
+  thinking keeps the rings on screen: their direction glides from inward to
+  outward (slow to a hover, then reverse) while teal slides to amber. If the
+  ring layer is hidden when the state changes, the rings emerge already
+  travelling the right way. Timings: `FADE_SECONDS`, `RING_PERIOD` in
+  `wave_math.py`.
+- **Voice analysis:** the audio processor now also emits `bands_updated` (six
+  log-spaced bands, 120 Hz - 5.5 kHz, normalised per band - `audio_bands.py`).
+  `VoiceState` (in `ripple_themes.py`) turns the smoothed level into syllable
+  *onsets* (a rise out of a dip, so a held tone is one stone, not a shower).
+- **Removed:** the classic sine-ribbon and the ring/ribbon point-morph. They
+  live on in the previous patch (0004) if you ever want them as a fifth theme.
 - **State source:** the UI tails `/tmp/bella_trace.jsonl` (`trace_status.py`);
   no engine change. If tracing is off, loud audio is treated as speaking.
 - **Panel / menu:** double-click the bubble or use the right-click menu.

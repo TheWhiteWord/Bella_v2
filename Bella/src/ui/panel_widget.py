@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
 
 from endpoint_catalog import Catalog
 from pending_changes import PendingChanges
+from ripple_themes import THEMES
 from ui_settings import LIMITS, UiSettings
 from wave_math import LISTENING_RGB, THINKING_RGB, VisualMode
 
@@ -125,6 +126,15 @@ class PanelWidget(QFrame):
         # look
         root.addSpacing(8)
         root.addWidget(self._section("LOOK"))
+        self._theme = QComboBox()
+        self._theme.setAccessibleName("Theme")
+        for key, theme in THEMES.items():
+            self._theme.addItem(theme.label, key)
+            self._theme.setItemData(self._theme.count() - 1, theme.description,
+                                    Qt.ItemDataRole.ToolTipRole)
+        self._theme.activated.connect(self._on_theme)
+        root.addWidget(QLabel("Theme"))
+        root.addWidget(self._theme)
         grid = QGridLayout()
         grid.setHorizontalSpacing(10)
         grid.setVerticalSpacing(2)
@@ -224,6 +234,12 @@ class PanelWidget(QFrame):
         self._rows[name][1].setText(fmt(getattr(self._settings, name)))
         self.settings_changed.emit(self._settings)
 
+    def _on_theme(self, index: int) -> None:
+        if getattr(self, "_loading", False):
+            return
+        self._settings = replace(self._settings, theme=self._theme.itemData(index))
+        self.settings_changed.emit(self._settings)
+
     def _on_top(self, on: bool) -> None:
         if getattr(self, "_loading", False):
             return
@@ -241,6 +257,7 @@ class PanelWidget(QFrame):
             slider.setValue(int(round(getattr(settings, name) * scale)))
             val.setText(fmt(getattr(settings, name)))
         self._top.setChecked(settings.always_on_top)
+        self._theme.setCurrentIndex(max(0, self._theme.findData(settings.theme)))
         self._loading = False
 
     def set_mode(self, mode: VisualMode) -> None:

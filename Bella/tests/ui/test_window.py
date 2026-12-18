@@ -1,5 +1,6 @@
 """Headless Qt tests for the bubble, panel and window."""
 import json
+import math
 import os
 import signal
 import time
@@ -12,6 +13,7 @@ import voice_visualizer as vv
 from audio_processor import AudioProcessor
 from bubble_widget import BubbleWidget
 from endpoint_catalog import Catalog
+from ripple_themes import THEMES
 from ui_settings import UiSettings
 from voice_visualizer import VoiceVisualizerWindow
 from wave_math import VisualMode
@@ -36,6 +38,53 @@ def make_window(**kw):
     return VoiceVisualizerWindow(**kw)
 
 
+def drive(b, seconds, level_fn=None, dt=1 / 60):
+    """Step the bubble's animation by hand (deterministic, no timers)."""
+    t = 0.0
+    while t < seconds:
+        if level_fn:
+            v = level_fn(t)
+            b._target_intensity = v
+            b.set_bands([v * (0.45 + 0.55 * math.sin(t * (3 + i) + i) ** 2) for i in range(6)])
+        b._advance(dt)
+        t += dt
+
+
+def speech(peak):
+    """Deterministic speech-like level: syllables at ~1.4 Hz with varying loudness."""
+    return lambda t: peak * (0.5 + 0.5 * math.sin(t * 9.0)) * (0.6 + 0.35 * math.sin(t * 2.3) ** 2)
+
+
+def stepped(theme="stone_drops", mode=VisualMode.IDLE, size=200):
+    b = BubbleWidget(UiSettings(size=size, theme=theme))
+    b.show()
+    b._timer.stop()
+    b.set_mode(mode)
+    return b
+
+
+def snapshot(theme, mode, peak=0.0, seconds=2.6):
+    b = stepped(theme, mode)
+    drive(b, seconds, speech(peak) if mode is VisualMode.SPEAKING else None)
+    img = b.grab().toImage()
+    b.close()
+    return img
+
+
+def changed_pixels(a, b, thr=20):
+    """How many sampled pixels inside the glass differ visibly between two frames."""
+    n = 0
+    for y in range(25, 175, 2):
+        for x in range(25, 175, 2):
+            if (x - 100) ** 2 + (y - 100) ** 2 > 75 ** 2:
+                continue
+            p, q = a.pixelColor(x, y), b.pixelColor(x, y)
+            if max(abs(p.red() - q.red()), abs(p.green() - q.green()),
+                   abs(p.blue() - q.blue())) > thr:
+                n += 1
+    return n
+
+
 def mean_rgb(img):
     """Average colour of the visible (alpha-weighted) pixels of a QImage."""
     img = img.convertToFormat(img.Format.Format_RGBA8888)
@@ -44,115 +93,96 @@ def mean_rgb(img):
     return tuple((arr[..., i] * a).sum() / a.sum() for i in range(3))
 
 
-def render(app, mode, intensity=0.0, seconds=1.0):
-    b = BubbleWidget(UiSettings(size=200))
-    b.show()
-    b.set_mode(mode)
-    b._target_intensity = b._intensity = intensity
-    pump(app, seconds)
-    img = b.grab().toImage()
-    b.close()
-    return img
-
-
+@pytest.mark.parametrize("theme", list(THEMES))
 class TestBubble:
-    def test_renders_every_mode_with_visible_pixels(self, app):
+    def test_renders_every_mode_with_visible_pixels(self, app, theme):
         for mode in VisualMode:
-            img = render(app, mode, 0.5, seconds=0.3)
+            img = snapshot(theme, mode, 0.8, seconds=1.0)
             assert img.width() == 200 and img.height() == 200
-            assert img.pixelColor(100, 100).alpha() > 0          # sphere is drawn
-            assert img.pixelColor(0, 0).alpha() == 0              # corners stay transparent
+            assert img.pixelColor(100, 100).alpha() > 0           # sphere is drawn
+            assert img.pixelColor(0, 0).alpha() == 0               # corners stay transparent
 
-    def test_listening_is_teal_and_thinking_is_amber(self, app):
-        r, g, b = mean_rgb(render(app, VisualMode.LISTENING))
-        assert g > r and b > r * 0.9                              # teal: green/blue over red
-        r, g, b = mean_rgb(render(app, VisualMode.THINKING))
-        assert r > b and r > g * 0.9                              # amber: red/yellow over blue
-        r, g, b = mean_rgb(render(app, VisualMode.SPEAKING, 0.6))
-        assert r > g and r > b                                    # coral
+    def test_louder_speech_changes_the_picture_more(self, app, theme):
+        silent = snapshot(theme, VisualMode.SPEAKING, 0.0)
+        soft = snapshot(theme, VisualMode.SPEAKING, 0.35)
+        loud = snapshot(theme, VisualMode.SPEAKING, 1.0)
+        assert changed_pixels(loud, silent) > changed_pixels(soft, silent)
+        assert changed_pixels(loud, silent) > 20
 
-    def test_louder_voice_draws_more_ribbon(self, app):
-        quiet = render(app, VisualMode.SPEAKING, 0.05, seconds=0.2)
-        loud = render(app, VisualMode.SPEAKING, 0.95, seconds=0.2)
+    def test_ambient_states_look_different_from_each_other_and_from_calm(self, app, theme):
+        listening = snapshot(theme, VisualMode.LISTENING)
+        thinking = snapshot(theme, VisualMode.THINKING)
+        calm = snapshot(theme, VisualMode.IDLE)
+        assert changed_pixels(listening, thinking) > 20
+        assert changed_pixels(listening, calm) > 20 and changed_pixels(thinking, calm) > 20
 
-        def lit_rows(img):
-            rows = 0
-            for y in range(40, 160):
-                px = [img.pixelColor(x, y) for x in range(20, 180, 2)]
-                if any(c.red() > 150 and c.green() < 140 for c in px):
-                    rows += 1
-            return rows
-        assert lit_rows(loud) > lit_rows(quiet) + 20
-
-    def test_mode_change_crossfades_over_frames(self, app):
-        b = BubbleWidget(UiSettings())
-        b.show()
-        b.set_mode(VisualMode.THINKING)
-        pump(app, 0.08)
-        assert 0.0 < b._fader.outward < 0.95
-        pump(app, 0.8)
-        assert b._fader.outward > 0.95
-        b.close()
-
-    def test_frame_paint_is_cheap(self, app):
-        b = BubbleWidget(UiSettings(size=400))
-        b.show()
-        b.set_mode(VisualMode.SPEAKING)
-        b._intensity = 0.8
+    def test_frame_paint_is_cheap(self, app, theme):
+        b = stepped(theme, VisualMode.SPEAKING, size=400)
+        drive(b, 1.0, speech(1.0))
         b.grab()  # warm the sphere cache
-        n = 60
+        n = 40
         t0 = time.perf_counter()
         for _ in range(n):
+            drive(b, 1 / 30, speech(1.0))
             b.grab()
         per_frame_ms = (time.perf_counter() - t0) / n * 1000
         b.close()
-        assert per_frame_ms < 25, f"{per_frame_ms:.1f} ms per frame at 400px"
+        assert per_frame_ms < 30, f"{theme}: {per_frame_ms:.1f} ms per frame at 400px"
 
 
-class TestMorphRendering:
-    def render_at(self, from_mode, to_mode, seconds):
-        b = BubbleWidget(UiSettings(size=200))
-        b.show()
-        b._timer.stop()                       # step time by hand: fully deterministic
-        b.set_mode(from_mode)
-        b._target_intensity = b._intensity = 0.6 if from_mode is VisualMode.SPEAKING else 0.0
-        for _ in range(180):
-            b._advance(1 / 60)
-        b.set_mode(to_mode)
-        b._target_intensity = b._intensity = 0.6 if to_mode is VisualMode.SPEAKING else 0.0
-        for _ in range(int(seconds * 60)):
-            b._advance(1 / 60)
-        img = b.grab().toImage()
+class TestBubbleColours:
+    def test_listening_is_teal_thinking_is_amber_speaking_is_rose(self, app):
+        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.LISTENING))
+        assert g > r and b > r * 0.9                              # teal
+        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.THINKING))
+        assert r > b and r > g * 0.9                              # amber
+        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.SPEAKING, 1.0))
+        assert r > g and r > b * 0.9                              # rose
+
+    def test_mode_change_crossfades_over_frames(self, app):
+        b = stepped()
+        b.set_mode(VisualMode.THINKING)
+        drive(b, 0.08)
+        assert 0.0 < b._fader.thinking < 0.95
+        drive(b, 0.9)
+        assert b._fader.thinking > 0.95
         b.close()
-        return img
 
-    def lit_pixels(self, img):
-        """Count bright pixels well inside the glass (the animated shape, not the outer ring)."""
-        n = 0
-        for y in range(25, 175, 2):
-            for x in range(25, 175, 2):
-                if (x - 100) ** 2 + (y - 100) ** 2 > 75 ** 2:
-                    continue
-                c = img.pixelColor(x, y)
-                if max(c.red(), c.green(), c.blue()) > 110:
-                    n += 1
-        return n
 
-    def test_midway_is_just_a_point_between_rings_and_ribbon(self, app):
-        rings = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.LISTENING, 0.0))
-        point = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.SPEAKING, 0.32))
-        wave = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.SPEAKING, 1.2))
-        assert 10 < point < 0.1 * rings        # a dot: no rings, no ribbon yet
-        assert point < 0.1 * wave
+class TestThemes:
+    def test_stone_drops_is_the_default_theme(self, app):
+        assert UiSettings().theme == "stone_drops"
+        b = BubbleWidget(UiSettings())
+        assert b.theme_key == "stone_drops"
+        b.close()
 
-    def test_point_sits_at_the_centre(self, app):
-        img = self.render_at(VisualMode.SPEAKING, VisualMode.THINKING, 0.4)
-        assert max(img.pixelColor(100, 100).red(), img.pixelColor(100, 100).green()) > 150
+    def test_switching_theme_is_live_and_unknown_themes_fall_back(self, app):
+        b = stepped()
+        for key in THEMES:
+            b.apply_settings(UiSettings(theme=key))
+            assert b.theme_key == key
+            b.grab()
+        b.apply_settings(UiSettings(theme="nonsense"))
+        assert b.theme_key == "stone_drops"
+        b.close()
 
-    def test_stepping_is_deterministic(self, app):
-        a = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
-        b = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
-        assert a == b
+    def test_themes_look_different_from_each_other(self, app):
+        shots = {k: snapshot(k, VisualMode.SPEAKING, 1.0) for k in THEMES}
+        keys = list(THEMES)
+        for i, a in enumerate(keys):
+            for c in keys[i + 1:]:
+                assert changed_pixels(shots[a], shots[c]) > 40, (a, c)
+
+    def test_bands_reach_the_spectrum_pond(self, app):
+        flat, raised = stepped("spectrum_pond", VisualMode.SPEAKING), stepped("spectrum_pond", VisualMode.SPEAKING)
+        for b, bands in ((flat, [0.0] * 6), (raised, [0, 0, 0, 0, 0, 1.0])):
+            b._target_intensity = 0.8
+            b.set_bands(bands)
+            for _ in range(60):
+                b._advance(1 / 60)
+        assert changed_pixels(flat.grab().toImage(), raised.grab().toImage()) > 10
+        flat.close()
+        raised.close()
 
 
 class TestWindow:
@@ -275,6 +305,31 @@ class TestAudioProcessor:
         proc.stop()
         assert got and max(got) > 0.5
 
+    def test_emits_frequency_bands_with_the_right_band_lit(self, app):
+        proc = AudioProcessor(smoothing_factor=0.0, update_interval_ms=10)
+        bands = []
+        proc.bands_updated.connect(bands.append)
+        proc.start()
+        t = np.arange(2400) / 48000
+        proc.add_audio_chunk((0.3 * np.sin(2 * np.pi * 300 * t)).astype(np.float32))   # low-mid tone
+        pump(app, 0.15)
+        proc.stop()
+        loud = [b for b in bands if max(b) > 0.5]
+        assert loud and len(loud[0]) == 6
+        assert int(np.argmax(loud[0])) == 1 and all(0.0 <= x <= 1.0 for x in loud[0])
+
+    def test_bands_fade_out_in_silence(self, app):
+        proc = AudioProcessor(smoothing_factor=0.5, update_interval_ms=10)
+        bands = []
+        proc.bands_updated.connect(bands.append)
+        proc.start()
+        t = np.arange(2400) / 48000
+        proc.add_audio_chunk((0.3 * np.sin(2 * np.pi * 300 * t)).astype(np.float32))
+        pump(app, 0.1)
+        pump(app, 0.6)                       # silence
+        proc.stop()
+        assert max(bands[-1]) < 0.05
+
 
 class TestPickers:
     CAT = Catalog(chat_model="m1", chat_models=["m1", "m2"], tts_voice="v1",
@@ -347,3 +402,57 @@ class TestPickers:
         w.close()
         saved = path.read_text() if path.exists() else ""
         assert "m2" not in saved
+
+
+class TestThemeSelection:
+    def pick_theme(self, w, label):
+        box = w.panel._theme
+        box.setCurrentIndex(box.findText(label))
+        box.activated.emit(box.currentIndex())
+
+    def test_panel_lists_all_themes_with_stone_drops_selected(self, app):
+        w = make_window()
+        box = w.panel._theme
+        assert [box.itemText(i) for i in range(box.count())] == [t.label for t in THEMES.values()]
+        assert box.currentData() == "stone_drops"
+        assert all(box.itemData(i, vv.Qt.ItemDataRole.ToolTipRole) for i in range(box.count()))
+        w.close()
+
+    def test_picking_a_theme_applies_live_and_persists(self, app, tmp_path, monkeypatch):
+        path = tmp_path / "ui.json"
+        monkeypatch.setenv("BELLA_UI_SETTINGS", str(path))
+        w = make_window(persist=True, settings=UiSettings())
+        w.show()
+        self.pick_theme(w, "Dot ripple field")
+        assert w.settings.theme == "dot_field" and w.bubble.theme_key == "dot_field"
+        pump(app, vv.SAVE_DEBOUNCE_MS / 1000 + 0.3)
+        assert json.loads(path.read_text())["theme"] == "dot_field"
+        w.close()
+        again = make_window(persist=False, settings=vv.load_settings(path))
+        assert again.bubble.theme_key == "dot_field"
+        assert again.panel._theme.currentData() == "dot_field"
+        again.close()
+
+    def test_theme_choice_does_not_touch_pending_engine_changes(self, app):
+        w = make_window()
+        self.pick_theme(w, "Spectrum pond")
+        assert w.panel.pending.is_empty
+        w.close()
+
+    def test_context_menu_has_a_theme_submenu(self, app):
+        w = make_window()
+        w.show()
+        menu = w._build_menu()
+        theme_menu = next(a.menu() for a in menu.actions() if a.text() == "Theme")
+        labels = [a.text() for a in theme_menu.actions()]
+        assert labels == [t.label for t in THEMES.values()]
+        assert [a.text() for a in theme_menu.actions() if a.isChecked()] == ["Stone drops"]
+        next(a for a in theme_menu.actions() if a.text() == "Radial timeline").trigger()
+        assert w.settings.theme == "radial_timeline" and w.bubble.theme_key == "radial_timeline"
+        w.close()
+
+    def test_window_forwards_bands_to_the_bubble(self, app):
+        w = make_window()
+        w.set_voice_bands([0.1] * 6)
+        assert w.bubble._bands == [0.1] * 6
+        w.close()

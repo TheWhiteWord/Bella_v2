@@ -11,6 +11,8 @@ import os
 from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
+from ripple_themes import DEFAULT_THEME, THEMES
+
 # name: (min, max)
 LIMITS = {
     "size": (150, 400),
@@ -33,6 +35,7 @@ class UiSettings:
     wave_offset: float = 0.25     # ring hue offset relative to the ribbon
     screen_glow: float = 0.4      # glass highlight + outer glow strength
     sensitivity: float = 2.0      # intensity ** (1 / sensitivity)
+    theme: str = DEFAULT_THEME    # key into ripple_themes.THEMES
 
     def clamped(self) -> "UiSettings":
         data = asdict(self)
@@ -40,6 +43,8 @@ class UiSettings:
             data[name] = min(max(data[name], lo), hi)
         data["size"] = int(round(data["size"]))
         data["always_on_top"] = bool(data["always_on_top"])
+        if data["theme"] not in THEMES:
+            data["theme"] = DEFAULT_THEME
         return UiSettings(**data)
 
 

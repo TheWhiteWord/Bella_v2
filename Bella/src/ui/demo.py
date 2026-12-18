@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Preview the bubble without the engine: ``make ui-demo``.
 
-Cycles Listening -> Thinking -> Speaking with a synthetic voice envelope, so
-you can see the crossfades, ripples and ribbon, and try the panel and menu.
+Cycles Listening -> Thinking -> Speaking with a synthetic voice, so you can
+see the crossfades and the ripples of every theme (switch themes in the panel
+or the right-click menu) and try the panel and menu.
 Settings you change here are saved like in the real app (BELLA_UI_SETTINGS
 points elsewhere if you want a scratch copy).
 """
@@ -40,6 +41,9 @@ def main() -> int:
         else:
             state["level"] *= 0.8
         win.set_voice_intensity(state["level"])
+        # synthetic pitch bands (the real app gets these from the audio analysis)
+        win.set_voice_bands([state["level"] * (0.45 + 0.55 * math.sin(now * (3 + i) + i) ** 2)
+                             for i in range(6)])
 
     timer = QTimer()
     timer.setInterval(30)

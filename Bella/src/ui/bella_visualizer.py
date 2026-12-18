@@ -58,10 +58,11 @@ class BellaVisualizer:
 
     def __init__(self, size=None, position=DEFAULT_POSITION):
         self.app = QApplication(sys.argv)
-        self.audio_processor = AudioProcessor(smoothing_factor=0.3)
+        self.audio_processor = AudioProcessor(smoothing_factor=0.3, sample_rate=48000)
         self.system_audio_listener = None
         self.visualizer = VoiceVisualizerWindow(size=size, position=position)
         self.audio_processor.intensity_updated.connect(self.visualizer.set_voice_intensity)
+        self.audio_processor.bands_updated.connect(self.visualizer.set_voice_bands)
 
         monitor_source = detect_monitor_source()
         if monitor_source:

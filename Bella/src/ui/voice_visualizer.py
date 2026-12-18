@@ -28,6 +28,7 @@ from endpoint_catalog import CatalogLoader, read_current
 from panel_widget import PANEL_WIDTH, STATUS, PanelWidget
 from trace_status import TraceTail
 from ui_settings import UiSettings, load_settings, save_settings
+from ripple_themes import THEMES
 from wave_math import VisualMode, mode_for_state
 
 DEFAULT_SIZE = 200
@@ -153,6 +154,10 @@ class VoiceVisualizerWindow(QWidget):
             elif intensity <= 0.03 and self.bubble.mode is VisualMode.SPEAKING:
                 self.bubble.set_mode(VisualMode.IDLE)
 
+    def set_voice_bands(self, bands) -> None:
+        """Per-band energies from the audio processor (spectrum-pond theme)."""
+        self.bubble.set_bands(bands)
+
     def _poll_trace(self) -> None:
         assert self._tail is not None
         self._tail.poll()
@@ -232,6 +237,9 @@ class VoiceVisualizerWindow(QWidget):
         self._manual_timer.start()
 
     def _show_menu(self, global_pos: QPoint) -> None:
+        self._build_menu().exec(global_pos)
+
+    def _build_menu(self) -> QMenu:
         menu = QMenu(self)
         menu.setStyleSheet(MENU_QSS)
         text, _ = STATUS[self._mode]
@@ -241,6 +249,15 @@ class VoiceVisualizerWindow(QWidget):
                        self.toggle_panel)
         menu.addSeparator()
 
+        theme_menu = menu.addMenu("Theme")
+        group = QActionGroup(theme_menu)
+        for key, theme in THEMES.items():
+            act = theme_menu.addAction(theme.label)
+            act.setCheckable(True)
+            act.setChecked(key == self.settings.theme)
+            group.addAction(act)
+            act.triggered.connect(lambda _=False, key=key: self.apply_settings(
+                replace(self.settings, theme=key)))
         size_menu = menu.addMenu("Size")
         group = QActionGroup(size_menu)
         for s in SIZES:
@@ -266,7 +283,7 @@ class VoiceVisualizerWindow(QWidget):
             replace(self.settings, always_on_top=on)))
         menu.addSeparator()
         menu.addAction("Quit Bella", self.exit_all)
-        menu.exec(global_pos)
+        return menu
 
     def exit_all(self) -> None:
         """Quit the UI and ask the engine (our parent) to shut down too."""
