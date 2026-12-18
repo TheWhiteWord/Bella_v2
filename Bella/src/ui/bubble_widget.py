@@ -16,8 +16,9 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
 from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
-from wave_math import (DOT_HALF, StateFader, VisualMode, ribbon_amplitude, ribbon_edges,
-                       ribbon_half_thickness, ripple_rings, scale_intensity)
+from wave_math import (DOT_HALF, EnvelopeHistory, StateFader, VisualMode,
+                       ribbon_amplitudes, ribbon_edges, ribbon_half_thickness,
+                       ripple_rings, scale_intensity)
 
 FPS = 30
 DRAG_THRESHOLD_PX = 6
@@ -42,6 +43,7 @@ class BubbleWidget(QWidget):
         self._settings = settings
         self._target_intensity = 0.0
         self._intensity = 0.0
+        self._env = EnvelopeHistory()
         self._mode = VisualMode.IDLE
         self._fader = StateFader()
         self._hue = 0.0
@@ -94,6 +96,8 @@ class BubbleWidget(QWidget):
         # fast attack, slower release: voice-following without jitter
         rate = 18.0 if self._target_intensity > self._intensity else 7.0
         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
+        # the ribbon samples this history per point (centre first, tips last)
+        self._env.push(self._anim_t, self._intensity)
 
     # ---- painting -------------------------------------------------------
 
@@ -176,10 +180,12 @@ class BubbleWidget(QWidget):
         p.end()
 
     def _paint_ribbon(self, p: QPainter, d: float, rgb, extent: float) -> None:
-        i = self._intensity
-        x, up, lo = ribbon_edges(ribbon_amplitude(i) * extent ** 1.5,
+        # per-point amplitude: each point shows the intensity of a moment
+        # ago, the tips furthest back — changes sweep centre -> outward
+        prof = self._env.profile(self._anim_t)
+        x, up, lo = ribbon_edges(ribbon_amplitudes(prof) * extent ** 1.5,
                                  2 * math.pi * 0.6 * self._anim_t,
-                                 ribbon_half_thickness(i), extent=extent)
+                                 ribbon_half_thickness(self._intensity), extent=extent)
         path = QPainterPath()
         path.moveTo(x[0] * d, d / 2 + up[0] * d)
         for xi, yi in zip(x[1:], up[1:]):

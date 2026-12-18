@@ -3,7 +3,9 @@
 Everything the bubble draws is computed here so it can be tested offline:
 
 * the speaking *ribbon*: a lens-shaped band whose centre line is a sine
-  (the same shape the old pre-rendered PNG frames showed),
+  (the same shape the old pre-rendered PNG frames showed), driven
+  point-by-point by :class:`EnvelopeHistory` so intensity changes sweep
+  from the centre outward,
 * the listening / thinking *ripples*: concentric rings that contract inward
   (listening) or expand outward (thinking),
 * the :class:`StateFader`, which crossfades between the three looks and their
@@ -38,6 +40,7 @@ EXPAND_SECONDS = 0.38        # point <-> ribbon
 FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
+LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 
 class VisualMode(enum.Enum):
@@ -79,11 +82,62 @@ _U = np.linspace(0.0, 1.0, RIBBON_POINTS + 1)
 _T = 2.0 * _U - 1.0
 _ENVELOPE = 1.0 - _T ** 6                      # keeps the ends inside the glass
 _LENS = np.sqrt(np.clip(1.0 - _T * _T, 0.0, 1.0))  # tapered tips
+# Per-point envelope lag: 0 at the centre, LAG_SECONDS at the tips, so an
+# intensity change is born at the centre and travels outward through the
+# ribbon — the wave shows a short history of the sound, not one number.
+_POINT_LAG = LAG_SECONDS * np.abs(_T)
 
 
 def ribbon_amplitude(intensity: float) -> float:
     """Centre-line amplitude (diameter units) for an intensity in 0..1."""
     return 0.006 + 0.31 * min(max(intensity, 0.0), 1.0)
+
+
+def ribbon_amplitudes(profile) -> np.ndarray:
+    """Per-point centre-line amplitudes from per-point intensities (0..1)."""
+    p = np.clip(np.asarray(profile, dtype=float), 0.0, 1.0)
+    return 0.006 + 0.31 * p
+
+
+class EnvelopeHistory:
+    """A short time-history of the eased audio intensity.
+
+    The ribbon samples this at a per-point lag (0 s at the centre,
+    ``LAG_SECONDS`` at the tips).  A loud moment then appears at the centre
+    first and sweeps outward, so the ribbon reads as a visible short
+    history of the sound instead of one intensity applied uniformly.
+
+    Values are 0..1; time is the caller's monotonic clock (seconds).
+    """
+
+    def __init__(self, duration: float = 1.0):
+        self._duration = max(float(duration), 0.05)
+        self._t = [0.0]
+        self._v = [0.0]
+
+    def push(self, t: float, value: float) -> None:
+        """Record the intensity at time ``t`` (monotonic; same t overwrites)."""
+        v = min(max(float(value), 0.0), 1.0)
+        if t <= self._t[-1]:
+            self._v[-1] = v
+            return
+        self._t.append(t)
+        self._v.append(v)
+        cutoff = t - self._duration
+        i = 0
+        while i < len(self._t) - 2 and self._t[i] < cutoff:
+            i += 1
+        if i:
+            del self._t[:i]
+            del self._v[:i]
+
+    def profile(self, t: float, lags: np.ndarray = _POINT_LAG) -> np.ndarray:
+        """Per-point intensities at time ``t``: each point samples the
+        past value ``lag`` seconds behind the centre."""
+        times = t - lags
+        if len(self._t) < 2:
+            return np.full_like(times, self._v[0], dtype=float)
+        return np.interp(times, self._t, self._v)
 
 
 def ribbon_half_thickness(intensity: float) -> float:

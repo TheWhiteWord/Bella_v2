@@ -347,3 +347,54 @@ class TestPickers:
         w.close()
         saved = path.read_text() if path.exists() else ""
         assert "m2" not in saved
+
+
+class TestEnvelopePropagation:
+    """The ribbon shows a short history of the sound, not one number:
+    intensity changes are born at the centre and sweep outward."""
+
+    def test_widget_feeds_its_history_and_sweeps(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_intensity(0.0)
+        for _ in range(60):                 # a second of quiet
+            b._advance(1 / 30)
+        b.set_intensity(1.0)
+        b._advance(1 / 30)
+        b._advance(1 / 30)                  # centre already rising, tips not
+        prof = b._env.profile(b._anim_t)
+        mid = len(prof) // 2
+        assert prof[mid] > prof[mid + 30] >= prof[-1]
+
+    def test_rendered_ribbon_grows_from_the_centre_outward(self, app):
+        """50 ms after a jump to full intensity the centre band is already
+        loud while the outer band has not caught up yet (the per-point lag)."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b._target_intensity = b._intensity = 0.0
+        for _ in range(90):               # 3 s of quiet, deterministic phase
+            b._advance(1 / 30)
+        b._target_intensity = 1.0         # jump: attack carries the centre up
+        for _ in range(2):
+            b._advance(1 / 30)
+        early = b.grab().toImage()
+        for _ in range(30):               # a second on: the lag window has passed
+            b._advance(1 / 30)
+        late = b.grab().toImage()
+        b.close()
+
+        def ribbon_pixels(img):
+            """Solid-ribbon pixels per column, central rows only (the outer
+            ring stroke never enters this row/column window)."""
+            arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+                img.height(), img.width(), 4).astype(int)
+            solid = (arr[..., :3].sum(axis=2) > 300) & (arr[..., 3] > 200)
+            return solid[60:140, :].sum(axis=0)
+
+        early_px, late_px = ribbon_pixels(early), ribbon_pixels(late)
+        growth = late_px - early_px
+        d = 200
+        inner = int(growth[d // 2 - 30:d // 2 + 30].sum())       # |x-c| < 0.15 d
+        outer = int(growth[d // 2 - 58:d // 2 - 30].sum()) + \
+            int(growth[d // 2 + 30:d // 2 + 58].sum())           # 0.15..0.29 d
+        assert outer > inner          # the outer band grows the most: it lagged

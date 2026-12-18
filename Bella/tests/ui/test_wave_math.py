@@ -62,6 +62,65 @@ class TestRibbon:
         assert len(x) == len(up) == len(lo) == wm.RIBBON_POINTS + 1
 
 
+class TestEnvelopeHistory:
+    """The ribbon's sound-memory: intensity changes sweep centre -> tips."""
+
+    def tick(self, env, t_start, t_end, value, dt=1 / 30):
+        t = t_start
+        while t < t_end:
+            env.push(t, value)
+            t += dt
+
+    def test_a_spike_is_born_at_the_centre_and_travels_outward(self):
+        env = wm.EnvelopeHistory()
+        self.tick(env, 0.0, 1.0, 0.0)          # a second of silence
+        env.push(1.0, 1.0)                     # sudden loud moment
+        prof = env.profile(1.05)
+        mid = len(prof) // 2
+        assert prof[mid] > 0.9                  # the centre shows it immediately
+        assert prof[-1] < 0.05                  # the tips have not heard it yet
+        assert np.all(np.diff(prof[mid:]) <= 1e-9)   # intensity falls monotonically outward
+
+    def test_after_the_lag_window_the_ribbon_is_uniform_again(self):
+        env = wm.EnvelopeHistory()
+        self.tick(env, 0.0, 1.0, 0.0)
+        self.tick(env, 1.0, 1.5, 1.0)
+        prof = env.profile(1.5)
+        assert np.allclose(prof, 1.0, atol=0.01)
+
+    def test_a_falling_edge_travels_outward_too(self):
+        env = wm.EnvelopeHistory()
+        self.tick(env, 0.0, 1.0, 1.0)
+        env.push(1.0, 0.0)                      # sudden silence
+        prof = env.profile(1.05)
+        mid = len(prof) // 2
+        assert prof[mid] < 0.1                  # the centre is quiet already
+        assert prof[-1] > 0.9                   # the tips are still loud
+
+    def test_values_are_clamped_and_same_time_overwrites(self):
+        env = wm.EnvelopeHistory()
+        env.push(0.0, 5.0)
+        assert env.profile(0.0)[len(wm._POINT_LAG) // 2] == 1.0
+        env.push(0.0, -1.0)
+        assert env.profile(0.0)[len(wm._POINT_LAG) // 2] == 0.0
+        env.push(0.02, 0.5)
+        assert len(env._t) == 2
+
+    def test_history_is_bounded(self):
+        env = wm.EnvelopeHistory()
+        self.tick(env, 0.0, 10.0, 0.5)          # 10 s at 30 Hz
+        assert len(env._t) < 45                 # window is ~1 s of samples
+
+    def test_ribbon_amplitudes_are_per_point(self):
+        prof = np.zeros(wm.RIBBON_POINTS + 1)
+        prof[0] = 1.0
+        amps = wm.ribbon_amplitudes(prof)
+        assert amps[0] == pytest.approx(0.316)
+        assert np.allclose(amps[1:], 0.006)
+        x, up, lo = ribbon_edges(amps, 0.2, 0.02)   # array amplitude drives the edges
+        assert x.shape == up.shape == lo.shape
+
+
 class TestRipples:
     def test_rings_are_valid(self):
         for flow in (0.0, 0.3, 0.5, 1.0):
