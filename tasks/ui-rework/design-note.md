@@ -189,3 +189,8 @@ echo-gated level tints her speaking colour toward teal during overlap.
 The demo bench gained an Overspeak view (key o): both channels mocked
 with independent synthetic voices + per-channel sliders + hue tint
 checkbox (HUE_TINT 0.45). Preview: mocks/hue-coupling-preview.png.
+
+## Hue coupling as a menu setting (2026-12-18)
+UiSettings.hue_coupling (0..1, default off, persisted); right-click menu
+submenu Off/Subtle 0.2/Medium 0.45/Strong 0.8; bubble applies it in
+apply_settings. Demo overspeak view overrides while on, restores on exit.
