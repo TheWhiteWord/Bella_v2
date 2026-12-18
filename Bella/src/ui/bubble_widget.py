@@ -8,7 +8,6 @@ handful of vector shapes are drawn.
 from __future__ import annotations
 
 import math
-import os
 import time
 from typing import Optional, Sequence
 
@@ -33,18 +32,18 @@ GLASS = 0.435            # glass radius as a fraction of the widget diameter
 HUE_SWING = 0.08         # speaking colour breathes +-8 % of the hue wheel around rose
 
 # TEMPORARY debug instrumentation (remove after diagnosing the early fold):
-# with BELLA_RIBBON_DEBUG=1, log the ribbon's per-frame state so a live
-# session can be inspected offline.
-_RIBBON_DEBUG = os.getenv("BELLA_RIBBON_DEBUG") == "1"
+# unconditionally log the ribbon's per-frame state so a live session can be
+# inspected offline (the env-gated version never reached the visualizer).
 _RIBBON_DEBUG_PATH = "/tmp/bella_ribbon_debug.log"
+_DBG_HANDLE = None
 
 
 def _ribbon_debug_log(msg: str) -> None:
-    if not _RIBBON_DEBUG:
-        return
+    global _DBG_HANDLE
     try:
-        with open(_RIBBON_DEBUG_PATH, "a") as f:
-            f.write(msg + "\n")
+        if _DBG_HANDLE is None:
+            _DBG_HANDLE = open(_RIBBON_DEBUG_PATH, "a", buffering=1)
+        _DBG_HANDLE.write(msg + "\n")
     except OSError:
         pass
 
@@ -122,11 +121,10 @@ class BubbleWidget(QWidget):
         self._timer.setInterval(int(1000 / FPS))
         self._timer.timeout.connect(self._tick)
         self._timer.start()
-        if _RIBBON_DEBUG:
-            try:
-                open(_RIBBON_DEBUG_PATH, "w").close()   # fresh log per session
-            except OSError:
-                pass
+        try:
+            open(_RIBBON_DEBUG_PATH, "w").close()   # fresh log per session
+        except OSError:
+            pass
 
     # ---- public API -----------------------------------------------------
 
