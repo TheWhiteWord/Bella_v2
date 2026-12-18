@@ -18,13 +18,12 @@ panel control can be exercised exactly as shipped, plus a control strip:
 * ``Auto-cycle`` walks the armed mode hands-free.
 * Without a mic the modes are manual and a synthetic voice drives
   speaking, so the waves can be judged anyway.
-* **Overspeak view** (checkbox, key ``o``): mocks BOTH channels at once
+ * **Overspeak view** (checkbox, key ``o``): mocks BOTH channels at once
   with independent synthetic voices — hers and a different rhythm for
   yours — each scaled by its own slider, so overlapping activity can be
-  judged without speaking.  The ``hue tint`` checkbox enables the
-  cross-channel hue coupling experiment (your level tints her speaking
-  colour toward teal; ``HUE_TINT`` sets the strength).  Demo-only: the
-  real app keeps ``hue_coupling`` at 0 unless enabled.
+  judged without speaking.  The ``hue tint`` checkbox overrides the
+  menu's hue-coupling setting while the view is on (``HUE_TINT`` sets
+  the strength); leaving the view restores the menu setting.
 
 ``BELLA_DEMO_SOURCE`` picks a specific PulseAudio source (the default
 source is used otherwise).  Settings persist like the real app; point
@@ -376,7 +375,7 @@ def main() -> int:
             return
         if state.get("was_overspeak"):
             state["was_overspeak"] = False
-            win.bubble.hue_coupling = 0.0
+            win.bubble.hue_coupling = win.settings.hue_coupling  # menu setting
             win.bubble.set_user_intensity(0.0)
         if mic and mic.running and not mic.alive and not state["mic_lost"]:
             state["mic_lost"] = True

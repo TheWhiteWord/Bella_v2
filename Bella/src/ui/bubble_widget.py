@@ -79,9 +79,10 @@ class BubbleWidget(QWidget):
         self._output_active = False   # her voice on the output tap
         self._mic_active = False      # the user's voice on the mic tap
         self._loading = True          # boot look: warming up
-        # cross-channel hue coupling (demo experiment, off by default):
-        # while both channels are active, the user's level tints her
-        # speaking colour toward the listening teal by up to this amount
+        # cross-channel hue coupling (persisted setting, menu-selectable,
+        # off by default): while both channels are active, the user's
+        # level tints her speaking colour toward the listening teal by up
+        # to this amount (applied from settings in apply_settings)
         self.hue_coupling = 0.0
         self._target_user = 0.0
         self._user_level = 0.0
@@ -115,6 +116,7 @@ class BubbleWidget(QWidget):
     def apply_settings(self, settings: UiSettings) -> None:
         self._settings = settings
         self._theme = get_theme(settings.theme)
+        self.hue_coupling = settings.hue_coupling
         self.setFixedSize(settings.size, settings.size)
         self._cache = None
         self.update()

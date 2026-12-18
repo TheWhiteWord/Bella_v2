@@ -67,3 +67,12 @@ def test_theme_roundtrips_and_invalid_theme_resets(tmp_path):
     p.write_text(json.dumps({"theme": 42}))
     assert load_settings(p).theme == "stone_drops"
     assert UiSettings(theme="nope").clamped().theme == "stone_drops"
+
+
+def test_hue_coupling_clamped_and_roundtrips(tmp_path):
+    assert UiSettings(hue_coupling=5.0).clamped().hue_coupling == 1.0
+    assert UiSettings(hue_coupling=-1.0).clamped().hue_coupling == 0.0
+    p = tmp_path / "ui.json"
+    save_settings(UiSettings(hue_coupling=0.45), p)
+    assert load_settings(p).hue_coupling == 0.45
+    assert UiSettings().hue_coupling == 0.0     # off by default

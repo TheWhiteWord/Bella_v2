@@ -22,6 +22,7 @@ LIMITS = {
     "wave_offset": (0.0, 1.0),
     "screen_glow": (0.0, 1.0),
     "sensitivity": (0.5, 4.0),
+    "hue_coupling": (0.0, 1.0),
 }
 
 
@@ -35,6 +36,7 @@ class UiSettings:
     wave_offset: float = 0.25     # ring hue offset relative to the ribbon
     screen_glow: float = 0.4      # glass highlight + outer glow strength
     sensitivity: float = 2.0      # intensity ** (1 / sensitivity)
+    hue_coupling: float = 0.0     # user channel tints her speaking hue (0 = off)
     theme: str = DEFAULT_THEME    # key into ripple_themes.THEMES
 
     def clamped(self) -> "UiSettings":

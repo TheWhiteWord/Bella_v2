@@ -45,6 +45,8 @@ SAVE_DEBOUNCE_MS = 400
 PANEL_ANIM_MS = 220
 SIZES = [150, 200, 250, 300, 350, 400]
 OPACITIES = [1.0, 0.85, 0.7, 0.55, 0.4]
+# hue coupling strengths offered in the menu (0 = off)
+COUPLINGS = [("Off", 0.0), ("Subtle", 0.2), ("Medium", 0.45), ("Strong", 0.8)]
 
 MENU_QSS = """
 QMenu { background: #181a26; color: #dfe2f0; border: 1px solid rgba(255,255,255,0.10);
@@ -340,6 +342,15 @@ class VoiceVisualizerWindow(QWidget):
         top.setChecked(self.settings.always_on_top)
         top.triggered.connect(lambda on: self.apply_settings(
             replace(self.settings, always_on_top=on)))
+        coup_menu = menu.addMenu("Hue coupling")
+        group = QActionGroup(coup_menu)
+        for label, value in COUPLINGS:
+            act = coup_menu.addAction(label)
+            act.setCheckable(True)
+            act.setChecked(abs(self.settings.hue_coupling - value) < 0.01)
+            group.addAction(act)
+            act.triggered.connect(lambda _=False, v=value: self.apply_settings(
+                replace(self.settings, hue_coupling=v)))
         menu.addSeparator()
         menu.addAction("Quit Bella", self.exit_all)
         return menu

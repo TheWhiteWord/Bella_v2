@@ -639,6 +639,18 @@ class TestThemeSelection:
         assert w.settings.theme == "radial_timeline" and w.bubble.theme_key == "radial_timeline"
         w.close()
 
+    def test_context_menu_has_a_hue_coupling_submenu(self, app):
+        w = make_window()
+        w.show()
+        menu = w._build_menu()
+        coup = next(a.menu() for a in menu.actions() if a.text() == "Hue coupling")
+        assert [a.text() for a in coup.actions()] == ["Off", "Subtle", "Medium", "Strong"]
+        assert [a.text() for a in coup.actions() if a.isChecked()] == ["Off"]
+        next(a for a in coup.actions() if a.text() == "Strong").trigger()
+        assert w.settings.hue_coupling == 0.8
+        assert w.bubble.hue_coupling == 0.8     # applied live to the bubble
+        w.close()
+
     def test_window_forwards_bands_to_the_bubble(self, app):
         w = make_window()
         w.set_voice_bands([0.1] * 6)
