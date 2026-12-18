@@ -47,27 +47,31 @@ import argparse
 
 from PySide6.QtWidgets import QApplication
 
-from audio_monitor import detect_monitor_source
+from audio_monitor import detect_input_source, detect_monitor_source
 from audio_processor import AudioProcessor
 from system_audio_listener import SystemAudioListener
 from voice_visualizer import DEFAULT_POSITION, DEFAULT_SIZE, VoiceVisualizerWindow
 
 
 class BellaVisualizer:
-    """Wires Bella's output audio (monitor source) to the bubble window."""
+    """Wires Bella's output audio (monitor source) and the user's mic to
+    the bubble window — two independent sound taps, no engine involvement."""
 
     def __init__(self, size=None, position=DEFAULT_POSITION):
         self.app = QApplication(sys.argv)
         self.audio_processor = AudioProcessor(smoothing_factor=0.3, sample_rate=48000)
+        self.mic_processor = AudioProcessor(smoothing_factor=0.3, sample_rate=48000)
         self.system_audio_listener = None
+        self.mic_listener = None
         self.visualizer = VoiceVisualizerWindow(size=size, position=position)
         self.audio_processor.intensity_updated.connect(self.visualizer.set_voice_intensity)
         self.audio_processor.bands_updated.connect(self.visualizer.set_voice_bands)
+        self.mic_processor.intensity_updated.connect(self.visualizer.set_mic_intensity)
 
         monitor_source = detect_monitor_source()
         if monitor_source:
             self.system_audio_listener = SystemAudioListener(
-                monitor_source=monitor_source,
+                source=monitor_source,
                 sample_rate=48000,
                 chunk_size=1024,
                 callback=self.audio_processor.add_audio_chunk,
@@ -75,22 +79,42 @@ class BellaVisualizer:
         else:
             print("[Visualizer] WARNING: No monitor source available. Animation will be idle.")
 
+        mic_source = detect_input_source()
+        if mic_source:
+            self.mic_listener = SystemAudioListener(
+                source=mic_source,
+                sample_rate=48000,
+                chunk_size=1024,
+                callback=self.mic_processor.add_audio_chunk,
+            )
+        else:
+            print("[Visualizer] WARNING: No microphone source available. "
+                  "Listening feedback will not react to your voice.")
+
     def show(self):
         self.visualizer.show()
 
     def run(self):
         self.audio_processor.start()
-        print("[Visualizer] Audio processor started.")
+        self.mic_processor.start()
+        print("[Visualizer] Audio processors started.")
         if self.system_audio_listener:
             self.system_audio_listener.start()
             print("[Visualizer] System audio listener started.")
+        if self.mic_listener:
+            self.mic_listener.start()
+            print("[Visualizer] Mic listener started.")
         try:
             return self.app.exec()
         finally:
             self.audio_processor.stop()
+            self.mic_processor.stop()
             if self.system_audio_listener:
                 self.system_audio_listener.stop()
                 print("[Visualizer] System audio listener stopped.")
+            if self.mic_listener:
+                self.mic_listener.stop()
+                print("[Visualizer] Mic listener stopped.")
 
 
 def parse_args():

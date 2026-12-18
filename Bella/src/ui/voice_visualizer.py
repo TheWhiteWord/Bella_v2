@@ -119,6 +119,7 @@ class VoiceVisualizerWindow(QWidget):
         self._save_timer.timeout.connect(lambda: save_settings(self.settings))
 
         self._tail: Optional[TraceTail] = TraceTail() if trace else None
+        self._mic_level = 0.0     # latest mic (user input) intensity, 0..1
         if self._tail is not None:
             self._trace_timer = QTimer(self)
             self._trace_timer.setInterval(TRACE_POLL_MS)
@@ -175,6 +176,11 @@ class VoiceVisualizerWindow(QWidget):
     def set_voice_bands(self, bands) -> None:
         """Per-band energies from the audio processor (spectrum-pond theme)."""
         self.bubble.set_bands(bands)
+
+    def set_mic_intensity(self, intensity: float) -> None:
+        """Called from the mic audio processor (0..1) — the user's input
+        channel, tapped independently of the engine."""
+        self._mic_level = intensity
 
     def _poll_trace(self) -> None:
         assert self._tail is not None
