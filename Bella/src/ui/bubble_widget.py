@@ -17,11 +17,24 @@ from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
 from wave_math import (DOT_HALF, EnvelopeHistory, StateFader, VisualMode,
-                       ribbon_amplitudes, ribbon_edges, ribbon_half_thickness,
-                       ripple_rings, scale_intensity)
+                       ribbon_amplitudes, ribbon_centre, ripple_rings,
+                       scale_intensity, smoothstep)
 
 FPS = 30
 DRAG_THRESHOLD_PX = 6
+
+# The ribbon is the sine centre line drawn as stacked strokes (width in
+# diameter units, alpha), the same visual language as the rings: a wide dim
+# halo, a mid glow, a thin bright core.  No filled band.
+RIBBON_STROKES = ((0.016, 0.16), (0.009, 0.40), (0.004, 1.0))
+
+# Speaking extent: the wave grows out of the centre point with the voice and
+# retracts into it during silence.  Intensity below EXTENT_FLOOR retracts
+# fully; EXTENT_FLOOR + EXTENT_SPAN extends fully.
+EXTENT_FLOOR = 0.06
+EXTENT_SPAN = 0.35
+EXTEND_RATE = 12.0     # per second, expanding
+RETRACT_RATE = 5.0      # per second, retracting (slower, graceful)
 
 
 def _qcolor(rgb, alpha: float = 1.0) -> QColor:
@@ -44,6 +57,7 @@ class BubbleWidget(QWidget):
         self._target_intensity = 0.0
         self._intensity = 0.0
         self._env = EnvelopeHistory()
+        self._audio_extent = 1.0     # speaking: voice-driven reach of the wave
         self._mode = VisualMode.IDLE
         self._fader = StateFader()
         self._hue = 0.0
@@ -98,6 +112,15 @@ class BubbleWidget(QWidget):
         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
         # the ribbon samples this history per point (centre first, tips last)
         self._env.push(self._anim_t, self._intensity)
+        # speaking: the wave reaches out from the centre point with the voice
+        # and retracts into it during silence; other modes leave the fader's
+        # choreography untouched
+        if self._mode is VisualMode.SPEAKING:
+            target = smoothstep((self._intensity - EXTENT_FLOOR) / EXTENT_SPAN)
+        else:
+            target = 1.0
+        rate = EXTEND_RATE if target > self._audio_extent else RETRACT_RATE
+        self._audio_extent += (target - self._audio_extent) * min(1.0, dt * rate)
 
     # ---- painting -------------------------------------------------------
 
@@ -158,13 +181,14 @@ class BubbleWidget(QWidget):
         clip.addEllipse(c, d * 0.435, d * 0.435)
         p.setClipPath(clip)
         e, k = f.ribbon_extent, f.ring_scale
-        if e > 0.001:
-            self._paint_ribbon(p, d, main, e)
+        e_eff = e * self._audio_extent   # the voice scales the reach in speaking
+        if e_eff > 0.001:
+            self._paint_ribbon(p, d, main, e_eff)
         if k > 0.001:
             self._paint_rings(p, d, main, k)
-        if e < 0.999:   # the point every transition passes through
-            core = _qcolor(main, 0.9 * (1.0 - e))
-            p.setPen(Qt.PenStyle.NoPen)
+        if e_eff < 0.999:   # the point every transition passes through; in
+            core = _qcolor(main, 0.9 * (1.0 - e_eff))   # speaking silence the
+            p.setPen(Qt.PenStyle.NoPen)                  # wave retracts into it
             p.setBrush(core)
             p.drawEllipse(c, d * DOT_HALF, d * DOT_HALF)
         p.setClipping(False)
@@ -181,26 +205,21 @@ class BubbleWidget(QWidget):
 
     def _paint_ribbon(self, p: QPainter, d: float, rgb, extent: float) -> None:
         # per-point amplitude: each point shows the intensity of a moment
-        # ago, the tips furthest back — changes sweep centre -> outward
+        # ago, the tips furthest back — changes sweep centre -> outward.
+        # Drawn as stacked strokes on the centre line (no filled band).
         prof = self._env.profile(self._anim_t)
-        x, up, lo = ribbon_edges(ribbon_amplitudes(prof) * extent ** 1.5,
-                                 2 * math.pi * 0.6 * self._anim_t,
-                                 ribbon_half_thickness(self._intensity), extent=extent)
+        x, centre = ribbon_centre(ribbon_amplitudes(prof) * extent ** 1.5,
+                                  2 * math.pi * 0.6 * self._anim_t, extent=extent)
         path = QPainterPath()
-        path.moveTo(x[0] * d, d / 2 + up[0] * d)
-        for xi, yi in zip(x[1:], up[1:]):
+        path.moveTo(x[0] * d, d / 2 + centre[0] * d)
+        for xi, yi in zip(x[1:], centre[1:]):
             path.lineTo(xi * d, d / 2 + yi * d)
-        for xi, yi in zip(x[::-1], lo[::-1]):
-            path.lineTo(xi * d, d / 2 + yi * d)
-        path.closeSubpath()
-        # cheap glow: a wide translucent stroke under the solid fill
-        p.setPen(QPen(_qcolor(rgb, 0.28 * extent), d * 0.03, Qt.PenStyle.SolidLine,
-                      Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawPath(path)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(_qcolor(rgb))
-        p.drawPath(path)
+        for w, a in RIBBON_STROKES:
+            p.setPen(QPen(_qcolor(rgb, a * extent), max(1.4, d * w),
+                          Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                          Qt.PenJoinStyle.RoundJoin))
+            p.drawPath(path)
 
     def _paint_rings(self, p: QPainter, d: float, rgb, scale: float) -> None:
         """Concentric rings; ``scale`` < 1 draws them gathered toward the centre."""

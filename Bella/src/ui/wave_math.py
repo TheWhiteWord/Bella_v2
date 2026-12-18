@@ -2,10 +2,12 @@
 
 Everything the bubble draws is computed here so it can be tested offline:
 
-* the speaking *ribbon*: a lens-shaped band whose centre line is a sine
-  (the same shape the old pre-rendered PNG frames showed), driven
-  point-by-point by :class:`EnvelopeHistory` so intensity changes sweep
-  from the centre outward,
+* the speaking *ribbon*: the sine centre line of the old pre-rendered
+  PNG frames, drawn as thin stacked strokes (the same visual language
+  as the rings) rather than a filled band, driven point-by-point by
+  :class:`EnvelopeHistory` so intensity changes sweep from the centre
+  outward, and extended/retracted from the centre point by the voice
+  (see ``BubbleWidget._audio_extent``),
 * the listening / thinking *ripples*: concentric rings that contract inward
   (listening) or expand outward (thinking),
 * the :class:`StateFader`, which crossfades between the three looks and their
@@ -150,25 +152,35 @@ def smoothstep(x: float) -> float:
     return x * x * (3.0 - 2.0 * x)
 
 
-def ribbon_edges(amplitude: float, phase: float, half_thickness: float,
-                 cycles: float = 5.5, x_margin: float = 0.07, extent: float = 1.0):
-    """Return ``(x, upper, lower)`` arrays describing the ribbon.
+def ribbon_centre(amplitude, phase: float, extent: float = 1.0,
+                  cycles: float = 5.5, x_margin: float = 0.07):
+    """Return ``(x, centre)`` arrays: the sine centre line on its own.
 
-    ``x`` is 0..1 across the widget; ``upper`` and ``lower`` are y offsets
-    (diameter units, 0 = centre, down is positive).  The centre line is
-    displaced *vertically* by a sine, exactly as the old frame generator did,
-    so steep slopes look thinner.
-
-    ``extent`` (0..1) is how far the ribbon reaches: 1 = full width, 0 = the
-    round point (``DOT_HALF``) that the ring/ribbon transitions pass through.
-    The wavelength stays constant while it grows.
+    ``x`` is 0..1 across the widget; ``centre`` holds y offsets (diameter
+    units, 0 = centre, down is positive).  ``extent`` (0..1) is how far the
+    line reaches: 1 = full width, 0 = the round point (``DOT_HALF``) the
+    ring/ribbon transitions pass through; it grows symmetrically from the
+    centre.  ``amplitude`` may be a scalar or a per-point array.
     """
     full_half = 0.5 - x_margin
     half_w = DOT_HALF + (full_half - DOT_HALF) * min(max(extent, 0.0), 1.0)
     cyc = max(cycles * half_w / full_half, 0.05)
     centre = amplitude * _ENVELOPE * np.sin(2.0 * math.pi * cyc * _U + phase)
-    half = np.maximum(half_thickness * _LENS, 0.0015)
     x = 0.5 + _T * half_w
+    return x, centre
+
+
+def ribbon_edges(amplitude, phase: float, half_thickness: float,
+                 cycles: float = 5.5, x_margin: float = 0.07, extent: float = 1.0):
+    """Return ``(x, upper, lower)`` arrays describing the ribbon band.
+
+    The centre line is displaced *vertically* by a sine, exactly as the old
+    frame generator did, so steep slopes look thinner.  See
+    :func:`ribbon_centre` for the line itself; this adds the band around it.
+    """
+    x, centre = ribbon_centre(amplitude, phase, extent=extent,
+                             cycles=cycles, x_margin=x_margin)
+    half = np.maximum(half_thickness * _LENS, 0.0015)
     return x, centre - half, centre + half
 
 

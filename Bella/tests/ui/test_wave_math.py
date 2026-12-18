@@ -121,6 +121,30 @@ class TestEnvelopeHistory:
         assert x.shape == up.shape == lo.shape
 
 
+class TestRibbonCentre:
+    def test_matches_the_band_centre_line(self):
+        x1, c = wm.ribbon_centre(0.3, 0.7)
+        x2, up, lo = ribbon_edges(0.3, 0.7, 0.02)
+        assert np.allclose(x1, x2)
+        assert np.allclose(c, (up + lo) / 2)
+
+    def test_flat_when_silent(self):
+        _, c = wm.ribbon_centre(0.0, 1.0)
+        assert np.allclose(c, 0.0)
+
+    def test_extent_grows_symmetrically_from_the_centre(self):
+        x_half, _ = wm.ribbon_centre(0.3, 0.0, extent=0.5)
+        x_full, _ = wm.ribbon_centre(0.3, 0.0, extent=1.0)
+        assert (x_half[-1] - x_half[0]) < (x_full[-1] - x_full[0])
+        assert (x_half[0] + x_half[-1]) / 2 == pytest.approx(0.5)
+        assert (x_full[0] + x_full[-1]) / 2 == pytest.approx(0.5)
+
+    def test_accepts_per_point_amplitudes(self):
+        prof = np.linspace(0, 1, wm.RIBBON_POINTS + 1)
+        x, c = wm.ribbon_centre(wm.ribbon_amplitudes(prof), 0.3)
+        assert x.shape == c.shape == (wm.RIBBON_POINTS + 1,)
+
+
 class TestRipples:
     def test_rings_are_valid(self):
         for flow in (0.0, 0.3, 0.5, 1.0):

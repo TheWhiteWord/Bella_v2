@@ -68,7 +68,17 @@ class TestBubble:
         assert g > r and b > r * 0.9                              # teal: green/blue over red
         r, g, b = mean_rgb(render(app, VisualMode.THINKING))
         assert r > b and r > g * 0.9                              # amber: red/yellow over blue
-        r, g, b = mean_rgb(render(app, VisualMode.SPEAKING, 0.6))
+        # speaking: the ribbon is a thin stroke now, too few pixels to move
+        # a whole-image mean — sample the ribbon's own bright pixels in the
+        # central band (the border ring never enters this window)
+        img = render(app, VisualMode.SPEAKING, 0.6)
+        img = img.convertToFormat(img.Format.Format_RGBA8888)
+        arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+            img.height(), img.width(), 4).astype(float)
+        band = arr[60:140, 20:180]
+        bright = band[..., :3].sum(axis=2) > 300
+        assert bright.any()
+        r, g, b = (band[..., i][bright].mean() for i in range(3))
         assert r > g and r > b                                    # coral
 
     def test_louder_voice_draws_more_ribbon(self, app):
@@ -367,7 +377,8 @@ class TestEnvelopePropagation:
 
     def test_rendered_ribbon_grows_from_the_centre_outward(self, app):
         """50 ms after a jump to full intensity the centre band is already
-        loud while the outer band has not caught up yet (the per-point lag)."""
+        loud while the outer band has not caught up yet (the per-point lag).
+        The voice-driven extent is pinned to 1 so this isolates the lag."""
         b = BubbleWidget(UiSettings(size=200))
         b.show()
         b.set_mode(VisualMode.SPEAKING)
@@ -377,9 +388,11 @@ class TestEnvelopePropagation:
         b._target_intensity = 1.0         # jump: attack carries the centre up
         for _ in range(2):
             b._advance(1 / 30)
+        b._audio_extent = 1.0             # isolate amplitude, not reach
         early = b.grab().toImage()
         for _ in range(30):               # a second on: the lag window has passed
             b._advance(1 / 30)
+        b._audio_extent = 1.0
         late = b.grab().toImage()
         b.close()
 
@@ -398,3 +411,66 @@ class TestEnvelopePropagation:
         outer = int(growth[d // 2 - 58:d // 2 - 30].sum()) + \
             int(growth[d // 2 + 30:d // 2 + 58].sum())           # 0.15..0.29 d
         assert outer > inner          # the outer band grows the most: it lagged
+
+
+class TestAudioExtent:
+    """In speaking the wave grows out of the centre point with the voice
+    and retracts into it during silence; other modes are untouched."""
+
+    def settle(self, b, seconds, dt=1 / 30):
+        for _ in range(int(seconds / dt)):
+            b._advance(dt)
+
+    def test_silence_retracts_to_the_point(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(0.0)
+        self.settle(b, 2.0)
+        assert b._audio_extent < 0.05
+
+    def test_voice_extends_the_wave(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(1.0)
+        self.settle(b, 1.5)
+        assert b._audio_extent > 0.9
+
+    def test_the_reach_eases_instead_of_jumping(self, app):
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(0.0)
+        self.settle(b, 2.0)
+        b.set_intensity(1.0)
+        b._advance(1 / 30)
+        assert 0.0 < b._audio_extent < 1.0
+
+    def test_other_modes_keep_the_faders_reach(self, app):
+        for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.IDLE):
+            b = BubbleWidget(UiSettings(size=200))
+            b.set_mode(mode)
+            b.set_intensity(0.0)
+            self.settle(b, 1.0)
+            assert b._audio_extent == pytest.approx(1.0)
+
+    def test_rendered_silence_is_the_dot_voice_is_the_wave(self, app):
+        def bright_columns(img):
+            arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+                img.height(), img.width(), 4).astype(int)
+            solid = (arr[..., :3].sum(axis=2) > 300) & (arr[..., 3] > 200)
+            return solid[60:140, :].sum(axis=0)
+
+        b = BubbleWidget(UiSettings(size=200))
+        b.show()
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(0.0)
+        self.settle(b, 2.0)
+        silent = bright_columns(b.grab().toImage())
+        b.set_intensity(1.0)
+        self.settle(b, 1.5)
+        loud = bright_columns(b.grab().toImage())
+        b.close()
+        d = 200
+        outer = slice(d // 2 + 40, d // 2 + 80)      # away from centre and border
+        assert silent[outer].sum() == 0              # no wave out there in silence
+        assert loud[outer].sum() > 20                # the wave reaches out
+        assert silent[d // 2 - 5:d // 2 + 5].sum() > 0   # the centre dot is lit
