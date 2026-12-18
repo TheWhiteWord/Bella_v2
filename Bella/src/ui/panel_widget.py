@@ -23,6 +23,9 @@ STATUS = {  # mode -> (label, colour)
     VisualMode.SPEAKING: ("Speaking", "#ff5d73"),
 }
 
+# Dormant variant preserved from ribbon-work (deferred thinking-state decision):
+#     VisualMode.IDLE: ("Idle", "#%02x%02x%02x" % IDLE_RGB),   # amber, no THINKING entry
+
 QSS = """
 QFrame#panel { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #171925, stop:1 #12131b);
   border: 1px solid rgba(255,255,255,0.09); border-radius: 20px; }
