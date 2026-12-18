@@ -190,8 +190,9 @@ class TestWindow:
         items = [w.panel._model.itemText(i) for i in range(w.panel._model.count())]
         assert items == ["b", "a", "c"] and w.panel._model.currentText() == "b"
         assert w.panel._voice.currentText() == "v1"
-        assert not w.panel._model.isEnabled()      # live switching is a later phase
+        assert w.panel._model.isEnabled()
         w.panel.set_catalog(Catalog())             # endpoint down: no crash
+        assert not w.panel._model.isEnabled()      # nothing to choose from
         w.close()
 
 
@@ -227,3 +228,76 @@ class TestAudioProcessor:
         pump(app, 0.15)
         proc.stop()
         assert got and max(got) > 0.5
+
+
+class TestPickers:
+    CAT = Catalog(chat_model="m1", chat_models=["m1", "m2"], tts_voice="v1",
+                  voices=["v1", "v2", "v3"], profiles=["Bella", "Sage"],
+                  active_profile="Bella", base_url="http://h:1/v1", reachable=True)
+
+    def pick(self, box, text):
+        box.setCurrentText(text)
+        box.activated.emit(box.currentIndex())
+
+    def test_pick_creates_session_only_pending_change(self, app):
+        w = make_window()
+        w.show()
+        w.set_panel_open(True)
+        pump(app, 0.4)
+        seen = []
+        w.pending_changed.connect(seen.append)
+        w.panel.set_catalog(self.CAT)
+        assert w.panel._notice_box.isHidden()
+        self.pick(w.panel._model, "m2")
+        self.pick(w.panel._persona, "Sage")
+        assert w.panel.pending.to_dict() == {"BELLA_CHAT_MODEL": "m2", "profile": "Sage"}
+        pump(app, 0.1)
+        assert w.panel._notice_box.isVisible()           # really on screen
+        assert "restart" in w.panel._notice.text().lower()
+        assert "m2" in w.panel._notice.text() and "Sage" in w.panel._notice.text()
+        assert seen and seen[-1].chat_model == "m2"
+        w.close()
+
+    def test_choosing_the_current_value_clears_the_pick(self, app):
+        w = make_window()
+        w.show()
+        w.panel.set_catalog(self.CAT)
+        self.pick(w.panel._voice, "v2")
+        assert not w.panel.pending.is_empty
+        self.pick(w.panel._voice, "v1")
+        assert w.panel.pending.is_empty and w.panel._notice_box.isHidden()
+        w.close()
+
+    def test_discard_restores_pickers(self, app):
+        w = make_window()
+        w.show()
+        w.panel.set_catalog(self.CAT)
+        self.pick(w.panel._model, "m2")
+        w.panel._discard.click()
+        assert w.panel.pending.is_empty
+        assert w.panel._model.currentText() == "m1"
+        assert w.panel._notice_box.isHidden()
+        w.close()
+
+    def test_catalog_refresh_keeps_the_users_pick(self, app):
+        """The endpoint list arrives asynchronously, after the user may have chosen."""
+        w = make_window()
+        w.show()
+        w.panel.set_catalog(self.CAT)
+        self.pick(w.panel._voice, "v3")
+        w.panel.set_catalog(self.CAT)
+        assert w.panel._voice.currentText() == "v3"
+        assert w.panel.pending.voice == "v3"
+        w.close()
+
+    def test_nothing_is_written_to_disk(self, app, tmp_path, monkeypatch):
+        path = tmp_path / "ui.json"
+        monkeypatch.setenv("BELLA_UI_SETTINGS", str(path))
+        w = make_window(persist=True)
+        w.show()
+        w.panel.set_catalog(self.CAT)
+        self.pick(w.panel._model, "m2")
+        pump(app, vv.SAVE_DEBOUNCE_MS / 1000 + 0.2)
+        w.close()
+        saved = path.read_text() if path.exists() else ""
+        assert "m2" not in saved

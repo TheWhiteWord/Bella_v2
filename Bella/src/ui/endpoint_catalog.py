@@ -31,16 +31,47 @@ class Catalog:
     voices: List[str] = field(default_factory=list)
     base_url: str = ""
     reachable: bool = False
+    profiles: List[str] = field(default_factory=list)   # persona names on disk
+    active_profile: Optional[str] = None
+
+
+def read_profiles(profiles_dir: Optional[Path] = None):
+    """Persona names and the active one, read straight from the YAML files.
+
+    Deliberately lenient (no catalog validation): the panel only lists names.
+    Returns ``(names, active_name_or_None)``.
+    """
+    import yaml
+    profiles_dir = profiles_dir or Path(_BELLA_DIR) / "src" / "config" / "profiles"
+    names: List[str] = []
+    active: Optional[str] = None
+    for path in sorted(Path(profiles_dir).glob("*.yaml")):
+        try:
+            data = yaml.safe_load(path.read_text())
+        except Exception:
+            continue
+        if not isinstance(data, dict) or not isinstance(data.get("name"), str):
+            continue
+        names.append(data["name"])
+        if data.get("active") and active is None:
+            active = data["name"]
+    return names, active
 
 
 def read_current() -> Catalog:
-    """Configured values straight from .env (no network)."""
+    """Configured values straight from .env and the profile files (no network)."""
+    cat = Catalog()
     try:
         from src.inference import config
-        return Catalog(chat_model=config.chat_model(), tts_model=config.tts_model(),
-                       tts_voice=config.tts_voice(), base_url=config.base_url())
+        cat = Catalog(chat_model=config.chat_model(), tts_model=config.tts_model(),
+                      tts_voice=config.tts_voice(), base_url=config.base_url())
     except Exception:
-        return Catalog()
+        pass
+    try:
+        cat.profiles, cat.active_profile = read_profiles()
+    except Exception:
+        pass
+    return cat
 
 
 async def fetch_catalog() -> Catalog:

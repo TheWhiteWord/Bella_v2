@@ -24,10 +24,21 @@ Approved mockups: bubble states, expanded panel, context menu.
 - **Dragging** uses the compositor's native move (`startSystemMove`), the
   Wayland-correct way, with a manual fallback.
 
-## Not in phase 1 (needs engine work)
-- Live switching of chat model / voice: the pickers list what the endpoint
-  offers but are read-only. Needs the control socket (phase 2).
-- Persona switching: `profile_manager.py` is not on `main` (phase 3).
+## Pickers (persona / chat model / voice) — UI side done, backend later
+- The panel lists personas (from `src/config/profiles/*.yaml`, names only),
+  chat models and TTS voices (from the endpoint) and lets you pick.
+- Picks are **session-only and applied on restart**: held in memory
+  (`pending_changes.PendingChanges`), never written to disk by the UI. Changed
+  pickers get an amber outline plus a "Restart Bella to apply: ..." notice
+  with a Discard button. Picking the current value again clears the pick.
+- **Hand-off for the backend:** `VoiceVisualizerWindow.pending_changed`
+  (Qt signal, payload `PendingChanges`). `payload.to_dict()` uses engine names:
+  `{"BELLA_CHAT_MODEL": ..., "BELLA_TTS_VOICE": ..., "profile": <persona name>}`
+  (keys present only for pending picks). The UI process has no channel to the
+  engine today; wiring that (socket, restart seam, ...) is the open item.
+- Findings that may help: chat model is read per turn
+  (`endpoint_config.chat_model()`), `PromptConfig()` is rebuilt per chat call,
+  `RemoteTTS` is built once at startup.
 
 ## Known limits
 - Wayland: window position, "always on top" and the panel opening to the

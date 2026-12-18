@@ -19,7 +19,7 @@ import sys
 from dataclasses import replace
 from typing import Optional
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer, Qt
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer, Qt, Signal
 from PySide6.QtGui import QActionGroup, QKeyEvent
 from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QMenu, QWidget)
 
@@ -59,6 +59,10 @@ def _is_engine_process(pid: int) -> bool:
 
 class VoiceVisualizerWindow(QWidget):
     """Top-level window hosting the bubble and the slide-out panel."""
+
+    # Session-only model/voice/persona picks awaiting an engine restart.
+    # Payload: pending_changes.PendingChanges (``.to_dict()`` for engine names).
+    pending_changed = Signal(object)
 
     def __init__(self, size: Optional[int] = None, position=None,
                  settings: Optional[UiSettings] = None, trace=True,
@@ -102,6 +106,7 @@ class VoiceVisualizerWindow(QWidget):
         self.bubble.context_requested.connect(
             lambda pos: self._show_menu(pos.toPoint()))
         self.panel.settings_changed.connect(self.apply_settings)
+        self.panel.pending_changed.connect(self.pending_changed)
         self.panel.collapse_requested.connect(self.toggle_panel)
         self.panel.quit_requested.connect(self.exit_all)
 

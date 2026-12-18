@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
                                QLabel, QPushButton, QSlider, QVBoxLayout, QWidget)
 
 from endpoint_catalog import Catalog
+from pending_changes import PendingChanges
 from ui_settings import LIMITS, UiSettings
 from wave_math import LISTENING_RGB, THINKING_RGB, VisualMode
 
@@ -27,12 +28,14 @@ QFrame#panel { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #171925, 
 QLabel { color: #c9cde0; background: transparent; font-size: 13px; }
 QLabel#title { color: #eceef5; font-size: 17px; font-weight: 600; }
 QLabel#section { color: #8a90a6; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; }
+QLabel#notice { color: #f5b84b; font-size: 12px; }
 QLabel#hint, QLabel#value { color: #8a90a6; font-size: 11.5px; }
 QLabel#ok { color: #7fe0b0; font-size: 11.5px; }
 QLabel#down { color: #f5b84b; font-size: 11.5px; }
 QComboBox { background: #0d0e15; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
   padding: 8px 12px; min-height: 28px; color: #eceef5; }
 QComboBox:disabled { color: #b4b9cc; }
+QComboBox[pending="true"] { border-color: #f5b84b; }
 QComboBox QAbstractItemView { background: #12131b; color: #eceef5; selection-background-color: #2a2d42; }
 QSlider::groove:horizontal { height: 4px; background: #2a2d42; border-radius: 2px; }
 QSlider::sub-page:horizontal { background: #ff5d73; border-radius: 2px; }
@@ -42,6 +45,7 @@ QCheckBox::indicator { width: 40px; height: 22px; border-radius: 11px; backgroun
 QCheckBox::indicator:checked { background: #ff5d73; }
 QPushButton { background: transparent; border: 1px solid rgba(255,255,255,0.12); color: #c9cde0;
   border-radius: 10px; min-height: 34px; padding: 0 14px; }
+QPushButton#discard { min-height: 28px; padding: 0 10px; font-size: 12px; }
 QPushButton#quit { border-color: rgba(255,120,120,0.45); color: #ff9a9a; }
 QPushButton:hover { background: rgba(255,255,255,0.06); }
 QPushButton:focus, QSlider:focus, QCheckBox:focus, QComboBox:focus { border-color: #8aa4ff; }
@@ -60,6 +64,7 @@ SLIDERS = [
 
 class PanelWidget(QFrame):
     settings_changed = Signal(object)   # UiSettings
+    pending_changed = Signal(object)    # PendingChanges (session-only, restart needed)
     quit_requested = Signal()
     collapse_requested = Signal()
 
@@ -71,6 +76,9 @@ class PanelWidget(QFrame):
         self.setFixedWidth(PANEL_WIDTH)
         self._settings = settings
         self._rows: dict[str, tuple[QSlider, QLabel]] = {}
+        self._pending = PendingChanges()
+        self._current: dict[str, Optional[str]] = {"chat_model": None, "voice": None,
+                                                   "persona": None}
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 14)
@@ -93,16 +101,26 @@ class PanelWidget(QFrame):
         root.addLayout(head)
         self.set_mode(VisualMode.IDLE)
 
-        # session (read-only in this phase; see hint)
+        # session: picks are session-only and apply after an engine restart
         root.addSpacing(10)
         root.addWidget(self._section("SESSION"))
-        self._model = self._combo("Chat model", root)
-        self._voice = self._combo("Voice", root)
-        self._hint = QLabel("Shown from .env. Live switching needs the engine control "
-                            "socket (next phase).")
-        self._hint.setObjectName("hint")
-        self._hint.setWordWrap(True)
-        root.addWidget(self._hint)
+        self._persona = self._combo("Persona", "persona", root)
+        self._model = self._combo("Chat model", "chat_model", root)
+        self._voice = self._combo("Voice", "voice", root)
+        notice_row = QHBoxLayout()
+        self._notice = QLabel()
+        self._notice.setObjectName("notice")
+        self._notice.setWordWrap(True)
+        notice_row.addWidget(self._notice, 1)
+        self._discard = QPushButton("Discard")
+        self._discard.setObjectName("discard")
+        self._discard.clicked.connect(self.discard_pending)
+        notice_row.addWidget(self._discard)
+        self._notice_box = QWidget()
+        self._notice_box.setLayout(notice_row)
+        self._notice_box.setVisible(False)
+        notice_row.setContentsMargins(0, 0, 0, 0)
+        root.addWidget(self._notice_box)
 
         # look
         root.addSpacing(8)
@@ -154,14 +172,49 @@ class PanelWidget(QFrame):
         lab.setObjectName("section")
         return lab
 
-    def _combo(self, label: str, root: QVBoxLayout) -> QComboBox:
+    def _combo(self, label: str, kind: str, root: QVBoxLayout) -> QComboBox:
         root.addWidget(QLabel(label))
         box = QComboBox()
         box.setAccessibleName(label)
+        box.setProperty("kind", kind)
+        box.setProperty("pending", False)
         box.setEnabled(False)
-        box.setToolTip("Live switching arrives with the engine control socket.")
+        box.setToolTip("Changes apply after you restart Bella.")
+        box.activated.connect(lambda _i, b=box, k=kind: self._on_pick(k, b))
         root.addWidget(box)
         return box
+
+    def _on_pick(self, kind: str, box: QComboBox) -> None:
+        value = box.currentText()
+        self._pending = self._pending.with_choice(kind, value, self._current[kind])
+        self._refresh_pending()
+        self.pending_changed.emit(self._pending)
+
+    def _refresh_pending(self) -> None:
+        for kind, box in self._boxes().items():
+            box.setProperty("pending", bool(getattr(self._pending, kind)))
+            box.style().unpolish(box)
+            box.style().polish(box)
+        empty = self._pending.is_empty
+        self._notice_box.setVisible(not empty)
+        if not empty:
+            self._notice.setText(f"Restart Bella to apply: {self._pending.describe()}")
+
+    def _boxes(self) -> dict:
+        return {"persona": self._persona, "chat_model": self._model, "voice": self._voice}
+
+    def discard_pending(self) -> None:
+        """Forget all picks and put the pickers back on the current values."""
+        self._pending = PendingChanges()
+        for kind, box in self._boxes().items():
+            if self._current[kind]:
+                box.setCurrentText(self._current[kind])
+        self._refresh_pending()
+        self.pending_changed.emit(self._pending)
+
+    @property
+    def pending(self) -> PendingChanges:
+        return self._pending
 
     def _on_slider(self, name: str, value: float) -> None:
         if getattr(self, "_loading", False):
@@ -195,21 +248,29 @@ class PanelWidget(QFrame):
         self._status.setText(f'<span style="color:{colour}">●</span>&nbsp;{text}')
 
     def set_catalog(self, cat: Catalog) -> None:
-        self._fill(self._model, cat.chat_model, cat.chat_models)
-        self._fill(self._voice, cat.tts_voice, cat.voices)
+        self._current = {"chat_model": cat.chat_model, "voice": cat.tts_voice,
+                         "persona": cat.active_profile}
+        self._fill(self._persona, cat.active_profile, cat.profiles, self._pending.persona)
+        self._fill(self._model, cat.chat_model, cat.chat_models, self._pending.chat_model)
+        self._fill(self._voice, cat.tts_voice, cat.voices, self._pending.voice)
         if cat.base_url:
             host = cat.base_url.split("://", 1)[-1]
             self._endpoint.setObjectName("ok" if cat.reachable else "down")
             self._endpoint.setText(("● " if cat.reachable else "○ offline · ") + host)
             self._endpoint.style().unpolish(self._endpoint)
             self._endpoint.style().polish(self._endpoint)
+        self._refresh_pending()
 
     @staticmethod
-    def _fill(box: QComboBox, current: Optional[str], options: list) -> None:
+    def _fill(box: QComboBox, current: Optional[str], options: list,
+              pending: Optional[str] = None) -> None:
         box.clear()
         items = list(options)
         if current and current not in items:
             items.insert(0, current)
+        # the picker is only useful when there is something to choose from
+        box.setEnabled(len(items) > 1)
         box.addItems(items or ["(not configured)"])
-        if current:
-            box.setCurrentText(current)
+        chosen = pending if pending in items else current
+        if chosen:
+            box.setCurrentText(chosen)

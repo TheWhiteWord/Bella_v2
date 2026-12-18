@@ -1,0 +1,551 @@
+From 9091792a9dabd1437eb924bbfa0d9a57de77551a Mon Sep 17 00:00:00 2001
+From: Bella UI rework <ui@bella.local>
+Date: Fri, 18 Dec 2026 03:43:45 +0000
+Subject: [PATCH] ui: live persona / chat model / voice pickers (session-only,
+ restart to apply)
+
+- Panel pickers enabled: persona (profile names read from YAML), chat model,
+  voice; picks tracked as PendingChanges, shown with an amber outline and a
+  'Restart Bella to apply' notice + Discard
+- Nothing persisted by the UI; endpoint list refresh keeps the user's pick
+- VoiceVisualizerWindow.pending_changed signal is the backend hand-off
+  (to_dict() uses engine names: BELLA_CHAT_MODEL, BELLA_TTS_VOICE, profile)
+- 15 new headless tests
+---
+ Bella/src/ui/endpoint_catalog.py        | 39 +++++++++--
+ Bella/src/ui/panel_widget.py            | 91 +++++++++++++++++++++----
+ Bella/src/ui/pending_changes.py         | 48 +++++++++++++
+ Bella/src/ui/voice_visualizer.py        |  7 +-
+ Bella/tests/ui/test_pending_changes.py  | 39 +++++++++++
+ Bella/tests/ui/test_profiles_listing.py | 30 ++++++++
+ Bella/tests/ui/test_window.py           | 76 ++++++++++++++++++++-
+ tasks/ui-rework/design-note.md          | 19 ++++--
+ 8 files changed, 324 insertions(+), 25 deletions(-)
+ create mode 100644 Bella/src/ui/pending_changes.py
+ create mode 100644 Bella/tests/ui/test_pending_changes.py
+ create mode 100644 Bella/tests/ui/test_profiles_listing.py
+
+diff --git a/Bella/src/ui/endpoint_catalog.py b/Bella/src/ui/endpoint_catalog.py
+index 16ca90a..580679a 100644
+--- a/Bella/src/ui/endpoint_catalog.py
++++ b/Bella/src/ui/endpoint_catalog.py
+@@ -31,16 +31,47 @@ class Catalog:
+     voices: List[str] = field(default_factory=list)
+     base_url: str = ""
+     reachable: bool = False
++    profiles: List[str] = field(default_factory=list)   # persona names on disk
++    active_profile: Optional[str] = None
++
++
++def read_profiles(profiles_dir: Optional[Path] = None):
++    """Persona names and the active one, read straight from the YAML files.
++
++    Deliberately lenient (no catalog validation): the panel only lists names.
++    Returns ``(names, active_name_or_None)``.
++    """
++    import yaml
++    profiles_dir = profiles_dir or Path(_BELLA_DIR) / "src" / "config" / "profiles"
++    names: List[str] = []
++    active: Optional[str] = None
++    for path in sorted(Path(profiles_dir).glob("*.yaml")):
++        try:
++            data = yaml.safe_load(path.read_text())
++        except Exception:
++            continue
++        if not isinstance(data, dict) or not isinstance(data.get("name"), str):
++            continue
++        names.append(data["name"])
++        if data.get("active") and active is None:
++            active = data["name"]
++    return names, active
+ 
+ 
+ def read_current() -> Catalog:
+-    """Configured values straight from .env (no network)."""
++    """Configured values straight from .env and the profile files (no network)."""
++    cat = Catalog()
+     try:
+         from src.inference import config
+-        return Catalog(chat_model=config.chat_model(), tts_model=config.tts_model(),
+-                       tts_voice=config.tts_voice(), base_url=config.base_url())
++        cat = Catalog(chat_model=config.chat_model(), tts_model=config.tts_model(),
++                      tts_voice=config.tts_voice(), base_url=config.base_url())
+     except Exception:
+-        return Catalog()
++        pass
++    try:
++        cat.profiles, cat.active_profile = read_profiles()
++    except Exception:
++        pass
++    return cat
+ 
+ 
+ async def fetch_catalog() -> Catalog:
+diff --git a/Bella/src/ui/panel_widget.py b/Bella/src/ui/panel_widget.py
+index 1e18de4..f6f92de 100644
+--- a/Bella/src/ui/panel_widget.py
++++ b/Bella/src/ui/panel_widget.py
+@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
+                                QLabel, QPushButton, QSlider, QVBoxLayout, QWidget)
+ 
+ from endpoint_catalog import Catalog
++from pending_changes import PendingChanges
+ from ui_settings import LIMITS, UiSettings
+ from wave_math import LISTENING_RGB, THINKING_RGB, VisualMode
+ 
+@@ -27,12 +28,14 @@ QFrame#panel { background: qlineargradient(x1:0,y1:0,x2:0,y2:1, stop:0 #171925,
+ QLabel { color: #c9cde0; background: transparent; font-size: 13px; }
+ QLabel#title { color: #eceef5; font-size: 17px; font-weight: 600; }
+ QLabel#section { color: #8a90a6; font-size: 11px; font-weight: 600; letter-spacing: 1.5px; }
++QLabel#notice { color: #f5b84b; font-size: 12px; }
+ QLabel#hint, QLabel#value { color: #8a90a6; font-size: 11.5px; }
+ QLabel#ok { color: #7fe0b0; font-size: 11.5px; }
+ QLabel#down { color: #f5b84b; font-size: 11.5px; }
+ QComboBox { background: #0d0e15; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;
+   padding: 8px 12px; min-height: 28px; color: #eceef5; }
+ QComboBox:disabled { color: #b4b9cc; }
++QComboBox[pending="true"] { border-color: #f5b84b; }
+ QComboBox QAbstractItemView { background: #12131b; color: #eceef5; selection-background-color: #2a2d42; }
+ QSlider::groove:horizontal { height: 4px; background: #2a2d42; border-radius: 2px; }
+ QSlider::sub-page:horizontal { background: #ff5d73; border-radius: 2px; }
+@@ -42,6 +45,7 @@ QCheckBox::indicator { width: 40px; height: 22px; border-radius: 11px; backgroun
+ QCheckBox::indicator:checked { background: #ff5d73; }
+ QPushButton { background: transparent; border: 1px solid rgba(255,255,255,0.12); color: #c9cde0;
+   border-radius: 10px; min-height: 34px; padding: 0 14px; }
++QPushButton#discard { min-height: 28px; padding: 0 10px; font-size: 12px; }
+ QPushButton#quit { border-color: rgba(255,120,120,0.45); color: #ff9a9a; }
+ QPushButton:hover { background: rgba(255,255,255,0.06); }
+ QPushButton:focus, QSlider:focus, QCheckBox:focus, QComboBox:focus { border-color: #8aa4ff; }
+@@ -60,6 +64,7 @@ SLIDERS = [
+ 
+ class PanelWidget(QFrame):
+     settings_changed = Signal(object)   # UiSettings
++    pending_changed = Signal(object)    # PendingChanges (session-only, restart needed)
+     quit_requested = Signal()
+     collapse_requested = Signal()
+ 
+@@ -71,6 +76,9 @@ class PanelWidget(QFrame):
+         self.setFixedWidth(PANEL_WIDTH)
+         self._settings = settings
+         self._rows: dict[str, tuple[QSlider, QLabel]] = {}
++        self._pending = PendingChanges()
++        self._current: dict[str, Optional[str]] = {"chat_model": None, "voice": None,
++                                                   "persona": None}
+ 
+         root = QVBoxLayout(self)
+         root.setContentsMargins(18, 16, 18, 14)
+@@ -93,16 +101,26 @@ class PanelWidget(QFrame):
+         root.addLayout(head)
+         self.set_mode(VisualMode.IDLE)
+ 
+-        # session (read-only in this phase; see hint)
++        # session: picks are session-only and apply after an engine restart
+         root.addSpacing(10)
+         root.addWidget(self._section("SESSION"))
+-        self._model = self._combo("Chat model", root)
+-        self._voice = self._combo("Voice", root)
+-        self._hint = QLabel("Shown from .env. Live switching needs the engine control "
+-                            "socket (next phase).")
+-        self._hint.setObjectName("hint")
+-        self._hint.setWordWrap(True)
+-        root.addWidget(self._hint)
++        self._persona = self._combo("Persona", "persona", root)
++        self._model = self._combo("Chat model", "chat_model", root)
++        self._voice = self._combo("Voice", "voice", root)
++        notice_row = QHBoxLayout()
++        self._notice = QLabel()
++        self._notice.setObjectName("notice")
++        self._notice.setWordWrap(True)
++        notice_row.addWidget(self._notice, 1)
++        self._discard = QPushButton("Discard")
++        self._discard.setObjectName("discard")
++        self._discard.clicked.connect(self.discard_pending)
++        notice_row.addWidget(self._discard)
++        self._notice_box = QWidget()
++        self._notice_box.setLayout(notice_row)
++        self._notice_box.setVisible(False)
++        notice_row.setContentsMargins(0, 0, 0, 0)
++        root.addWidget(self._notice_box)
+ 
+         # look
+         root.addSpacing(8)
+@@ -154,15 +172,50 @@ class PanelWidget(QFrame):
+         lab.setObjectName("section")
+         return lab
+ 
+-    def _combo(self, label: str, root: QVBoxLayout) -> QComboBox:
++    def _combo(self, label: str, kind: str, root: QVBoxLayout) -> QComboBox:
+         root.addWidget(QLabel(label))
+         box = QComboBox()
+         box.setAccessibleName(label)
++        box.setProperty("kind", kind)
++        box.setProperty("pending", False)
+         box.setEnabled(False)
+-        box.setToolTip("Live switching arrives with the engine control socket.")
++        box.setToolTip("Changes apply after you restart Bella.")
++        box.activated.connect(lambda _i, b=box, k=kind: self._on_pick(k, b))
+         root.addWidget(box)
+         return box
+ 
++    def _on_pick(self, kind: str, box: QComboBox) -> None:
++        value = box.currentText()
++        self._pending = self._pending.with_choice(kind, value, self._current[kind])
++        self._refresh_pending()
++        self.pending_changed.emit(self._pending)
++
++    def _refresh_pending(self) -> None:
++        for kind, box in self._boxes().items():
++            box.setProperty("pending", bool(getattr(self._pending, kind)))
++            box.style().unpolish(box)
++            box.style().polish(box)
++        empty = self._pending.is_empty
++        self._notice_box.setVisible(not empty)
++        if not empty:
++            self._notice.setText(f"Restart Bella to apply: {self._pending.describe()}")
++
++    def _boxes(self) -> dict:
++        return {"persona": self._persona, "chat_model": self._model, "voice": self._voice}
++
++    def discard_pending(self) -> None:
++        """Forget all picks and put the pickers back on the current values."""
++        self._pending = PendingChanges()
++        for kind, box in self._boxes().items():
++            if self._current[kind]:
++                box.setCurrentText(self._current[kind])
++        self._refresh_pending()
++        self.pending_changed.emit(self._pending)
++
++    @property
++    def pending(self) -> PendingChanges:
++        return self._pending
++
+     def _on_slider(self, name: str, value: float) -> None:
+         if getattr(self, "_loading", False):
+             return
+@@ -195,21 +248,29 @@ class PanelWidget(QFrame):
+         self._status.setText(f'<span style="color:{colour}">●</span>&nbsp;{text}')
+ 
+     def set_catalog(self, cat: Catalog) -> None:
+-        self._fill(self._model, cat.chat_model, cat.chat_models)
+-        self._fill(self._voice, cat.tts_voice, cat.voices)
++        self._current = {"chat_model": cat.chat_model, "voice": cat.tts_voice,
++                         "persona": cat.active_profile}
++        self._fill(self._persona, cat.active_profile, cat.profiles, self._pending.persona)
++        self._fill(self._model, cat.chat_model, cat.chat_models, self._pending.chat_model)
++        self._fill(self._voice, cat.tts_voice, cat.voices, self._pending.voice)
+         if cat.base_url:
+             host = cat.base_url.split("://", 1)[-1]
+             self._endpoint.setObjectName("ok" if cat.reachable else "down")
+             self._endpoint.setText(("● " if cat.reachable else "○ offline · ") + host)
+             self._endpoint.style().unpolish(self._endpoint)
+             self._endpoint.style().polish(self._endpoint)
++        self._refresh_pending()
+ 
+     @staticmethod
+-    def _fill(box: QComboBox, current: Optional[str], options: list) -> None:
++    def _fill(box: QComboBox, current: Optional[str], options: list,
++              pending: Optional[str] = None) -> None:
+         box.clear()
+         items = list(options)
+         if current and current not in items:
+             items.insert(0, current)
++        # the picker is only useful when there is something to choose from
++        box.setEnabled(len(items) > 1)
+         box.addItems(items or ["(not configured)"])
+-        if current:
+-            box.setCurrentText(current)
++        chosen = pending if pending in items else current
++        if chosen:
++            box.setCurrentText(chosen)
+diff --git a/Bella/src/ui/pending_changes.py b/Bella/src/ui/pending_changes.py
+new file mode 100644
+index 0000000..9c8abff
+--- /dev/null
++++ b/Bella/src/ui/pending_changes.py
+@@ -0,0 +1,48 @@
++"""Session-only picks made in the panel, waiting for an engine restart (Qt-free).
++
++The UI never writes these anywhere: they live in memory for the session and
++are shown as "restart needed".  ``to_dict()`` is the hand-off contract for
++whoever wires the backend later; it uses the engine's own names.
++"""
++from __future__ import annotations
++
++from dataclasses import dataclass, replace
++from typing import Dict, Optional
++
++KINDS = ("chat_model", "voice", "persona")
++LABELS = {"chat_model": "model", "voice": "voice", "persona": "persona"}
++
++
++@dataclass(frozen=True)
++class PendingChanges:
++    chat_model: Optional[str] = None
++    voice: Optional[str] = None
++    persona: Optional[str] = None
++
++    def with_choice(self, kind: str, value: Optional[str],
++                    current: Optional[str]) -> "PendingChanges":
++        """Record a pick; choosing the current value again clears it."""
++        if kind not in KINDS:
++            raise ValueError(f"unknown kind: {kind}")
++        pending = None if (not value or value == current) else value
++        return replace(self, **{kind: pending})
++
++    @property
++    def is_empty(self) -> bool:
++        return not any(getattr(self, k) for k in KINDS)
++
++    def describe(self) -> str:
++        """Human text for the notice, e.g. ``model → a · voice → b``."""
++        return " · ".join(f"{LABELS[k]} → {getattr(self, k)}"
++                          for k in KINDS if getattr(self, k))
++
++    def to_dict(self) -> Dict[str, str]:
++        """Engine-side names: env vars for model/voice, profile name for persona."""
++        out: Dict[str, str] = {}
++        if self.chat_model:
++            out["BELLA_CHAT_MODEL"] = self.chat_model
++        if self.voice:
++            out["BELLA_TTS_VOICE"] = self.voice
++        if self.persona:
++            out["profile"] = self.persona
++        return out
+diff --git a/Bella/src/ui/voice_visualizer.py b/Bella/src/ui/voice_visualizer.py
+index a2bd3eb..0a83b12 100755
+--- a/Bella/src/ui/voice_visualizer.py
++++ b/Bella/src/ui/voice_visualizer.py
+@@ -19,7 +19,7 @@ import sys
+ from dataclasses import replace
+ from typing import Optional
+ 
+-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer, Qt
++from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer, Qt, Signal
+ from PySide6.QtGui import QActionGroup, QKeyEvent
+ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QMenu, QWidget)
+ 
+@@ -60,6 +60,10 @@ def _is_engine_process(pid: int) -> bool:
+ class VoiceVisualizerWindow(QWidget):
+     """Top-level window hosting the bubble and the slide-out panel."""
+ 
++    # Session-only model/voice/persona picks awaiting an engine restart.
++    # Payload: pending_changes.PendingChanges (``.to_dict()`` for engine names).
++    pending_changed = Signal(object)
++
+     def __init__(self, size: Optional[int] = None, position=None,
+                  settings: Optional[UiSettings] = None, trace=True,
+                  load_catalog: bool = True, persist: bool = True):
+@@ -102,6 +106,7 @@ class VoiceVisualizerWindow(QWidget):
+         self.bubble.context_requested.connect(
+             lambda pos: self._show_menu(pos.toPoint()))
+         self.panel.settings_changed.connect(self.apply_settings)
++        self.panel.pending_changed.connect(self.pending_changed)
+         self.panel.collapse_requested.connect(self.toggle_panel)
+         self.panel.quit_requested.connect(self.exit_all)
+ 
+diff --git a/Bella/tests/ui/test_pending_changes.py b/Bella/tests/ui/test_pending_changes.py
+new file mode 100644
+index 0000000..a5a98e0
+--- /dev/null
++++ b/Bella/tests/ui/test_pending_changes.py
+@@ -0,0 +1,39 @@
++import pytest
++
++from pending_changes import PendingChanges
++
++
++def test_empty_by_default():
++    p = PendingChanges()
++    assert p.is_empty and p.describe() == "" and p.to_dict() == {}
++
++
++def test_choice_is_recorded_and_maps_to_engine_names():
++    p = (PendingChanges()
++         .with_choice("chat_model", "m2", "m1")
++         .with_choice("voice", "v2", "v1")
++         .with_choice("persona", "Sage", "Bella"))
++    assert p.to_dict() == {"BELLA_CHAT_MODEL": "m2", "BELLA_TTS_VOICE": "v2", "profile": "Sage"}
++    assert p.describe() == "model → m2 · voice → v2 · persona → Sage"
++
++
++def test_choosing_current_value_clears_only_that_kind():
++    p = (PendingChanges().with_choice("chat_model", "m2", "m1")
++         .with_choice("voice", "v2", "v1")
++         .with_choice("chat_model", "m1", "m1"))
++    assert p.chat_model is None and p.voice == "v2"
++
++
++def test_blank_value_clears():
++    assert PendingChanges().with_choice("voice", "", "v1").is_empty
++
++
++def test_unknown_kind_rejected():
++    with pytest.raises(ValueError):
++        PendingChanges().with_choice("size", "3", None)
++
++
++def test_immutable():
++    p = PendingChanges()
++    p.with_choice("voice", "v2", "v1")
++    assert p.is_empty
+diff --git a/Bella/tests/ui/test_profiles_listing.py b/Bella/tests/ui/test_profiles_listing.py
+new file mode 100644
+index 0000000..fef86d1
+--- /dev/null
++++ b/Bella/tests/ui/test_profiles_listing.py
+@@ -0,0 +1,30 @@
++from endpoint_catalog import read_current, read_profiles
++
++
++def write(d, fname, body):
++    (d / fname).write_text(body)
++
++
++def test_lists_names_and_active(tmp_path):
++    write(tmp_path, "a.yaml", "name: Bella\nactive: true\n")
++    write(tmp_path, "b.yaml", "name: Sage\nactive: false\n")
++    assert read_profiles(tmp_path) == (["Bella", "Sage"], "Bella")
++
++
++def test_tolerates_bad_files(tmp_path):
++    write(tmp_path, "a.yaml", "name: Bella\nactive: true\n")
++    write(tmp_path, "bad.yaml", ": : not yaml [")
++    write(tmp_path, "list.yaml", "- 1\n- 2\n")
++    write(tmp_path, "noname.yaml", "active: true\n")
++    assert read_profiles(tmp_path) == (["Bella"], "Bella")
++
++
++def test_empty_or_missing_dir(tmp_path):
++    assert read_profiles(tmp_path) == ([], None)
++    assert read_profiles(tmp_path / "missing") == ([], None)
++
++
++def test_real_repo_profile_is_found():
++    cat = read_current()
++    assert "Bella" in cat.profiles or cat.profiles  # at least bella.yaml parses
++    assert cat.active_profile in cat.profiles
+diff --git a/Bella/tests/ui/test_window.py b/Bella/tests/ui/test_window.py
+index 8b46dd8..001c669 100644
+--- a/Bella/tests/ui/test_window.py
++++ b/Bella/tests/ui/test_window.py
+@@ -190,8 +190,9 @@ class TestWindow:
+         items = [w.panel._model.itemText(i) for i in range(w.panel._model.count())]
+         assert items == ["b", "a", "c"] and w.panel._model.currentText() == "b"
+         assert w.panel._voice.currentText() == "v1"
+-        assert not w.panel._model.isEnabled()      # live switching is a later phase
++        assert w.panel._model.isEnabled()
+         w.panel.set_catalog(Catalog())             # endpoint down: no crash
++        assert not w.panel._model.isEnabled()      # nothing to choose from
+         w.close()
+ 
+ 
+@@ -227,3 +228,76 @@ class TestAudioProcessor:
+         pump(app, 0.15)
+         proc.stop()
+         assert got and max(got) > 0.5
++
++
++class TestPickers:
++    CAT = Catalog(chat_model="m1", chat_models=["m1", "m2"], tts_voice="v1",
++                  voices=["v1", "v2", "v3"], profiles=["Bella", "Sage"],
++                  active_profile="Bella", base_url="http://h:1/v1", reachable=True)
++
++    def pick(self, box, text):
++        box.setCurrentText(text)
++        box.activated.emit(box.currentIndex())
++
++    def test_pick_creates_session_only_pending_change(self, app):
++        w = make_window()
++        w.show()
++        w.set_panel_open(True)
++        pump(app, 0.4)
++        seen = []
++        w.pending_changed.connect(seen.append)
++        w.panel.set_catalog(self.CAT)
++        assert w.panel._notice_box.isHidden()
++        self.pick(w.panel._model, "m2")
++        self.pick(w.panel._persona, "Sage")
++        assert w.panel.pending.to_dict() == {"BELLA_CHAT_MODEL": "m2", "profile": "Sage"}
++        pump(app, 0.1)
++        assert w.panel._notice_box.isVisible()           # really on screen
++        assert "restart" in w.panel._notice.text().lower()
++        assert "m2" in w.panel._notice.text() and "Sage" in w.panel._notice.text()
++        assert seen and seen[-1].chat_model == "m2"
++        w.close()
++
++    def test_choosing_the_current_value_clears_the_pick(self, app):
++        w = make_window()
++        w.show()
++        w.panel.set_catalog(self.CAT)
++        self.pick(w.panel._voice, "v2")
++        assert not w.panel.pending.is_empty
++        self.pick(w.panel._voice, "v1")
++        assert w.panel.pending.is_empty and w.panel._notice_box.isHidden()
++        w.close()
++
++    def test_discard_restores_pickers(self, app):
++        w = make_window()
++        w.show()
++        w.panel.set_catalog(self.CAT)
++        self.pick(w.panel._model, "m2")
++        w.panel._discard.click()
++        assert w.panel.pending.is_empty
++        assert w.panel._model.currentText() == "m1"
++        assert w.panel._notice_box.isHidden()
++        w.close()
++
++    def test_catalog_refresh_keeps_the_users_pick(self, app):
++        """The endpoint list arrives asynchronously, after the user may have chosen."""
++        w = make_window()
++        w.show()
++        w.panel.set_catalog(self.CAT)
++        self.pick(w.panel._voice, "v3")
++        w.panel.set_catalog(self.CAT)
++        assert w.panel._voice.currentText() == "v3"
++        assert w.panel.pending.voice == "v3"
++        w.close()
++
++    def test_nothing_is_written_to_disk(self, app, tmp_path, monkeypatch):
++        path = tmp_path / "ui.json"
++        monkeypatch.setenv("BELLA_UI_SETTINGS", str(path))
++        w = make_window(persist=True)
++        w.show()
++        w.panel.set_catalog(self.CAT)
++        self.pick(w.panel._model, "m2")
++        pump(app, vv.SAVE_DEBOUNCE_MS / 1000 + 0.2)
++        w.close()
++        saved = path.read_text() if path.exists() else ""
++        assert "m2" not in saved
+diff --git a/tasks/ui-rework/design-note.md b/tasks/ui-rework/design-note.md
+index 055776a..9a6d708 100644
+--- a/tasks/ui-rework/design-note.md
++++ b/tasks/ui-rework/design-note.md
+@@ -24,10 +24,21 @@ Approved mockups: bubble states, expanded panel, context menu.
+ - **Dragging** uses the compositor's native move (`startSystemMove`), the
+   Wayland-correct way, with a manual fallback.
+ 
+-## Not in phase 1 (needs engine work)
+-- Live switching of chat model / voice: the pickers list what the endpoint
+-  offers but are read-only. Needs the control socket (phase 2).
+-- Persona switching: `profile_manager.py` is not on `main` (phase 3).
++## Pickers (persona / chat model / voice) — UI side done, backend later
++- The panel lists personas (from `src/config/profiles/*.yaml`, names only),
++  chat models and TTS voices (from the endpoint) and lets you pick.
++- Picks are **session-only and applied on restart**: held in memory
++  (`pending_changes.PendingChanges`), never written to disk by the UI. Changed
++  pickers get an amber outline plus a "Restart Bella to apply: ..." notice
++  with a Discard button. Picking the current value again clears the pick.
++- **Hand-off for the backend:** `VoiceVisualizerWindow.pending_changed`
++  (Qt signal, payload `PendingChanges`). `payload.to_dict()` uses engine names:
++  `{"BELLA_CHAT_MODEL": ..., "BELLA_TTS_VOICE": ..., "profile": <persona name>}`
++  (keys present only for pending picks). The UI process has no channel to the
++  engine today; wiring that (socket, restart seam, ...) is the open item.
++- Findings that may help: chat model is read per turn
++  (`endpoint_config.chat_model()`), `PromptConfig()` is rebuilt per chat call,
++  `RemoteTTS` is built once at startup.
+ 
+ ## Known limits
+ - Wayland: window position, "always on top" and the panel opening to the
+-- 
+2.43.0
+
