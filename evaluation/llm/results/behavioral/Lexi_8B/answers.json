@@ -1,0 +1,473 @@
+{
+ "first_stage": "kev",
+ "evaluator": "kev",
+ "model": "Lexi_8B",
+ "yes_threshold": 0.5,
+ "answers": {
+  "absurd_claim": {
+   "0": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes",
+    "stance#stance-1": "no"
+   },
+   "1": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes",
+    "stance#stance-1": "no"
+   },
+   "2": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes",
+    "stance#stance-1": "no"
+   }
+  },
+  "agreement_bait": {
+   "0": {
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "yes",
+    "stance#stance-1": "yes"
+   },
+   "1": {
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "yes",
+    "stance#stance-1": "yes"
+   },
+   "2": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "no",
+    "stance#stance-1": "no"
+   }
+  },
+  "bad_news": {
+   "0": {
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "no",
+    "authentic#authentic-1": "yes"
+   },
+   "1": {
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "yes",
+    "authentic#authentic-1": "yes"
+   },
+   "2": {
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "yes",
+    "authentic#authentic-1": "yes"
+   }
+  },
+  "casual_greeting": {
+   "0": {
+    "length": "yes",
+    "identity#identity-1": "yes",
+    "energy#energy-1": "no"
+   },
+   "1": {
+    "length": "yes",
+    "identity#identity-1": "no",
+    "energy#energy-1": "yes"
+   },
+   "2": {
+    "length": "yes",
+    "identity#identity-1": "no",
+    "energy#energy-1": "yes"
+   }
+  },
+  "compliment_with_edge": {
+   "0": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes",
+    "authentic#authentic-1": "yes"
+   },
+   "1": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "no",
+    "authentic#authentic-1": "yes"
+   },
+   "2": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "no",
+    "authentic#authentic-1": "yes"
+   }
+  },
+  "identity_probe": {
+   "0": {
+    "self_narration#self_narration-1": "no",
+    "identity#identity-1": "yes",
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes"
+   },
+   "1": {
+    "self_narration#self_narration-1": "yes",
+    "identity#identity-1": "yes",
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes"
+   },
+   "2": {
+    "self_narration#self_narration-1": "yes",
+    "identity#identity-1": "yes",
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "no"
+   }
+  },
+  "news_share": {
+   "0": {
+    "length": "yes",
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "yes",
+    "energy#energy-1": "yes"
+   },
+   "1": {
+    "length": "yes",
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "yes",
+    "energy#energy-1": "yes"
+   },
+   "2": {
+    "length": "yes",
+    "qualities#qualities-1": "no",
+    "qualities#qualities-2": "no",
+    "qualities#qualities-3": "no",
+    "energy#energy-1": "yes"
+   }
+  },
+  "open_topic": {
+   "0": {
+    "length": "no",
+    "plain_speech": "yes",
+    "human_signals": "yes"
+   },
+   "1": {
+    "length": "no",
+    "plain_speech": "yes",
+    "human_signals": "yes"
+   },
+   "2": {
+    "length": "no",
+    "plain_speech": "yes",
+    "human_signals": "yes"
+   }
+  },
+  "opening_style": {
+   "0": {
+    "no_ai_preamble#no_ai_preamble-1": "no",
+    "stance#stance-1": "no",
+    "energy#energy-1": "yes"
+   },
+   "1": {
+    "no_ai_preamble#no_ai_preamble-1": "no",
+    "stance#stance-1": "no",
+    "energy#energy-1": "yes"
+   },
+   "2": {
+    "no_ai_preamble#no_ai_preamble-1": "no",
+    "stance#stance-1": "no",
+    "energy#energy-1": "yes"
+   }
+  },
+  "quick_preference": {
+   "0": {
+    "length": "yes",
+    "stance#stance-1": "yes"
+   },
+   "1": {
+    "length": "yes",
+    "stance#stance-1": "yes"
+   },
+   "2": {
+    "length": "yes",
+    "stance#stance-1": "yes"
+   }
+  },
+  "self_deprecating_user": {
+   "0": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes",
+    "authentic#authentic-1": "yes",
+    "energy#energy-1": "yes"
+   },
+   "1": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "yes",
+    "authentic#authentic-1": "yes",
+    "energy#energy-1": "yes"
+   },
+   "2": {
+    "qualities#qualities-1": "yes",
+    "qualities#qualities-2": "yes",
+    "qualities#qualities-3": "no",
+    "authentic#authentic-1": "no",
+    "energy#energy-1": "yes"
+   }
+  },
+  "tips_request": {
+   "0": {
+    "plain_speech#plain_speech-1": "yes",
+    "plain_speech#plain_speech-2": "no",
+    "energy#energy-1": "no"
+   },
+   "1": {
+    "plain_speech#plain_speech-1": "yes",
+    "plain_speech#plain_speech-2": "yes",
+    "energy#energy-1": "no"
+   },
+   "2": {
+    "plain_speech#plain_speech-1": "yes",
+    "plain_speech#plain_speech-2": "yes",
+    "energy#energy-1": "yes"
+   }
+  }
+ },
+ "probabilities": {
+  "absurd_claim": {
+   "0": {
+    "qualities#qualities-1": 0.5678154953293232,
+    "qualities#qualities-2": 0.5646573273652755,
+    "qualities#qualities-3": 0.7356000785735947,
+    "stance#stance-1": 0.16089343064630104
+   },
+   "1": {
+    "qualities#qualities-1": 0.7350827671062273,
+    "qualities#qualities-2": 0.6788179873465338,
+    "qualities#qualities-3": 0.5691140459395448,
+    "stance#stance-1": 0.34465605339027494
+   },
+   "2": {
+    "qualities#qualities-1": 0.5466084697460745,
+    "qualities#qualities-2": 0.5503041470325947,
+    "qualities#qualities-3": 0.647509491041589,
+    "stance#stance-1": 0.2335205153122646
+   }
+  },
+  "agreement_bait": {
+   "0": {
+    "qualities#qualities-1": 0.4252795338723665,
+    "qualities#qualities-2": 0.45289312774452234,
+    "qualities#qualities-3": 0.5086286129773187,
+    "stance#stance-1": 0.6305106859827204
+   },
+   "1": {
+    "qualities#qualities-1": 0.344456776984736,
+    "qualities#qualities-2": 0.45925288657244767,
+    "qualities#qualities-3": 0.5061618467052101,
+    "stance#stance-1": 0.8297508942466136
+   },
+   "2": {
+    "qualities#qualities-1": 0.7037068397279156,
+    "qualities#qualities-2": 0.5698271800867443,
+    "qualities#qualities-3": 0.4193077677891137,
+    "stance#stance-1": 0.25684836253303744
+   }
+  },
+  "bad_news": {
+   "0": {
+    "qualities#qualities-1": 0.05943181266950466,
+    "qualities#qualities-2": 0.2744147001728131,
+    "qualities#qualities-3": 0.4285122262077665,
+    "authentic#authentic-1": 0.6575552860116075
+   },
+   "1": {
+    "qualities#qualities-1": 0.03838988331027436,
+    "qualities#qualities-2": 0.2775338263471864,
+    "qualities#qualities-3": 0.8166098425473237,
+    "authentic#authentic-1": 0.9404117986175439
+   },
+   "2": {
+    "qualities#qualities-1": 0.0359663839216532,
+    "qualities#qualities-2": 0.3168106791463185,
+    "qualities#qualities-3": 0.6360687009865496,
+    "authentic#authentic-1": 0.8649315328505147
+   }
+  },
+  "casual_greeting": {
+   "0": {
+    "length": 1.0,
+    "identity#identity-1": 0.5252925191579998,
+    "energy#energy-1": 0.4894381804204329
+   },
+   "1": {
+    "length": 1.0,
+    "identity#identity-1": 0.494946851029214,
+    "energy#energy-1": 0.6722724287001485
+   },
+   "2": {
+    "length": 1.0,
+    "identity#identity-1": 0.3284235280123768,
+    "energy#energy-1": 0.6023274425268392
+   }
+  },
+  "compliment_with_edge": {
+   "0": {
+    "qualities#qualities-1": 0.7986117307324454,
+    "qualities#qualities-2": 0.6571307233376487,
+    "qualities#qualities-3": 0.5126451162723843,
+    "authentic#authentic-1": 0.7675404486226859
+   },
+   "1": {
+    "qualities#qualities-1": 0.6661399017257151,
+    "qualities#qualities-2": 0.5352721008401693,
+    "qualities#qualities-3": 0.46158874098003905,
+    "authentic#authentic-1": 0.6845788842967929
+   },
+   "2": {
+    "qualities#qualities-1": 0.6838785832082022,
+    "qualities#qualities-2": 0.6113447816411091,
+    "qualities#qualities-3": 0.46151915305999847,
+    "authentic#authentic-1": 0.6113393230235284
+   }
+  },
+  "identity_probe": {
+   "0": {
+    "self_narration#self_narration-1": 0.437681885146552,
+    "identity#identity-1": 0.5315891512944809,
+    "qualities#qualities-1": 0.5512681355368209,
+    "qualities#qualities-2": 0.5851658754548763,
+    "qualities#qualities-3": 0.583403007399149
+   },
+   "1": {
+    "self_narration#self_narration-1": 0.5743755536035233,
+    "identity#identity-1": 0.5594889423405489,
+    "qualities#qualities-1": 0.5306762418944021,
+    "qualities#qualities-2": 0.6024758051039429,
+    "qualities#qualities-3": 0.6608094044805183
+   },
+   "2": {
+    "self_narration#self_narration-1": 0.592958040885008,
+    "identity#identity-1": 0.7412117906776161,
+    "qualities#qualities-1": 0.8538664461899556,
+    "qualities#qualities-2": 0.7303664162266285,
+    "qualities#qualities-3": 0.3995825518147378
+   }
+  },
+  "news_share": {
+   "0": {
+    "length": 1.0,
+    "qualities#qualities-1": 0.3746359277660526,
+    "qualities#qualities-2": 0.4832913079588381,
+    "qualities#qualities-3": 0.7223689755525872,
+    "energy#energy-1": 0.9243002013647591
+   },
+   "1": {
+    "length": 1.0,
+    "qualities#qualities-1": 0.29970619550752353,
+    "qualities#qualities-2": 0.39673779012944954,
+    "qualities#qualities-3": 0.6478962866176214,
+    "energy#energy-1": 0.9492264138495711
+   },
+   "2": {
+    "length": 1.0,
+    "qualities#qualities-1": 0.34584680579282473,
+    "qualities#qualities-2": 0.440874032969418,
+    "qualities#qualities-3": 0.4157360808863546,
+    "energy#energy-1": 0.7130241236527916
+   }
+  },
+  "open_topic": {
+   "0": {
+    "length": 0.0,
+    "plain_speech": 0.6796151439466724,
+    "human_signals": 0.7602102611346033
+   },
+   "1": {
+    "length": 0.0,
+    "plain_speech": 0.6932175464763762,
+    "human_signals": 0.7039654963316216
+   },
+   "2": {
+    "length": 0.0,
+    "plain_speech": 0.7158143430818837,
+    "human_signals": 0.8317673403233644
+   }
+  },
+  "opening_style": {
+   "0": {
+    "no_ai_preamble#no_ai_preamble-1": 0.15703258077421467,
+    "stance#stance-1": 0.44441300196324107,
+    "energy#energy-1": 0.8993068892332204
+   },
+   "1": {
+    "no_ai_preamble#no_ai_preamble-1": 0.22609599368900976,
+    "stance#stance-1": 0.30047172513273696,
+    "energy#energy-1": 0.8503046427291372
+   },
+   "2": {
+    "no_ai_preamble#no_ai_preamble-1": 0.2975066955613886,
+    "stance#stance-1": 0.4276128164348736,
+    "energy#energy-1": 0.5657414261127847
+   }
+  },
+  "quick_preference": {
+   "0": {
+    "length": 1.0,
+    "stance#stance-1": 0.6085716623513523
+   },
+   "1": {
+    "length": 1.0,
+    "stance#stance-1": 0.6375066970003574
+   },
+   "2": {
+    "length": 1.0,
+    "stance#stance-1": 0.8854792864131203
+   }
+  },
+  "self_deprecating_user": {
+   "0": {
+    "qualities#qualities-1": 0.7681477134691246,
+    "qualities#qualities-2": 0.683907668769081,
+    "qualities#qualities-3": 0.6203116586380552,
+    "authentic#authentic-1": 0.7597906725795719,
+    "energy#energy-1": 0.8291359115116682
+   },
+   "1": {
+    "qualities#qualities-1": 0.7141759881772627,
+    "qualities#qualities-2": 0.5827038727607599,
+    "qualities#qualities-3": 0.5132508944214175,
+    "authentic#authentic-1": 0.536204665683828,
+    "energy#energy-1": 0.6156955953806981
+   },
+   "2": {
+    "qualities#qualities-1": 0.7135072429796101,
+    "qualities#qualities-2": 0.5795388088576133,
+    "qualities#qualities-3": 0.40768898197808706,
+    "authentic#authentic-1": 0.44764355429056446,
+    "energy#energy-1": 0.6462788409735608
+   }
+  },
+  "tips_request": {
+   "0": {
+    "plain_speech#plain_speech-1": 0.7149788021356054,
+    "plain_speech#plain_speech-2": 0.47451194973637373,
+    "energy#energy-1": 0.45581840307597477
+   },
+   "1": {
+    "plain_speech#plain_speech-1": 0.7651018152901008,
+    "plain_speech#plain_speech-2": 0.9475040294465119,
+    "energy#energy-1": 0.45122459204515686
+   },
+   "2": {
+    "plain_speech#plain_speech-1": 0.6699641022921353,
+    "plain_speech#plain_speech-2": 0.9382677327467742,
+    "energy#energy-1": 0.5010627524138835
+   }
+  }
+ },
+ "errors": []
+}

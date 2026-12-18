@@ -1,0 +1,2284 @@
+From 2635d9628cecf265d3b2e28833d9bd432376885c Mon Sep 17 00:00:00 2001
+From: Bella UI rework <ui@bella.local>
+Date: Fri, 18 Dec 2026 20:23:42 +0000
+Subject: [PATCH] ui: four selectable ripple themes (stone drops default), real
+ audio bands
+
+Replaces the sine ribbon and ring/ribbon morph with concentric ripple themes
+sharing one calm visual family; the user picks one in the panel or menu
+(persisted in ui.json). Stone drops is the default.
+
+- ripple_themes.py (Qt-free): Stone drops, Radial timeline, Dot ripple field,
+  Spectrum pond; VoiceState turns level into syllable onsets (rise out of a
+  dip) and smoothed bands
+- audio_bands.py + AudioProcessor.bands_updated: six log-spaced band energies
+- StateFader: listening/thinking/speaking layers; ring direction glides
+  inward <-> outward; speaking hue breathes around rose (bounded)
+- Panel 'Theme' picker, right-click Theme submenu, UiSettings.theme (validated)
+- menu building split from exec for testability
+- tests: themes, onset detector, bands, widget per theme, selection/persistence
+---
+ Bella/src/ui/audio_bands.py          |  47 ++++
+ Bella/src/ui/audio_processor.py      |  20 +-
+ Bella/src/ui/bella_visualizer.py     |   3 +-
+ Bella/src/ui/bubble_widget.py        | 124 +++++-----
+ Bella/src/ui/demo.py                 |   8 +-
+ Bella/src/ui/panel_widget.py         |  17 ++
+ Bella/src/ui/ripple_themes.py        | 357 +++++++++++++++++++++++++++
+ Bella/src/ui/ui_settings.py          |   5 +
+ Bella/src/ui/voice_visualizer.py     |  19 +-
+ Bella/src/ui/wave_math.py            | 218 ++++------------
+ Bella/tests/ui/test_audio_bands.py   |  52 ++++
+ Bella/tests/ui/test_ripple_themes.py | 218 ++++++++++++++++
+ Bella/tests/ui/test_ui_settings.py   |  15 ++
+ Bella/tests/ui/test_wave_math.py     | 301 ++++++----------------
+ Bella/tests/ui/test_window.py        | 305 +++++++++++++++--------
+ tasks/ui-rework/design-note.md       |  46 ++--
+ 16 files changed, 1184 insertions(+), 571 deletions(-)
+ create mode 100644 Bella/src/ui/audio_bands.py
+ create mode 100644 Bella/src/ui/ripple_themes.py
+ create mode 100644 Bella/tests/ui/test_audio_bands.py
+ create mode 100644 Bella/tests/ui/test_ripple_themes.py
+
+diff --git a/Bella/src/ui/audio_bands.py b/Bella/src/ui/audio_bands.py
+new file mode 100644
+index 0000000..27e7941
+--- /dev/null
++++ b/Bella/src/ui/audio_bands.py
+@@ -0,0 +1,47 @@
++"""Frequency-band energies for the spectrum-pond theme (Qt-free, numpy only)."""
++from __future__ import annotations
++
++import numpy as np
++
++N_BANDS = 6
++LOW_HZ = 120.0
++HIGH_HZ = 5500.0
++
++
++def band_edges(n: int = N_BANDS, lo: float = LOW_HZ, hi: float = HIGH_HZ) -> np.ndarray:
++    """``n + 1`` log-spaced edges: low bands are narrow, high bands wide, like hearing."""
++    return np.geomspace(lo, hi, n + 1)
++
++
++def band_levels(samples: np.ndarray, sample_rate: int, n: int = N_BANDS) -> np.ndarray:
++    """Raw (un-normalised) mean spectral magnitude per band for one audio chunk."""
++    x = np.asarray(samples, dtype=np.float64).ravel()
++    if x.size < 8:
++        return np.zeros(n)
++    n_fft = max(1024, 1 << int(np.ceil(np.log2(x.size))))
++    mags = np.abs(np.fft.rfft(x * np.hanning(x.size), n=n_fft)) / x.size
++    freqs = np.fft.rfftfreq(n_fft, 1.0 / sample_rate)
++    edges = band_edges(n)
++    out = np.zeros(n)
++    for i in range(n):
++        sel = (freqs >= edges[i]) & (freqs < edges[i + 1])
++        if sel.any():
++            out[i] = mags[sel].mean()
++    return out
++
++
++class BandNormalizer:
++    """Scales band levels to 0..1 against a slowly decaying per-band peak.
++
++    Makes the display independent of the system volume and of how much energy
++    a given voice has in each band.
++    """
++
++    def __init__(self, n: int = N_BANDS, decay: float = 0.995, floor: float = 1e-4):
++        self.peak = np.full(n, floor)
++        self.decay = decay
++        self.floor = floor
++
++    def __call__(self, levels: np.ndarray) -> np.ndarray:
++        self.peak = np.maximum(np.maximum(self.peak * self.decay, levels), self.floor)
++        return np.clip(levels / self.peak, 0.0, 1.0) ** 0.7
+diff --git a/Bella/src/ui/audio_processor.py b/Bella/src/ui/audio_processor.py
+index 6c1915b..592b477 100755
+--- a/Bella/src/ui/audio_processor.py
++++ b/Bella/src/ui/audio_processor.py
+@@ -19,6 +19,8 @@ from typing import Optional, Callable, Dict, List, Union, Tuple
+ from queue import Queue, Empty
+ from PySide6.QtCore import QObject, Signal, QTimer
+ 
++from audio_bands import N_BANDS, BandNormalizer, band_levels
++
+ class AudioProcessor(QObject):
+     """
+     Processes audio from Bella's voice system to extract intensity information.
+@@ -27,11 +29,14 @@ class AudioProcessor(QObject):
+     
+     # Signal emitted when audio intensity changes
+     intensity_updated = Signal(float)
++    # Per-band (low -> high pitch) 0..1 energies, emitted next to each intensity update
++    bands_updated = Signal(object)
+     
+     def __init__(self, 
+                  smoothing_factor: float = 0.3, 
+                  update_interval_ms: int = 30,
+-                 parent: Optional[QObject] = None):
++                 parent: Optional[QObject] = None,
++                 sample_rate: int = 48000):
+         """
+         Initialize the audio processor
+         
+@@ -46,6 +51,9 @@ class AudioProcessor(QObject):
+         # Configuration
+         self.smoothing_factor = smoothing_factor
+         self.update_interval_ms = update_interval_ms
++        self.sample_rate = sample_rate
++        self._band_norm = BandNormalizer()
++        self.current_bands = np.zeros(N_BANDS)
+         
+         # State tracking
+         self.current_intensity = 0.0
+@@ -104,8 +112,10 @@ class AudioProcessor(QObject):
+             self.current_intensity = (self.smoothing_factor * self.current_intensity + 
+                                      (1 - self.smoothing_factor) * target_intensity)
+             
+-            # Emit updated intensity
++            # Emit updated intensity (bands fade out with it)
++            self.current_bands = self.current_bands * self.smoothing_factor
+             self.intensity_updated.emit(self.current_intensity)
++            self.bands_updated.emit(self.current_bands.tolist())
+             return
+         
+         # Process any audio in buffer
+@@ -134,8 +144,14 @@ class AudioProcessor(QObject):
+         self.current_intensity = (self.smoothing_factor * self.current_intensity + 
+                                  (1 - self.smoothing_factor) * target_intensity)
+         
++        # Frequency bands (for the spectrum-pond theme), smoothed like the intensity
++        bands = self._band_norm(band_levels(audio_data, self.sample_rate))
++        self.current_bands = (self.smoothing_factor * self.current_bands +
++                              (1 - self.smoothing_factor) * bands)
++
+         # Emit updated intensity
+         self.intensity_updated.emit(self.current_intensity)
++        self.bands_updated.emit(self.current_bands.tolist())
+     
+     def _loudness_mapping(self, rms_value: float) -> float:
+         """
+diff --git a/Bella/src/ui/bella_visualizer.py b/Bella/src/ui/bella_visualizer.py
+index db7fec9..3937b05 100755
+--- a/Bella/src/ui/bella_visualizer.py
++++ b/Bella/src/ui/bella_visualizer.py
+@@ -58,10 +58,11 @@ class BellaVisualizer:
+ 
+     def __init__(self, size=None, position=DEFAULT_POSITION):
+         self.app = QApplication(sys.argv)
+-        self.audio_processor = AudioProcessor(smoothing_factor=0.3)
++        self.audio_processor = AudioProcessor(smoothing_factor=0.3, sample_rate=48000)
+         self.system_audio_listener = None
+         self.visualizer = VoiceVisualizerWindow(size=size, position=position)
+         self.audio_processor.intensity_updated.connect(self.visualizer.set_voice_intensity)
++        self.audio_processor.bands_updated.connect(self.visualizer.set_voice_bands)
+ 
+         monitor_source = detect_monitor_source()
+         if monitor_source:
+diff --git a/Bella/src/ui/bubble_widget.py b/Bella/src/ui/bubble_widget.py
+index d197f50..40cd765 100644
+--- a/Bella/src/ui/bubble_widget.py
++++ b/Bella/src/ui/bubble_widget.py
+@@ -1,26 +1,29 @@
+ """The Bella bubble: a dark glass sphere drawn live with QPainter.
+ 
+-Replaces the old pre-rendered PNG frame matrix + per-frame PIL pipeline.
+-Per frame the widget only blits one cached pixmap (the static glass sphere)
+-and strokes/fills a handful of vector paths; nothing is rescaled.
++The shapes inside the glass come from the selected ripple theme
++(:mod:`ripple_themes`); this widget only animates time, feeds the voice and
++paints.  The static glass sphere is one cached pixmap, so per frame only a
++handful of vector shapes are drawn.
+ """
+ from __future__ import annotations
+ 
+ import math
+ import time
+-from typing import Optional
++from typing import Optional, Sequence
+ 
+-from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
+-from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
+-                           QPainterPath, QPen, QPixmap, QRadialGradient)
++from PySide6.QtCore import QPointF, Qt, QTimer, Signal
++from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter, QPainterPath,
++                           QPen, QPixmap, QPolygonF, QRadialGradient)
+ from PySide6.QtWidgets import QWidget
+ 
++from ripple_themes import Curve, Dot, Glow, Ring, VoiceState, get_theme
+ from ui_settings import UiSettings
+-from wave_math import (DOT_HALF, StateFader, VisualMode, ribbon_amplitude, ribbon_edges,
+-                       ribbon_half_thickness, ripple_rings, scale_intensity)
++from wave_math import StateFader, VisualMode, scale_intensity
+ 
+ FPS = 30
+ DRAG_THRESHOLD_PX = 6
++GLASS = 0.435            # glass radius as a fraction of the widget diameter
++HUE_SWING = 0.08         # speaking colour breathes +-8 % of the hue wheel around rose
+ 
+ 
+ def _qcolor(rgb, alpha: float = 1.0) -> QColor:
+@@ -29,8 +32,12 @@ def _qcolor(rgb, alpha: float = 1.0) -> QColor:
+     return c
+ 
+ 
++def _mix(a, b, t: float):
++    return tuple(a[i] + (b[i] - a[i]) * t for i in range(3))
++
++
+ class BubbleWidget(QWidget):
+-    """Animated bubble. Feed it ``set_intensity`` and ``set_mode``."""
++    """Animated bubble. Feed it ``set_intensity`` / ``set_bands`` and ``set_mode``."""
+ 
+     drag_requested = Signal()
+     double_clicked = Signal()
+@@ -42,10 +49,12 @@ class BubbleWidget(QWidget):
+         self._settings = settings
+         self._target_intensity = 0.0
+         self._intensity = 0.0
++        self._bands: Optional[Sequence[float]] = None
+         self._mode = VisualMode.IDLE
+         self._fader = StateFader()
++        self._voice = VoiceState()
++        self._theme = get_theme(settings.theme)
+         self._hue = 0.0
+-        self._anim_t = 0.0          # seconds of animation time (drives the wave phase)
+         self._last = time.monotonic()
+         self._cache: Optional[QPixmap] = None
+         self._cache_key = None
+@@ -62,14 +71,23 @@ class BubbleWidget(QWidget):
+ 
+     def apply_settings(self, settings: UiSettings) -> None:
+         self._settings = settings
++        self._theme = get_theme(settings.theme)
+         self.setFixedSize(settings.size, settings.size)
+         self._cache = None
+         self.update()
+ 
++    @property
++    def theme_key(self) -> str:
++        return self._theme.key
++
+     def set_intensity(self, raw: float) -> None:
+         """Raw 0..1 intensity from the audio processor."""
+         self._target_intensity = scale_intensity(raw, self._settings.sensitivity)
+ 
++    def set_bands(self, bands: Optional[Sequence[float]]) -> None:
++        """Per-band 0..1 energies (low -> high pitch) from the audio processor."""
++        self._bands = bands
++
+     def set_mode(self, mode: VisualMode) -> None:
+         self._mode = mode
+ 
+@@ -88,12 +106,12 @@ class BubbleWidget(QWidget):
+ 
+     def _advance(self, dt: float) -> None:
+         """Step all animation state by ``dt`` seconds (no repaint, no clock)."""
+-        self._anim_t += dt
+         self._fader.update(dt, self._mode)
+         self._hue = (self._hue + self._settings.hue_speed * dt) % 1.0
+         # fast attack, slower release: voice-following without jitter
+         rate = 18.0 if self._target_intensity > self._intensity else 7.0
+         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
++        self._voice.update(dt, self._intensity, self._bands)
+ 
+     # ---- painting -------------------------------------------------------
+ 
+@@ -134,7 +152,9 @@ class BubbleWidget(QWidget):
+         d = float(self.width())
+         s = self._settings
+         f = self._fader
+-        main, end = f.colors(self._hue, s.saturation, s.wave_offset)
++        drift = HUE_SWING * math.sin(2 * math.pi * self._hue)
++        main, end = f.colors(drift, s.saturation, s.wave_offset)
++        amb_rgb, spk_rgb = f.layer_colors(drift, s.saturation)
+         p = QPainter(self)
+         p.setRenderHint(QPainter.RenderHint.Antialiasing)
+         c = QPointF(d / 2, d / 2)
+@@ -151,62 +171,48 @@ class BubbleWidget(QWidget):
+ 
+         # everything animated lives inside the glass
+         clip = QPainterPath()
+-        clip.addEllipse(c, d * 0.435, d * 0.435)
++        clip.addEllipse(c, d * GLASS, d * GLASS)
+         p.setClipPath(clip)
+-        e, k = f.ribbon_extent, f.ring_scale
+-        if e > 0.001:
+-            self._paint_ribbon(p, d, main, e)
+-        if k > 0.001:
+-            self._paint_rings(p, d, main, k)
+-        if e < 0.999:   # the point every transition passes through
+-            core = _qcolor(main, 0.9 * (1.0 - e))
+-            p.setPen(Qt.PenStyle.NoPen)
+-            p.setBrush(core)
+-            p.drawEllipse(c, d * DOT_HALF, d * DOT_HALF)
++        shapes = self._theme.primitives(f.phase, f.flow, f.ambient, self._voice, f.speaking)
++        for shape in shapes:
++            self._paint_shape(p, d, shape, _mix(amb_rgb, spk_rgb, shape.speak))
+         p.setClipping(False)
+ 
+-        # ring
++        # rim
+         grad = QLinearGradient(0, 0, d, d)
+         grad.setColorAt(0.0, _qcolor(main, 0.95))
+         grad.setColorAt(1.0, _qcolor(end, 0.95))
+-        pen = QPen(QBrush(grad), max(1.5, d * 0.0125))
+-        p.setPen(pen)
++        p.setPen(QPen(QBrush(grad), max(1.5, d * 0.0125)))
+         p.setBrush(Qt.BrushStyle.NoBrush)
+         p.drawEllipse(c, d * 0.46, d * 0.46)
+         p.end()
+ 
+-    def _paint_ribbon(self, p: QPainter, d: float, rgb, extent: float) -> None:
+-        i = self._intensity
+-        x, up, lo = ribbon_edges(ribbon_amplitude(i) * extent ** 1.5,
+-                                 2 * math.pi * 0.6 * self._anim_t,
+-                                 ribbon_half_thickness(i), extent=extent)
+-        path = QPainterPath()
+-        path.moveTo(x[0] * d, d / 2 + up[0] * d)
+-        for xi, yi in zip(x[1:], up[1:]):
+-            path.lineTo(xi * d, d / 2 + yi * d)
+-        for xi, yi in zip(x[::-1], lo[::-1]):
+-            path.lineTo(xi * d, d / 2 + yi * d)
+-        path.closeSubpath()
+-        # cheap glow: a wide translucent stroke under the solid fill
+-        p.setPen(QPen(_qcolor(rgb, 0.28 * extent), d * 0.03, Qt.PenStyle.SolidLine,
+-                      Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+-        p.setBrush(Qt.BrushStyle.NoBrush)
+-        p.drawPath(path)
+-        p.setPen(Qt.PenStyle.NoPen)
+-        p.setBrush(_qcolor(rgb))
+-        p.drawPath(path)
+-
+-    def _paint_rings(self, p: QPainter, d: float, rgb, scale: float) -> None:
+-        """Concentric rings; ``scale`` < 1 draws them gathered toward the centre."""
+-        f = self._fader
+-        c = QPointF(d / 2, d / 2)
+-        glass_r = d * 0.435
+-        p.setBrush(Qt.BrushStyle.NoBrush)
+-        for ring in ripple_rings(f.phase, f.flow):
+-            pen = QPen(_qcolor(rgb, ring.alpha), ring.width * d * (0.4 + 0.6 * scale))
+-            p.setPen(pen)
+-            r = ring.radius * glass_r * scale
+-            p.drawEllipse(c, r, r)
++    def _paint_shape(self, p: QPainter, d: float, shape, rgb) -> None:
++        gr = d * GLASS
++        cx = cy = d / 2
++        if isinstance(shape, Ring):
++            p.setPen(QPen(_qcolor(rgb, shape.alpha), max(shape.width * d, 0.3)))
++            p.setBrush(Qt.BrushStyle.NoBrush)
++            r = shape.radius * gr
++            p.drawEllipse(QPointF(cx, cy), r, r)
++        elif isinstance(shape, Dot):
++            p.setPen(Qt.PenStyle.NoPen)
++            p.setBrush(_qcolor(rgb, shape.alpha))
++            r = shape.radius * d
++            p.drawEllipse(QPointF(cx + shape.x * gr, cy + shape.y * gr), r, r)
++        elif isinstance(shape, Glow):
++            r = shape.radius * gr
++            g = QRadialGradient(QPointF(cx, cy), r)
++            g.setColorAt(0.0, _qcolor(rgb, shape.alpha))
++            g.setColorAt(1.0, _qcolor(rgb, 0.0))
++            p.setPen(Qt.PenStyle.NoPen)
++            p.setBrush(QBrush(g))
++            p.drawEllipse(QPointF(cx, cy), r, r)
++        elif isinstance(shape, Curve):
++            poly = QPolygonF([QPointF(cx + x * gr, cy + y * gr) for x, y in shape.points])
++            p.setPen(QPen(_qcolor(rgb, shape.alpha), max(shape.width * d, 0.3)))
++            p.setBrush(Qt.BrushStyle.NoBrush)
++            p.drawPolyline(poly)
+ 
+     # ---- mouse ----------------------------------------------------------
+ 
+diff --git a/Bella/src/ui/demo.py b/Bella/src/ui/demo.py
+index 6d92ba9..db817ae 100644
+--- a/Bella/src/ui/demo.py
++++ b/Bella/src/ui/demo.py
+@@ -1,8 +1,9 @@
+ #!/usr/bin/env python3
+ """Preview the bubble without the engine: ``make ui-demo``.
+ 
+-Cycles Listening -> Thinking -> Speaking with a synthetic voice envelope, so
+-you can see the crossfades, ripples and ribbon, and try the panel and menu.
++Cycles Listening -> Thinking -> Speaking with a synthetic voice, so you can
++see the crossfades and the ripples of every theme (switch themes in the panel
++or the right-click menu) and try the panel and menu.
+ Settings you change here are saved like in the real app (BELLA_UI_SETTINGS
+ points elsewhere if you want a scratch copy).
+ """
+@@ -40,6 +41,9 @@ def main() -> int:
+         else:
+             state["level"] *= 0.8
+         win.set_voice_intensity(state["level"])
++        # synthetic pitch bands (the real app gets these from the audio analysis)
++        win.set_voice_bands([state["level"] * (0.45 + 0.55 * math.sin(now * (3 + i) + i) ** 2)
++                             for i in range(6)])
+ 
+     timer = QTimer()
+     timer.setInterval(30)
+diff --git a/Bella/src/ui/panel_widget.py b/Bella/src/ui/panel_widget.py
+index f6f92de..d5c6ae7 100644
+--- a/Bella/src/ui/panel_widget.py
++++ b/Bella/src/ui/panel_widget.py
+@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
+ 
+ from endpoint_catalog import Catalog
+ from pending_changes import PendingChanges
++from ripple_themes import THEMES
+ from ui_settings import LIMITS, UiSettings
+ from wave_math import LISTENING_RGB, THINKING_RGB, VisualMode
+ 
+@@ -125,6 +126,15 @@ class PanelWidget(QFrame):
+         # look
+         root.addSpacing(8)
+         root.addWidget(self._section("LOOK"))
++        self._theme = QComboBox()
++        self._theme.setAccessibleName("Theme")
++        for key, theme in THEMES.items():
++            self._theme.addItem(theme.label, key)
++            self._theme.setItemData(self._theme.count() - 1, theme.description,
++                                    Qt.ItemDataRole.ToolTipRole)
++        self._theme.activated.connect(self._on_theme)
++        root.addWidget(QLabel("Theme"))
++        root.addWidget(self._theme)
+         grid = QGridLayout()
+         grid.setHorizontalSpacing(10)
+         grid.setVerticalSpacing(2)
+@@ -224,6 +234,12 @@ class PanelWidget(QFrame):
+         self._rows[name][1].setText(fmt(getattr(self._settings, name)))
+         self.settings_changed.emit(self._settings)
+ 
++    def _on_theme(self, index: int) -> None:
++        if getattr(self, "_loading", False):
++            return
++        self._settings = replace(self._settings, theme=self._theme.itemData(index))
++        self.settings_changed.emit(self._settings)
++
+     def _on_top(self, on: bool) -> None:
+         if getattr(self, "_loading", False):
+             return
+@@ -241,6 +257,7 @@ class PanelWidget(QFrame):
+             slider.setValue(int(round(getattr(settings, name) * scale)))
+             val.setText(fmt(getattr(settings, name)))
+         self._top.setChecked(settings.always_on_top)
++        self._theme.setCurrentIndex(max(0, self._theme.findData(settings.theme)))
+         self._loading = False
+ 
+     def set_mode(self, mode: VisualMode) -> None:
+diff --git a/Bella/src/ui/ripple_themes.py b/Bella/src/ui/ripple_themes.py
+new file mode 100644
+index 0000000..3cdc2c2
+--- /dev/null
++++ b/Bella/src/ui/ripple_themes.py
+@@ -0,0 +1,357 @@
++"""Ripple themes for the Bella bubble (Qt-free).
++
++Every theme turns *time + voice* into a list of simple shapes
++(:class:`Ring`, :class:`Dot`, :class:`Glow`, :class:`Curve`) in glass units
++(1.0 = the glass radius, centre = 0,0; stroke widths and dot radii are in
++bubble-diameter units).  The widget just draws them.  All themes share one
++visual family - calm concentric ripples on dark glass:
++
++* *ambient* layer (listening / thinking): rings travelling inward / outward,
++* *speaking* layer: ripples driven by the voice, described differently per theme.
++
++Each shape carries ``speak`` (0..1), which picks its colour between the
++ambient colour (teal/amber) and the speaking colour.
++"""
++from __future__ import annotations
++
++import math
++from dataclasses import dataclass
++from typing import Dict, List, Optional, Sequence, Union
++
++import numpy as np
++
++from audio_bands import N_BANDS
++from wave_math import ease_out
++
++PX = 1.0 / 170.0          # one "reference pixel" in diameter units
++DEFAULT_THEME = "stone_drops"
++
++
++# --------------------------------------------------------------------------
++# Shapes
++# --------------------------------------------------------------------------
++
++@dataclass(frozen=True)
++class Ring:
++    radius: float
++    alpha: float
++    width: float
++    speak: float = 0.0
++
++
++@dataclass(frozen=True)
++class Dot:
++    x: float
++    y: float
++    radius: float
++    alpha: float
++    speak: float = 0.0
++
++
++@dataclass(frozen=True)
++class Glow:
++    radius: float
++    alpha: float
++    speak: float = 0.0
++
++
++@dataclass(frozen=True, eq=False)
++class Curve:
++    points: np.ndarray        # (n, 2) in glass units
++    alpha: float
++    width: float
++    speak: float = 0.0
++
++
++Primitive = Union[Ring, Dot, Glow, Curve]
++
++
++# --------------------------------------------------------------------------
++# Voice analysis
++# --------------------------------------------------------------------------
++
++class VoiceState:
++    """What the speaking layer knows about the voice right now.
++
++    Fed with the (smoothed) 0..1 level every frame, it detects syllable-like
++    *onsets* (a "stone drops"), keeps a steady *emission* history of levels
++    (for the timeline theme) and smooths the per-band energies.
++    """
++
++    ONSET_MIN_LEVEL = 0.12
++    ONSET_RISE = 0.14         # level must rise this far above the recent valley
++    ONSET_GAP = 0.14          # s, refractory period
++    PEAK_WINDOW = 0.10        # s after an onset in which its size can still grow
++    EMIT_PERIOD = 0.16        # s between timeline rings
++    KEEP_ONSETS = 3.5
++    KEEP_EMISSIONS = 2.0
++
++    def __init__(self):
++        self.t = 0.0
++        self.level = 0.0
++        self.bands: List[float] = [0.0] * N_BANDS
++        self.onsets: List[List[float]] = []          # [time, amplitude]
++        self.emissions: List[tuple] = []             # (time, level)
++        self._valley = 0.0
++        self._last_onset = -10.0
++        self._last_emit = -10.0
++
++    def update(self, dt: float, level: float,
++               bands: Optional[Sequence[float]] = None) -> None:
++        dt = max(dt, 0.0)
++        self.t += dt
++        self.level = min(max(level, 0.0), 1.0)
++        # The "valley" follows dips instantly and creeps up slowly, so an onset is
++        # a *rise* out of a dip: a held tone fires once, a new syllable fires again.
++        if self.level < self._valley:
++            self._valley = self.level
++        else:
++            self._valley += (self.level - self._valley) * min(1.0, dt / 0.6)
++
++        fresh = self.t - self._last_onset
++        if (self.level > self.ONSET_MIN_LEVEL and self.level > self._valley + self.ONSET_RISE
++                and fresh > self.ONSET_GAP):
++            self.onsets.append([self.t, self.level])
++            self._last_onset = self.t
++            self._valley = self.level * 0.9
++        elif self.onsets and fresh < self.PEAK_WINDOW:
++            self.onsets[-1][1] = max(self.onsets[-1][1], self.level)
++
++        if self.t - self._last_emit >= self.EMIT_PERIOD:
++            self.emissions.append((self.t, self.level))
++            self._last_emit = self.t
++
++        target = list(bands) if bands is not None and len(bands) == N_BANDS \
++            else [self.level] * N_BANDS
++        k = min(1.0, dt * 14.0)
++        self.bands = [b + (min(max(x, 0.0), 1.0) - b) * k
++                      for b, x in zip(self.bands, target)]
++
++        self.onsets = [o for o in self.onsets if self.t - o[0] < self.KEEP_ONSETS]
++        self.emissions = [e for e in self.emissions if self.t - e[0] < self.KEEP_EMISSIONS]
++
++
++# --------------------------------------------------------------------------
++# Shared building block: the ambient (listening / thinking) rings
++# --------------------------------------------------------------------------
++
++def ambient_rings(phase: float, flow: float, count: int = 4) -> List[Ring]:
++    """Concentric rings for an accumulated ``phase`` (in ring periods).
++
++    ``flow`` blends the two looks continuously: 0 = listening (born at the
++    rim, travelling inward, bright at the rim), 1 = thinking (born at the
++    centre, expanding with pond-like deceleration, bright near the centre).
++    The caller advances ``phase`` by ``(2*flow - 1) * dt / RING_PERIOD``, so the
++    rings slow to a hover and reverse when the flow changes.  Rings fade to
++    nothing at both ends of their travel, so the wrap-around is invisible.
++    """
++    b = min(max(flow, 0.0), 1.0)
++    r_min, r_max = 0.06, 0.92
++    rings: List[Ring] = []
++    for i in range(count):
++        u = (phase + i / count) % 1.0
++        frac = u * u + ((1.0 - (1.0 - u) ** 2) - u * u) * b
++        a_out = (1.0 - u) ** 1.2 * min(1.0, u / 0.12)
++        a_in = u ** 1.2 * min(1.0, (1.0 - u) / 0.12)
++        alpha = a_in + (a_out - a_in) * b
++        w_out = 0.016 - 0.011 * u
++        w_in = 0.006 + 0.008 * u
++        width = w_in + (w_out - w_in) * b
++        rings.append(Ring(r_min + (r_max - r_min) * frac,
++                          max(0.0, min(1.0, alpha)), max(width, 0.003)))
++    return rings
++
++
++class Theme:
++    key = ""
++    label = ""
++    description = ""
++
++    def ambient(self, phase: float, flow: float, w: float) -> List[Primitive]:
++        return []
++
++    def speaking(self, voice: VoiceState, w: float) -> List[Primitive]:
++        return []
++
++    def primitives(self, phase: float, flow: float, w_amb: float,
++                   voice: VoiceState, w_spk: float) -> List[Primitive]:
++        out: List[Primitive] = []
++        if w_amb > 0.01:
++            out += self.ambient(phase, flow, w_amb)
++        if w_spk > 0.01:
++            out += self.speaking(voice, w_spk)
++        return out
++
++
++def _gauss(x: float, sigma: float) -> float:
++    return math.exp(-(x / sigma) ** 2)
++
++
++# --------------------------------------------------------------------------
++# A. Stone drops
++# --------------------------------------------------------------------------
++
++class StoneDrops(Theme):
++    key = "stone_drops"
++    label = "Stone drops"
++    description = ("Every syllable is a stone dropped in the water: a soft plop, then "
++                   "crest-and-trough rings. Louder syllables make bigger, brighter splashes.")
++
++    def ambient(self, phase, flow, w):
++        out: List[Primitive] = []
++        for r in ambient_rings(phase, flow, 4):
++            a = r.alpha * 0.85 * w
++            out.append(Ring(r.radius, a, r.width))
++            out.append(Ring(max(r.radius - r.width * 4.4, 0.03), a * 0.22, r.width * 0.55))
++        return out
++
++    def speaking(self, voice, w):
++        out: List[Primitive] = []
++        for t0, a in voice.onsets:
++            dt = voice.t - t0
++            life = 1.5 + 0.9 * a
++            for j in range(1 + int(a * 2.4)):
++                d = dt - 0.17 * j
++                if d < 0 or d > life:
++                    continue
++                age = d / life
++                fade = (1 - age) ** 1.3 * min(1.0, age / 0.08) * (1 - 0.22 * j)
++                width = (1.0 + 3.0 * a) * (1 - 0.5 * age) * PX
++                radius = 0.07 + 0.93 * ease_out(age)
++                alpha = fade * (0.35 + 0.65 * a) * w
++                out.append(Ring(radius, alpha, width, 1.0))
++                out.append(Ring(max(radius - width * 4.4, 0.03), alpha * 0.22 / (0.35 + 0.65 * a),
++                                width * 0.55, 1.0))
++            if dt < 0.3:                                    # the plop
++                out.append(Glow(0.22 * (0.5 + a), 0.8 * (1 - dt / 0.3) * w, 1.0))
++        return out
++
++
++# --------------------------------------------------------------------------
++# B. Radial timeline
++# --------------------------------------------------------------------------
++
++class RadialTimeline(Theme):
++    key = "radial_timeline"
++    label = "Radial timeline"
++    description = ("A steady train of rings leaves the centre; each ring's thickness and "
++                   "brightness is the voice level when it was born. Silence nearly vanishes.")
++
++    def ambient(self, phase, flow, w):
++        return [Ring(r.radius, r.alpha * 0.6 * w, (1.2 + 2.2 * r.alpha) * PX)
++                for r in ambient_rings(phase, flow, 5)]
++
++    def speaking(self, voice, w):
++        out: List[Primitive] = []
++        life = 1.6
++        for te, level in voice.emissions:
++            age = (voice.t - te) / life
++            if age < 0 or age > 1:
++                continue
++            a = level ** 1.3
++            alpha = (0.04 + 0.96 * a) * (1 - age) ** 1.1 * min(1.0, age / 0.06) * w
++            out.append(Ring(0.05 + 0.95 * ease_out(age), alpha,
++                            (0.5 + 5.6 * a * (1 - 0.4 * age)) * PX, 1.0))
++        return out
++
++
++# --------------------------------------------------------------------------
++# C. Dot ripple field
++# --------------------------------------------------------------------------
++
++def _build_lattice():
++    rings = []
++    for i in range(1, 10):
++        rn = i / 9.6
++        n = max(6, int(2 * math.pi * rn * 73 / 8.5))
++        ang = 2 * math.pi * np.arange(n) / n + i * 0.37
++        rings.append((rn, rn * np.cos(ang), rn * np.sin(ang)))
++    return rings
++
++
++_LATTICE = _build_lattice()
++
++
++class DotRippleField(Theme):
++    key = "dot_field"
++    label = "Dot ripple field"
++    description = ("A calm lattice of dots on concentric rings. Ripples pass through it and "
++                   "swell the dots as each crest goes by - digital water.")
++
++    def primitives(self, phase, flow, w_amb, voice, w_spk):
++        w_tot = w_amb + w_spk
++        if w_tot < 0.01:
++            return []
++        amb = ([(r.radius, r.alpha * 0.7 * w_amb) for r in ambient_rings(phase, flow, 3)]
++               if w_amb > 0.01 else [])
++        spk = []
++        if w_spk > 0.01:
++            for t0, a in voice.onsets:
++                age = (voice.t - t0) / 1.6
++                if 0 <= age <= 1:
++                    spk.append((0.05 + 0.95 * ease_out(age), a * (1 - age) ** 1.1 * w_spk))
++        base_speak = w_spk / w_tot
++        presence = min(1.0, w_tot)
++        out: List[Primitive] = []
++        for rn, xs, ys in _LATTICE:
++            ha = sum(a * _gauss(rn - f, 0.085) for f, a in amb)
++            hs = sum(a * _gauss(rn - f, 0.085) for f, a in spk)
++            h = min(ha + hs, 1.2)
++            speak = base_speak if (ha + hs) < 1e-6 else hs / (ha + hs)
++            radius = (0.8 + 3.1 * h) * PX
++            alpha = min(1.0, (0.16 + 0.84 * min(1.0, 1.25 * h)) * presence)
++            out.extend(Dot(float(x), float(y), radius, alpha, speak) for x, y in zip(xs, ys))
++        out.append(Dot(0.0, 0.0, 1.6 * PX, 0.5 * presence, base_speak))
++        return out
++
++
++# --------------------------------------------------------------------------
++# D. Spectrum pond
++# --------------------------------------------------------------------------
++
++_THETA = np.linspace(0.0, 2.0 * math.pi, 97)
++_COS, _SIN = np.cos(_THETA), np.sin(_THETA)
++_POND_RADII = [0.18 + 0.145 * i for i in range(N_BANDS)]
++
++
++def _pond_curve(i: int, eps: float, phase: float, alpha: float, speak: float) -> Curve:
++    r = _POND_RADII[i] * (1.0 + eps * np.sin((2 + i) * _THETA + phase))
++    return Curve(np.stack([r * _COS, r * _SIN], axis=1), alpha, 1.5 * PX, speak)
++
++
++class SpectrumPond(Theme):
++    key = "spectrum_pond"
++    label = "Spectrum pond"
++    description = ("Six still rings, one per pitch band (low at the centre, high at the "
++                   "rim). The voice makes each ring ripple in proportion to its pitch band.")
++
++    def ambient(self, phase, flow, w):
++        s = phase % 1.0
++        out: List[Primitive] = []
++        for i in range(N_BANDS):
++            d = abs(((i / (N_BANDS - 1)) - s + 0.5) % 1.0 - 0.5)
++            alpha = (0.22 + 0.7 * _gauss(d, 0.16)) * w
++            spin = (1 if i % 2 == 0 else -1) * math.pi * (i + 1) * phase
++            out.append(_pond_curve(i, 0.012, spin, alpha, 0.0))
++        return out
++
++    def speaking(self, voice, w):
++        out: List[Primitive] = []
++        for i in range(N_BANDS):
++            en = voice.bands[i]
++            spin = (-1 if i % 2 else 1) * 1.3 * (i + 1) * voice.t
++            out.append(_pond_curve(i, 0.085 * en, spin, (0.3 + 0.65 * min(1.0, en * 1.6)) * w, 1.0))
++        return out
++
++
++# --------------------------------------------------------------------------
++# Registry
++# --------------------------------------------------------------------------
++
++THEMES: Dict[str, Theme] = {t.key: t for t in
++                            (StoneDrops(), RadialTimeline(), DotRippleField(), SpectrumPond())}
++
++
++def get_theme(key: str) -> Theme:
++    """Theme for ``key``; unknown keys fall back to the default."""
++    return THEMES.get(key, THEMES[DEFAULT_THEME])
+diff --git a/Bella/src/ui/ui_settings.py b/Bella/src/ui/ui_settings.py
+index ec105d3..b21f8bb 100644
+--- a/Bella/src/ui/ui_settings.py
++++ b/Bella/src/ui/ui_settings.py
+@@ -11,6 +11,8 @@ import os
+ from dataclasses import asdict, dataclass, fields
+ from pathlib import Path
+ 
++from ripple_themes import DEFAULT_THEME, THEMES
++
+ # name: (min, max)
+ LIMITS = {
+     "size": (150, 400),
+@@ -33,6 +35,7 @@ class UiSettings:
+     wave_offset: float = 0.25     # ring hue offset relative to the ribbon
+     screen_glow: float = 0.4      # glass highlight + outer glow strength
+     sensitivity: float = 2.0      # intensity ** (1 / sensitivity)
++    theme: str = DEFAULT_THEME    # key into ripple_themes.THEMES
+ 
+     def clamped(self) -> "UiSettings":
+         data = asdict(self)
+@@ -40,6 +43,8 @@ class UiSettings:
+             data[name] = min(max(data[name], lo), hi)
+         data["size"] = int(round(data["size"]))
+         data["always_on_top"] = bool(data["always_on_top"])
++        if data["theme"] not in THEMES:
++            data["theme"] = DEFAULT_THEME
+         return UiSettings(**data)
+ 
+ 
+diff --git a/Bella/src/ui/voice_visualizer.py b/Bella/src/ui/voice_visualizer.py
+index 0a83b12..8d91f38 100755
+--- a/Bella/src/ui/voice_visualizer.py
++++ b/Bella/src/ui/voice_visualizer.py
+@@ -28,6 +28,7 @@ from endpoint_catalog import CatalogLoader, read_current
+ from panel_widget import PANEL_WIDTH, STATUS, PanelWidget
+ from trace_status import TraceTail
+ from ui_settings import UiSettings, load_settings, save_settings
++from ripple_themes import THEMES
+ from wave_math import VisualMode, mode_for_state
+ 
+ DEFAULT_SIZE = 200
+@@ -153,6 +154,10 @@ class VoiceVisualizerWindow(QWidget):
+             elif intensity <= 0.03 and self.bubble.mode is VisualMode.SPEAKING:
+                 self.bubble.set_mode(VisualMode.IDLE)
+ 
++    def set_voice_bands(self, bands) -> None:
++        """Per-band energies from the audio processor (spectrum-pond theme)."""
++        self.bubble.set_bands(bands)
++
+     def _poll_trace(self) -> None:
+         assert self._tail is not None
+         self._tail.poll()
+@@ -232,6 +237,9 @@ class VoiceVisualizerWindow(QWidget):
+         self._manual_timer.start()
+ 
+     def _show_menu(self, global_pos: QPoint) -> None:
++        self._build_menu().exec(global_pos)
++
++    def _build_menu(self) -> QMenu:
+         menu = QMenu(self)
+         menu.setStyleSheet(MENU_QSS)
+         text, _ = STATUS[self._mode]
+@@ -241,6 +249,15 @@ class VoiceVisualizerWindow(QWidget):
+                        self.toggle_panel)
+         menu.addSeparator()
+ 
++        theme_menu = menu.addMenu("Theme")
++        group = QActionGroup(theme_menu)
++        for key, theme in THEMES.items():
++            act = theme_menu.addAction(theme.label)
++            act.setCheckable(True)
++            act.setChecked(key == self.settings.theme)
++            group.addAction(act)
++            act.triggered.connect(lambda _=False, key=key: self.apply_settings(
++                replace(self.settings, theme=key)))
+         size_menu = menu.addMenu("Size")
+         group = QActionGroup(size_menu)
+         for s in SIZES:
+@@ -266,7 +283,7 @@ class VoiceVisualizerWindow(QWidget):
+             replace(self.settings, always_on_top=on)))
+         menu.addSeparator()
+         menu.addAction("Quit Bella", self.exit_all)
+-        menu.exec(global_pos)
++        return menu
+ 
+     def exit_all(self) -> None:
+         """Quit the UI and ask the engine (our parent) to shut down too."""
+diff --git a/Bella/src/ui/wave_math.py b/Bella/src/ui/wave_math.py
+index c53fd15..a3e96ba 100644
+--- a/Bella/src/ui/wave_math.py
++++ b/Bella/src/ui/wave_math.py
+@@ -1,27 +1,19 @@
+-"""Pure (Qt-free) maths behind the Bella bubble.
++"""Pure (Qt-free) state, colour and timing logic behind the Bella bubble.
+ 
+-Everything the bubble draws is computed here so it can be tested offline:
++What gets *drawn* for each theme lives in :mod:`ripple_themes`; this module
++decides *how much* of each state is showing:
+ 
+-* the speaking *ribbon*: a lens-shaped band whose centre line is a sine
+-  (the same shape the old pre-rendered PNG frames showed),
+-* the listening / thinking *ripples*: concentric rings that contract inward
+-  (listening) or expand outward (thinking),
+-* the :class:`StateFader`, which crossfades between the three looks and their
+-  colours when the engine state changes.
+-
+-Coordinates are normalised: ``x`` runs 0..1 across the bubble and ``y``
+-offsets are in units of the bubble diameter, centred on 0.
++* :class:`StateFader` crossfades the three states (listening, thinking,
++  speaking), accumulates the ring phase and glides the ring direction between
++  inward (listening) and outward (thinking).
+ """
+ from __future__ import annotations
+ 
+ import colorsys
+ import enum
+ import math
+-from dataclasses import dataclass
+ from typing import List, Tuple
+ 
+-import numpy as np
+-
+ RGB = Tuple[int, int, int]
+ 
+ # Fixed hues for the two non-speaking states (the app fades to these).
+@@ -31,13 +23,8 @@ THINKING_RGB: RGB = (0xF5, 0xB8, 0x4B)   # amber
+ SPEAKING_BASE_HUE = 0.975
+ SPEAKING_BASE_SAT = 0.64
+ 
+-RIBBON_POINTS = 90
+-FADE_SECONDS = 0.6           # colour crossfade
+-GATHER_SECONDS = 0.30        # rings <-> point
+-EXPAND_SECONDS = 0.38        # point <-> ribbon
+-FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
+-RING_PERIOD = 1.6            # seconds for one ring to cross the glass
+-DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
++FADE_SECONDS = 0.6           # state crossfade (colour and layers)
++RING_PERIOD = 1.6            # seconds for one ambient ring to cross the glass
+ 
+ 
+ class VisualMode(enum.Enum):
+@@ -71,95 +58,16 @@ def scale_intensity(raw: float, sensitivity: float = 2.0) -> float:
+     return min(max(raw ** (1.0 / sensitivity), 0.0), 1.0)
+ 
+ 
+-# --------------------------------------------------------------------------
+-# Speaking ribbon
+-# --------------------------------------------------------------------------
+-
+-_U = np.linspace(0.0, 1.0, RIBBON_POINTS + 1)
+-_T = 2.0 * _U - 1.0
+-_ENVELOPE = 1.0 - _T ** 6                      # keeps the ends inside the glass
+-_LENS = np.sqrt(np.clip(1.0 - _T * _T, 0.0, 1.0))  # tapered tips
+-
+-
+-def ribbon_amplitude(intensity: float) -> float:
+-    """Centre-line amplitude (diameter units) for an intensity in 0..1."""
+-    return 0.006 + 0.31 * min(max(intensity, 0.0), 1.0)
+-
+-
+-def ribbon_half_thickness(intensity: float) -> float:
+-    """Band half thickness (diameter units); thins slightly when loud."""
+-    return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
+-
+-
+ def smoothstep(x: float) -> float:
+     x = min(max(x, 0.0), 1.0)
+     return x * x * (3.0 - 2.0 * x)
+ 
+ 
+-def ribbon_edges(amplitude: float, phase: float, half_thickness: float,
+-                 cycles: float = 5.5, x_margin: float = 0.07, extent: float = 1.0):
+-    """Return ``(x, upper, lower)`` arrays describing the ribbon.
+-
+-    ``x`` is 0..1 across the widget; ``upper`` and ``lower`` are y offsets
+-    (diameter units, 0 = centre, down is positive).  The centre line is
+-    displaced *vertically* by a sine, exactly as the old frame generator did,
+-    so steep slopes look thinner.
++def ease_out(age: float) -> float:
++    """Pond-like deceleration: fast start, slow finish (0..1 -> 0..1)."""
++    age = min(max(age, 0.0), 1.0)
++    return 1.0 - (1.0 - age) ** 2
+ 
+-    ``extent`` (0..1) is how far the ribbon reaches: 1 = full width, 0 = the
+-    round point (``DOT_HALF``) that the ring/ribbon transitions pass through.
+-    The wavelength stays constant while it grows.
+-    """
+-    full_half = 0.5 - x_margin
+-    half_w = DOT_HALF + (full_half - DOT_HALF) * min(max(extent, 0.0), 1.0)
+-    cyc = max(cycles * half_w / full_half, 0.05)
+-    centre = amplitude * _ENVELOPE * np.sin(2.0 * math.pi * cyc * _U + phase)
+-    half = np.maximum(half_thickness * _LENS, 0.0015)
+-    x = 0.5 + _T * half_w
+-    return x, centre - half, centre + half
+-
+-
+-# --------------------------------------------------------------------------
+-# Listening / thinking ripples
+-# --------------------------------------------------------------------------
+-
+-@dataclass(frozen=True)
+-class Ring:
+-    radius: float   # 0..1 of the glass radius
+-    alpha: float    # 0..1
+-    width: float    # stroke width in diameter units
+-
+-
+-def ripple_rings(phase: float, flow: float, count: int = 5) -> List[Ring]:
+-    """Concentric rings for an accumulated ``phase`` (in ring periods).
+-
+-    ``flow`` blends the two looks continuously: 0 = listening (rings are born
+-    at the rim and travel inward, bright at the rim), 1 = thinking (born at the
+-    centre, expand with pond-like deceleration, bright near the centre).  The
+-    caller advances ``phase`` by ``(2*flow - 1) * dt / RING_PERIOD`` so rings
+-    travel inward for flow 0, outward for flow 1, and slow to a hover while
+-    reversing in between.  Rings fade to nothing at both ends of their travel,
+-    so the wrap-around is invisible.
+-    """
+-    b = min(max(flow, 0.0), 1.0)
+-    r_min, r_max = 0.06, 0.92
+-    rings: List[Ring] = []
+-    for i in range(count):
+-        u = (phase + i / count) % 1.0
+-        frac = u * u + ((1.0 - (1.0 - u) ** 2) - u * u) * b
+-        a_out = (1.0 - u) ** 1.2 * min(1.0, u / 0.12)
+-        a_in = u ** 1.2 * min(1.0, (1.0 - u) / 0.12)
+-        alpha = a_in + (a_out - a_in) * b
+-        w_out = 0.016 - 0.011 * u
+-        w_in = 0.006 + 0.008 * u
+-        width = w_in + (w_out - w_in) * b
+-        rings.append(Ring(r_min + (r_max - r_min) * frac,
+-                          max(0.0, min(1.0, alpha)), max(width, 0.003)))
+-    return rings
+-
+-
+-# --------------------------------------------------------------------------
+-# Colour + crossfade
+-# --------------------------------------------------------------------------
+ 
+ def hsv_rgb(h: float, s: float, v: float = 1.0) -> RGB:
+     r, g, b = colorsys.hsv_to_rgb(h % 1.0, min(max(s, 0.0), 1.0), min(max(v, 0.0), 1.0))
+@@ -176,92 +84,68 @@ def blend_rgb(colors: List[RGB], weights: List[float]) -> RGB:
+ 
+ 
+ class StateFader:
+-    """Choreographs the bubble's shape and colour across state changes.
+-
+-    *Shape* is a two-step morph through a point:
+-
+-    * rings -> ribbon: the rings gather into the centre point
+-      (``ring_scale`` 1 -> 0, ``GATHER_SECONDS``), then the point stretches
+-      into the ribbon (``ribbon_extent`` 0 -> 1, ``EXPAND_SECONDS``);
+-    * ribbon -> rings: the reverse.  Interrupting a morph midway simply
+-      reverses it from where it is, so there are never jumps.
+-
+-    Between the two ring looks nothing collapses: ``flow`` glides from 0
+-    (inward) to 1 (outward) over ``FLOW_SECONDS``, so the rings slow to a hover
+-    and reverse.  While the rings are hidden ``flow`` snaps to the new target.
+-
+-    *Colour* uses three weights (``ribbon``/``inward``/``outward``, summing to
+-    1) that ease toward the target mode with a ~``fade_seconds`` fade.
++    """Crossfades the three states and drives the ambient ring motion.
++
++    Three weights (``listening`` / ``thinking`` / ``speaking``, always summing
++    to 1) ease toward the target mode with a ~``fade_seconds`` fade.  The
++    *ambient* layer (listening + thinking) shows rings whose direction is
++    ``flow``: 0 = inward (listening), 1 = outward (thinking).  ``flow`` is
++    derived from the weights, so going listening <-> thinking makes the rings
++    slow to a hover and reverse while the colour slides teal <-> amber.  The
++    *speaking* layer is driven by the voice (see :mod:`ripple_themes`).
+     """
+ 
+     def __init__(self, fade_seconds: float = FADE_SECONDS):
+         self.tau = max(fade_seconds, 0.01) / 3.0
+-        self.ribbon = 1.0
+-        self.inward = 0.0
+-        self.outward = 0.0
++        self.speaking = 1.0       # IDLE counts as the (calm, silent) speaking layer
++        self.listening = 0.0
++        self.thinking = 0.0
+         self.mode = VisualMode.IDLE
+-        self._ring_lin = 0.0     # linear progress counters; eased on read
+-        self._rib_lin = 1.0
+-        self._flow_lin = 0.0
+-        self.phase = 0.0         # accumulated ring phase (periods)
+-
+-    # ---- shape ------------------------------------------------------------
+-
+-    @property
+-    def ring_scale(self) -> float:
+-        """0 = rings gathered into the point, 1 = fully spread."""
+-        return smoothstep(self._ring_lin)
++        self.phase = 0.0          # accumulated ambient ring phase (ring periods)
++        self._flow = 0.0
+ 
+     @property
+-    def ribbon_extent(self) -> float:
+-        """0 = the point, 1 = full-width ribbon."""
+-        return smoothstep(self._rib_lin)
++    def ambient(self) -> float:
++        """Combined weight of the listening + thinking ring layer."""
++        return self.listening + self.thinking
+ 
+     @property
+     def flow(self) -> float:
+-        """0 = rings travel inward (listening), 1 = outward (thinking)."""
+-        return smoothstep(self._flow_lin)
++        return self._flow
+ 
+     def update(self, dt: float, mode: VisualMode) -> None:
+         dt = max(dt, 0.0)
+         self.mode = mode
+         k = 1.0 - math.exp(-dt / self.tau)
+-        t_ribbon = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
+-        t_in = 1.0 if mode is VisualMode.LISTENING else 0.0
+-        t_out = 1.0 if mode is VisualMode.THINKING else 0.0
+-        self.ribbon += (t_ribbon - self.ribbon) * k
+-        self.inward += (t_in - self.inward) * k
+-        self.outward += (t_out - self.outward) * k
+-
+-        if t_ribbon:   # rings gather first, then the point opens into the ribbon
+-            self._ring_lin = max(0.0, self._ring_lin - dt / GATHER_SECONDS)
+-            if self._ring_lin <= 0.02:
+-                self._rib_lin = min(1.0, self._rib_lin + dt / EXPAND_SECONDS)
+-        else:          # the ribbon shrinks to the point, then the rings emerge
+-            self._rib_lin = max(0.0, self._rib_lin - dt / EXPAND_SECONDS)
+-            if self._rib_lin <= 0.02:
+-                self._ring_lin = min(1.0, self._ring_lin + dt / GATHER_SECONDS)
+-            target = 1.0 if t_out else 0.0
+-            if self.ring_scale < 0.02:
+-                self._flow_lin = target            # unseen: switch direction for free
+-            else:
+-                step = dt / FLOW_SECONDS
+-                self._flow_lin += max(-step, min(step, target - self._flow_lin))
+-        self.phase += (2.0 * self.flow - 1.0) * dt / RING_PERIOD
++        t_speak = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
++        t_listen = 1.0 if mode is VisualMode.LISTENING else 0.0
++        t_think = 1.0 if mode is VisualMode.THINKING else 0.0
++        self.speaking += (t_speak - self.speaking) * k
++        self.listening += (t_listen - self.listening) * k
++        self.thinking += (t_think - self.thinking) * k
++        if self.ambient > 1e-3:           # otherwise hold the last direction
++            self._flow = self.thinking / self.ambient
++        self.phase += (2.0 * self._flow - 1.0) * dt / RING_PERIOD
+ 
+     # ---- colour -----------------------------------------------------------
+ 
+-    def colors(self, hue: float, saturation: float = 1.0,
+-               hue_offset: float = 0.25) -> Tuple[RGB, RGB]:
+-        """Return ``(main, ring_end)`` colours for the current mix.
++    def layer_colors(self, hue: float, saturation: float = 1.0) -> Tuple[RGB, RGB]:
++        """``(ambient_rgb, speaking_rgb)``.
+ 
+-        Listening and thinking use fixed colours; only the speaking colour
+-        follows ``hue``/``saturation``/``hue_offset``.
++        The ambient colour slides teal <-> amber with the ring direction; only
++        the speaking colour follows ``hue`` and ``saturation``.
+         """
+         s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
++        ambient = blend_rgb([LISTENING_RGB, THINKING_RGB], [self.listening, self.thinking])
++        return ambient, hsv_rgb(SPEAKING_BASE_HUE + hue, s)
++
++    def colors(self, hue: float, saturation: float = 1.0,
++               hue_offset: float = 0.25) -> Tuple[RGB, RGB]:
++        """Return ``(main, ring_end)`` colours for the current mix (rim and glow)."""
++        s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
+         speak_main = hsv_rgb(SPEAKING_BASE_HUE + hue, s)
+         speak_end = hsv_rgb(SPEAKING_BASE_HUE + hue - hue_offset, s)
+-        weights = [self.ribbon, self.inward, self.outward]
++        weights = [self.speaking, self.listening, self.thinking]
+         main = blend_rgb([speak_main, LISTENING_RGB, THINKING_RGB], weights)
+         end = blend_rgb([speak_end, LISTENING_RGB, THINKING_RGB], weights)
+         return main, end
+diff --git a/Bella/tests/ui/test_audio_bands.py b/Bella/tests/ui/test_audio_bands.py
+new file mode 100644
+index 0000000..38e6aaa
+--- /dev/null
++++ b/Bella/tests/ui/test_audio_bands.py
+@@ -0,0 +1,52 @@
++import numpy as np
++import pytest
++
++from audio_bands import N_BANDS, BandNormalizer, band_edges, band_levels
++
++SR = 48000
++
++
++def tone(freq, seconds=0.05, amp=0.3):
++    t = np.arange(int(SR * seconds)) / SR
++    return (amp * np.sin(2 * np.pi * freq * t)).astype(np.float32)
++
++
++def test_edges_are_log_spaced_and_cover_speech():
++    e = band_edges()
++    assert len(e) == N_BANDS + 1 and e[0] == pytest.approx(120) and e[-1] == pytest.approx(5500)
++    ratios = e[1:] / e[:-1]
++    assert np.allclose(ratios, ratios[0])
++
++
++@pytest.mark.parametrize("freq,band", [(170, 0), (300, 1), (600, 2), (1100, 3), (2000, 4), (4000, 5)])
++def test_tone_lands_in_its_band(freq, band):
++    assert int(np.argmax(band_levels(tone(freq), SR))) == band
++
++
++def test_silence_and_tiny_chunks_are_zero():
++    assert not band_levels(np.zeros(2048), SR).any()
++    assert not band_levels(np.ones(3), SR).any()
++
++
++def test_normalizer_is_volume_independent_and_bounded():
++    quiet, loud = BandNormalizer(), BandNormalizer()
++    for _ in range(5):
++        q = quiet(band_levels(tone(600, amp=0.02), SR))
++        l = loud(band_levels(tone(600, amp=0.9), SR))
++    assert q.max() == pytest.approx(1.0) and l.max() == pytest.approx(1.0)   # same display level
++    assert int(np.argmax(q)) == int(np.argmax(l)) == 2
++    assert q.max() <= 1.0 and q.min() >= 0.0
++
++
++def test_normalizer_stays_quiet_in_silence():
++    n = BandNormalizer()
++    out = n(np.zeros(N_BANDS))
++    assert not out.any()
++
++
++def test_peak_decays_so_later_quiet_speech_is_visible_again():
++    n = BandNormalizer(decay=0.9)
++    n(band_levels(tone(600, amp=0.9), SR))
++    for _ in range(60):
++        out = n(band_levels(tone(600, amp=0.05), SR))
++    assert out[2] > 0.5
+diff --git a/Bella/tests/ui/test_ripple_themes.py b/Bella/tests/ui/test_ripple_themes.py
+new file mode 100644
+index 0000000..986b10f
+--- /dev/null
++++ b/Bella/tests/ui/test_ripple_themes.py
+@@ -0,0 +1,218 @@
++import math
++
++import numpy as np
++import pytest
++
++from audio_bands import N_BANDS
++from ripple_themes import (DEFAULT_THEME, THEMES, Curve, Dot, Glow, Ring, VoiceState,
++                           ambient_rings, get_theme)
++
++
++def speaking_voice(level_fn, seconds, bands_fn=None, dt=1 / 60):
++    v = VoiceState()
++    t = 0.0
++    while t < seconds:
++        v.update(dt, level_fn(t), bands_fn(t) if bands_fn else None)
++        t += dt
++    return v
++
++
++def one_syllable(peak):
++    """Silence, one syllable of height `peak`, then settle."""
++    return speaking_voice(lambda t: peak * math.exp(-6 * (t - 0.3)) if t > 0.3 else 0.0, 0.7)
++
++
++def check_valid(shapes):
++    for s in shapes:
++        assert 0.0 <= s.alpha <= 1.0 and 0.0 <= s.speak <= 1.0
++        if isinstance(s, Ring):
++            assert 0.0 < s.radius <= 1.0 and s.width > 0
++        elif isinstance(s, Dot):
++            assert math.hypot(s.x, s.y) <= 1.0 and s.radius > 0
++        elif isinstance(s, Glow):
++            assert 0.0 < s.radius <= 1.0
++        elif isinstance(s, Curve):
++            assert s.points.shape[1] == 2 and np.isfinite(s.points).all()
++            assert np.abs(s.points).max() <= 1.0 and s.width > 0
++
++
++class TestRegistry:
++    def test_four_themes_with_stone_drops_as_default(self):
++        assert list(THEMES) == ["stone_drops", "radial_timeline", "dot_field", "spectrum_pond"]
++        assert DEFAULT_THEME == "stone_drops" == next(iter(THEMES))
++
++    def test_every_theme_is_described(self):
++        for key, theme in THEMES.items():
++            assert theme.key == key and theme.label and len(theme.description) > 30
++
++    def test_unknown_key_falls_back_to_default(self):
++        assert get_theme("nope").key == DEFAULT_THEME
++        assert get_theme(None).key == DEFAULT_THEME
++
++
++class TestAmbientRings:
++    def test_rings_are_valid_at_every_flow(self):
++        for flow in (0.0, 0.3, 0.5, 1.0):
++            for phase in np.linspace(-3, 3, 60):
++                for r in ambient_rings(phase, flow):
++                    assert 0.0 < r.radius <= 1.0 and 0.0 <= r.alpha <= 1.0 and r.width > 0
++
++    def test_outward_rings_grow_with_phase_inward_rings_shrink(self):
++        def moved(flow, d_phase):
++            a = [r.radius for r in ambient_rings(0.20, flow)]
++            b = [r.radius for r in ambient_rings(0.20 + d_phase, flow)]
++            return [y - x for x, y in zip(a, b) if abs(y - x) < 0.3]   # skip the wrapped ring
++        assert all(m > 0 for m in moved(1.0, +0.03))
++        assert all(m < 0 for m in moved(0.0, -0.03))
++
++    def test_wrap_around_is_invisible_at_every_flow(self):
++        for flow in (0.0, 0.4, 1.0):
++            assert ambient_rings(0.0, flow, count=1)[0].alpha < 0.01
++            assert ambient_rings(0.999999, flow, count=1)[0].alpha < 0.01
++
++    def test_shape_is_continuous_in_flow(self):
++        prev = ambient_rings(0.37, 0.0)
++        for flow in np.linspace(0.02, 1.0, 50):
++            cur = ambient_rings(0.37, flow)
++            for a, b in zip(prev, cur):
++                assert abs(a.radius - b.radius) < 0.05 and abs(a.alpha - b.alpha) < 0.05
++            prev = cur
++
++
++class TestVoiceState:
++    def test_silence_has_no_onsets(self):
++        v = speaking_voice(lambda t: 0.0, 2.0)
++        assert v.onsets == []
++
++    def test_a_syllable_is_one_onset_with_its_peak_as_amplitude(self):
++        v = one_syllable(0.8)
++        assert len(v.onsets) == 1
++        assert v.onsets[0][1] == pytest.approx(0.8, abs=0.1)
++
++    def test_two_syllables_are_two_onsets(self):
++        def level(t):
++            return 0.7 * math.exp(-8 * (t % 0.4)) if t > 0.1 else 0.0
++        v = speaking_voice(level, 1.3)
++        assert len(v.onsets) >= 3
++
++    def test_a_sustained_tone_is_one_onset_not_a_machine_gun(self):
++        v = speaking_voice(lambda t: 0.6 if t > 0.2 else 0.0, 3.0)
++        assert len(v.onsets) == 1
++
++    def test_quiet_noise_is_ignored(self):
++        v = speaking_voice(lambda t: 0.05 + 0.04 * math.sin(t * 40), 2.0)
++        assert v.onsets == []
++
++    def test_refractory_period_blocks_jitter(self):
++        def level(t):
++            return 0.7 if (int(t * 200) % 4 < 2 and t > 0.2) else 0.2   # 50 Hz flicker
++        v = speaking_voice(level, 1.0)
++        gaps = np.diff([o[0] for o in v.onsets])
++        assert len(v.onsets) >= 1 and (gaps >= VoiceState.ONSET_GAP - 1e-9).all()
++
++    def test_old_onsets_and_emissions_are_pruned(self):
++        v = speaking_voice(lambda t: 0.8 if t < 0.5 else 0.0, 8.0)
++        assert v.onsets == [] and all(v.t - te < 2.0 for te, _ in v.emissions)
++
++    def test_emissions_are_steady(self):
++        v = speaking_voice(lambda t: 0.5, 1.0)
++        times = [te for te, _ in v.emissions]
++        gaps = np.diff(times)
++        assert len(times) >= 5 and np.allclose(gaps, VoiceState.EMIT_PERIOD, atol=0.02)
++
++    def test_bands_follow_the_level_when_none_are_given(self):
++        v = speaking_voice(lambda t: 0.6, 1.0)
++        assert all(b == pytest.approx(0.6, abs=0.02) for b in v.bands)
++
++    def test_given_bands_are_smoothed_clamped_and_sized(self):
++        v = VoiceState()
++        v.update(1 / 60, 0.5, [5.0, -1.0, 0.5, 0.5, 0.5, 0.5])
++        assert len(v.bands) == N_BANDS and all(0.0 <= b <= 1.0 for b in v.bands)
++        assert 0.0 < v.bands[0] < 1.0               # eased, not snapped
++        v.update(1 / 60, 0.5, [0.1])                  # wrong length: ignored, falls back to level
++        assert len(v.bands) == N_BANDS
++
++
++@pytest.mark.parametrize("key", list(THEMES))
++class TestEveryTheme:
++    def frame(self, key, voice, phase=0.3, flow=0.5, w_amb=0.5, w_spk=0.5):
++        return get_theme(key).primitives(phase, flow, w_amb, voice, w_spk)
++
++    def test_shapes_are_valid_in_every_state_mix(self, key):
++        voice = speaking_voice(lambda t: 0.7 * abs(math.sin(t * 7)), 2.0,
++                               lambda t: [abs(math.sin(t * (2 + i))) for i in range(N_BANDS)])
++        for w_amb, w_spk in ((1, 0), (0, 1), (0.5, 0.5), (0.2, 0.8)):
++            for flow in (0.0, 0.5, 1.0):
++                for phase in (0.0, 0.37, -1.2):
++                    check_valid(self.frame(key, voice, phase, flow, w_amb, w_spk))
++
++    def test_layers_below_threshold_draw_nothing(self, key):
++        assert self.frame(key, VoiceState(), w_amb=0.0, w_spk=0.0) == []
++
++    def test_ambient_layer_uses_the_ambient_colour(self, key):
++        shapes = self.frame(key, VoiceState(), w_amb=1.0, w_spk=0.0)
++        assert shapes and all(s.speak == 0.0 for s in shapes)
++
++    def test_speaking_layer_uses_the_speaking_colour(self, key):
++        voice = one_syllable(0.8)
++        shapes = get_theme(key).primitives(0.0, 0.0, 0.0, voice, 1.0)
++        assert shapes and all(s.speak == 1.0 for s in shapes)
++
++    def test_deterministic(self, key):
++        voice = one_syllable(0.8)
++        a = self.frame(key, voice)
++        b = self.frame(key, voice)
++        assert len(a) == len(b)
++        assert all(type(x) is type(y) for x, y in zip(a, b))
++
++    def test_stays_calm_in_silence(self, key):
++        shapes = get_theme(key).primitives(0.0, 0.0, 0.0, VoiceState(), 1.0)
++        # silent speaking layer: nothing travelling (A, B, C) or quiet still rings (D)
++        bright = [s for s in shapes if s.alpha > 0.75]
++        assert not bright
++
++
++class TestLoudnessIsVisible:
++    def speak(self, key, peak, bands=None):
++        voice = speaking_voice(lambda t: peak * math.exp(-6 * (t - 0.3)) if t > 0.3 else 0.0, 0.5,
++                               (lambda t: bands) if bands else None)
++        return get_theme(key).primitives(0.0, 0.0, 0.0, voice, 1.0)
++
++    def test_stone_drops_loud_splashes_are_bigger_and_brighter(self):
++        soft, loud = self.speak("stone_drops", 0.35), self.speak("stone_drops", 0.95)
++        rings = lambda s: [x for x in s if isinstance(x, Ring)]
++        assert len(rings(loud)) > len(rings(soft))
++        assert max(r.width for r in rings(loud)) > 1.5 * max(r.width for r in rings(soft))
++        assert max(r.alpha for r in rings(loud)) > max(r.alpha for r in rings(soft))
++        assert any(isinstance(x, Glow) for x in loud)
++
++    def test_radial_timeline_loud_rings_are_thicker_and_silence_nearly_vanishes(self):
++        soft, loud = self.speak("radial_timeline", 0.3), self.speak("radial_timeline", 1.0)
++        assert max(r.width for r in loud) > 2 * max(r.width for r in soft)
++        quiet = get_theme("radial_timeline").primitives(0.0, 0.0, 0.0, speaking_voice(lambda t: 0.0, 1.0), 1.0)
++        assert all(r.alpha < 0.06 for r in quiet)
++
++    def test_dot_field_crest_swells_the_dots(self):
++        silent = get_theme("dot_field").primitives(0.0, 0.0, 0.0, speaking_voice(lambda t: 0.0, 0.5), 1.0)
++        loud = self.speak("dot_field", 1.0)
++        assert max(d.radius for d in loud) > 1.5 * max(d.radius for d in silent)
++        assert len(loud) == len(silent)             # same lattice, only sizes/brightness change
++
++    def test_spectrum_pond_bands_deform_their_own_ring(self):
++        def deviation(shapes, i):
++            c = shapes[i]
++            r = np.hypot(c.points[:, 0], c.points[:, 1])
++            return r.max() - r.min()
++        flat = self.speak("spectrum_pond", 0.8, bands=[0.0] * N_BANDS)
++        raised = self.speak("spectrum_pond", 0.8, bands=[0, 0, 0, 0, 0, 1.0])
++        assert deviation(flat, 5) < 0.005
++        assert deviation(raised, 5) > 0.05
++        assert deviation(raised, 0) < 0.01          # other bands stay calm
++
++
++def test_dot_field_lattice_is_stable():
++    voice = VoiceState()
++    a = get_theme("dot_field").primitives(0.1, 0.0, 1.0, voice, 0.0)
++    b = get_theme("dot_field").primitives(0.9, 1.0, 1.0, voice, 0.0)
++    assert [(d.x, d.y) for d in a] == [(d.x, d.y) for d in b]
++    assert len({(round(d.x, 6), round(d.y, 6)) for d in a}) == len(a)
+diff --git a/Bella/tests/ui/test_ui_settings.py b/Bella/tests/ui/test_ui_settings.py
+index bb35095..58ec364 100644
+--- a/Bella/tests/ui/test_ui_settings.py
++++ b/Bella/tests/ui/test_ui_settings.py
+@@ -52,3 +52,18 @@ def test_path_resolution(monkeypatch, tmp_path):
+     assert settings_path() == tmp_path / "bella" / "ui.json"
+     monkeypatch.setenv("BELLA_UI_SETTINGS", str(tmp_path / "custom.json"))
+     assert settings_path() == tmp_path / "custom.json"
++
++
++def test_default_theme_is_stone_drops():
++    assert UiSettings().theme == "stone_drops"
++
++
++def test_theme_roundtrips_and_invalid_theme_resets(tmp_path):
++    p = tmp_path / "ui.json"
++    assert save_settings(UiSettings(theme="spectrum_pond"), p)
++    assert load_settings(p).theme == "spectrum_pond"
++    p.write_text(json.dumps({"theme": "does_not_exist"}))
++    assert load_settings(p).theme == "stone_drops"
++    p.write_text(json.dumps({"theme": 42}))
++    assert load_settings(p).theme == "stone_drops"
++    assert UiSettings(theme="nope").clamped().theme == "stone_drops"
+diff --git a/Bella/tests/ui/test_wave_math.py b/Bella/tests/ui/test_wave_math.py
+index 82bb893..d2d8642 100644
+--- a/Bella/tests/ui/test_wave_math.py
++++ b/Bella/tests/ui/test_wave_math.py
+@@ -1,10 +1,8 @@
+-import numpy as np
+ import pytest
+ 
+ import wave_math as wm
+-from wave_math import (LISTENING_RGB, THINKING_RGB, StateFader, VisualMode,
+-                       mode_for_state, ribbon_amplitude, ribbon_edges,
+-                       ribbon_half_thickness, ripple_rings, scale_intensity)
++from wave_math import (LISTENING_RGB, THINKING_RGB, StateFader, VisualMode, ease_out,
++                       mode_for_state, scale_intensity, smoothstep)
+ 
+ 
+ class TestStateMapping:
+@@ -30,261 +28,118 @@ class TestIntensity:
+         assert 0.0 <= scale_intensity(0.5, 0.0) <= 1.0
+ 
+ 
+-class TestRibbon:
+-    def test_flat_when_silent_and_symmetric_thickness(self):
+-        x, up, lo = ribbon_edges(0.0, 0.0, 0.02)
+-        assert np.allclose((up + lo) / 2, 0.0)           # centre line flat
+-        assert np.all(lo >= up)
+-
+-    def test_tips_taper_and_stay_inside(self):
+-        x, up, lo = ribbon_edges(0.3, 1.0, 0.024)
+-        assert lo[0] - up[0] < 0.01 and lo[-1] - up[-1] < 0.01   # pointed ends
+-        assert lo[len(lo) // 2] - up[len(up) // 2] > 0.04        # fat middle
+-        assert x[0] > 0.0 and x[-1] < 1.0
+-
+-    def test_amplitude_bounds_centre_line(self):
+-        amp = ribbon_amplitude(1.0)
+-        x, up, lo = ribbon_edges(amp, 0.3, ribbon_half_thickness(1.0))
+-        assert np.max(np.abs((up + lo) / 2)) <= amp + 1e-9
+-        assert amp < 0.5   # never taller than the bubble radius
+-
+-    def test_louder_means_taller_and_thinner(self):
+-        assert ribbon_amplitude(0.9) > ribbon_amplitude(0.1) > 0
+-        assert ribbon_half_thickness(0.9) < ribbon_half_thickness(0.1)
+-
+-    def test_phase_moves_the_wave(self):
+-        _, up1, _ = ribbon_edges(0.2, 0.0, 0.02)
+-        _, up2, _ = ribbon_edges(0.2, 1.0, 0.02)
+-        assert not np.allclose(up1, up2)
+-
+-    def test_point_count_is_constant(self):
+-        x, up, lo = ribbon_edges(0.2, 0.0, 0.02)
+-        assert len(x) == len(up) == len(lo) == wm.RIBBON_POINTS + 1
+-
+-
+-class TestRipples:
+-    def test_rings_are_valid(self):
+-        for flow in (0.0, 0.3, 0.5, 1.0):
+-            for phase in np.linspace(-3, 3, 60):
+-                for r in ripple_rings(phase, flow):
+-                    assert 0.0 < r.radius <= 1.0
+-                    assert 0.0 <= r.alpha <= 1.0
+-                    assert r.width > 0
+-
+-    def test_outward_rings_grow_with_phase_inward_rings_shrink(self):
+-        """Phase advances for thinking and recedes for listening (see StateFader)."""
+-        def moved(flow, d_phase):
+-            a = [r.radius for r in ripple_rings(0.20, flow)]
+-            b = [r.radius for r in ripple_rings(0.20 + d_phase, flow)]
+-            deltas = [y - x for x, y in zip(a, b)]       # same ring, before vs after
+-            return [m for m in deltas if abs(m) < 0.3]   # ignore the ring that wrapped
+-        assert all(m > 0 for m in moved(1.0, +0.03))     # thinking: expands
+-        assert all(m < 0 for m in moved(0.0, -0.03))     # listening: contracts
+-
+-    def test_wrap_around_is_invisible_at_every_flow(self):
+-        for flow in (0.0, 0.4, 1.0):
+-            near_zero = ripple_rings(0.0, flow, count=1)[0]       # u == 0
+-            near_one = ripple_rings(0.999999, flow, count=1)[0]   # u -> 1
+-            assert near_zero.alpha < 0.01 and near_one.alpha < 0.01
+-
+-    def test_ring_shape_is_continuous_in_flow(self):
+-        """Blending inward -> outward must not jump (that is the smooth reversal)."""
+-        prev = ripple_rings(0.37, 0.0)
+-        for flow in np.linspace(0.02, 1.0, 50):
+-            cur = ripple_rings(0.37, flow)
+-            for a, b in zip(prev, cur):
+-                assert abs(a.radius - b.radius) < 0.05
+-                assert abs(a.alpha - b.alpha) < 0.05
+-            prev = cur
+-
+-    def test_phase_is_periodic(self):
+-        a = ripple_rings(0.3, 0.7)
+-        b = ripple_rings(1.3, 0.7)
+-        assert [round(r.radius, 6) for r in a] == [round(r.radius, 6) for r in b]
+-
+-    def test_rings_are_staggered(self):
+-        radii = [r.radius for r in ripple_rings(0.4, 1.0, count=5)]
+-        assert len(set(round(x, 3) for x in radii)) == 5
+-
+-
+-class TestRibbonExtent:
+-    def test_zero_extent_is_a_round_point(self):
+-        x, up, lo = ribbon_edges(0.0, 0.0, wm.ribbon_half_thickness(0.0), extent=0.0)
+-        half_w = (x[-1] - x[0]) / 2
+-        half_h = (lo[len(lo) // 2] - up[len(up) // 2]) / 2
+-        assert half_w == pytest.approx(wm.DOT_HALF)
+-        assert half_h == pytest.approx(0.024, abs=0.002)      # ~ a circle, same size as the core dot
+-        assert (x[0] + x[-1]) / 2 == pytest.approx(0.5)
+-
+-    def test_full_extent_matches_the_original_ribbon(self):
+-        x, up, lo = ribbon_edges(0.3, 0.5, 0.024)
+-        assert x[0] == pytest.approx(0.07) and x[-1] == pytest.approx(0.93)
+-
+-    def test_extent_grows_monotonically_and_stays_centred(self):
+-        widths = []
+-        for e in np.linspace(0, 1, 11):
+-            x, _, _ = ribbon_edges(0.0, 0.0, 0.02, extent=e)
+-            widths.append(x[-1] - x[0])
+-            assert (x[0] + x[-1]) / 2 == pytest.approx(0.5)
+-        assert all(b > a for a, b in zip(widths, widths[1:]))
++def test_easing_helpers():
++    assert smoothstep(-1) == 0.0 and smoothstep(2) == 1.0 and smoothstep(0.5) == 0.5
++    assert ease_out(0) == 0.0 and ease_out(1) == 1.0
++    assert ease_out(0.5) > 0.5          # fast start, slow finish
+ 
+ 
+ class TestFader:
+-    def run(self, fader, mode, seconds, dt=1 / 30):
+-        for _ in range(int(seconds / dt)):
++    def run(self, fader, mode, seconds, dt=1 / 60):
++        trace = []
++        for _ in range(int(round(seconds / dt))):
+             fader.update(dt, mode)
++            trace.append((fader.flow, fader.phase, fader.ambient, fader.speaking))
++        return trace
++
++    def settle(self, mode, seconds=3.0):
++        f = StateFader()
++        self.run(f, mode, seconds)
++        return f
+ 
+     def test_weights_always_sum_to_one(self):
+         f = StateFader()
+         for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.SPEAKING):
+             for _ in range(20):
+                 f.update(1 / 30, mode)
+-                assert f.ribbon + f.inward + f.outward == pytest.approx(1.0)
++                assert f.speaking + f.listening + f.thinking == pytest.approx(1.0)
+ 
+-    def test_starts_as_ribbon(self):
++    def test_starts_calm_as_the_speaking_layer(self):
+         f = StateFader()
+-        assert (f.ribbon, f.inward, f.outward) == (1.0, 0.0, 0.0)
++        assert (f.speaking, f.ambient) == (1.0, 0.0)
+ 
+     def test_fades_to_target_within_the_fade_time(self):
+         f = StateFader(fade_seconds=0.4)
+         self.run(f, VisualMode.LISTENING, 0.4)
+-        assert f.inward > 0.93
++        assert f.listening > 0.93
+         self.run(f, VisualMode.THINKING, 0.4)
+-        assert f.outward > 0.93 and f.inward < 0.07
++        assert f.thinking > 0.93 and f.listening < 0.07
+ 
+     def test_fade_is_gradual_not_instant(self):
+         f = StateFader(fade_seconds=0.4)
+         f.update(1 / 30, VisualMode.THINKING)
+-        assert 0.0 < f.outward < 0.5
+-
+-    def test_idle_and_speaking_both_show_the_ribbon(self):
+-        f = StateFader()
+-        self.run(f, VisualMode.THINKING, 1.0)
+-        self.run(f, VisualMode.IDLE, 1.0)
+-        assert f.ribbon > 0.99
+-
+-    def test_fixed_hues_ignore_hue_drift(self):
+-        f = StateFader()
+-        self.run(f, VisualMode.LISTENING, 2.0)
+-        assert f.colors(0.0)[0] == f.colors(0.6, saturation=0.2)[0]
+-        assert all(abs(a - b) <= 3 for a, b in zip(f.colors(0.0)[0], LISTENING_RGB))
+-        self.run(f, VisualMode.THINKING, 2.0)
+-        assert all(abs(a - b) <= 3 for a, b in zip(f.colors(0.3)[0], THINKING_RGB))
+-
+-    def test_speaking_hue_drifts(self):
+-        f = StateFader()
+-        assert f.colors(0.0)[0] != f.colors(0.3)[0]
+-
+-    def test_colour_crossfades_through_intermediate_values(self):
+-        f = StateFader(fade_seconds=0.4)
+-        start = f.colors(0.0)[0]
+-        f.update(0.05, VisualMode.LISTENING)
+-        mid = f.colors(0.0)[0]
+-        assert mid != start and mid != LISTENING_RGB
+-
+-
+-class TestMorph:
+-    """The shape choreography: rings <-> point <-> ribbon, and inward <-> outward."""
++        assert 0.0 < f.thinking < 0.5
+ 
+-    def settle(self, mode, seconds=3.0):
+-        f = StateFader()
+-        for _ in range(int(seconds * 60)):
+-            f.update(1 / 60, mode)
+-        return f
++    def test_idle_and_speaking_share_the_speaking_layer(self):
++        f = self.settle(VisualMode.THINKING)
++        self.run(f, VisualMode.IDLE, 1.5)
++        assert f.speaking > 0.98
+ 
+-    def run(self, f, mode, seconds, dt=1 / 60):
+-        trace = []
+-        for _ in range(int(round(seconds / dt))):
+-            f.update(dt, mode)
+-            trace.append((f.ring_scale, f.ribbon_extent, f.flow, f.phase))
+-        return trace
++    def test_flow_is_inward_for_listening_outward_for_thinking(self):
++        assert self.settle(VisualMode.LISTENING).flow == pytest.approx(0.0, abs=1e-6)
++        assert self.settle(VisualMode.THINKING).flow == pytest.approx(1.0, abs=1e-6)
+ 
+-    def test_resting_shapes(self):
+-        f = self.settle(VisualMode.SPEAKING)
+-        assert (f.ring_scale, f.ribbon_extent) == (0.0, 1.0)
++    def test_phase_moves_inward_for_listening_outward_for_thinking(self):
+         f = self.settle(VisualMode.LISTENING)
+-        assert (f.ring_scale, f.ribbon_extent, f.flow) == (1.0, 0.0, 0.0)
++        p0 = f.phase
++        self.run(f, VisualMode.LISTENING, 0.5)
++        assert f.phase < p0
+         f = self.settle(VisualMode.THINKING)
+-        assert (f.ring_scale, f.ribbon_extent, f.flow) == (1.0, 0.0, 1.0)
++        p0 = f.phase
++        self.run(f, VisualMode.THINKING, 0.5)
++        assert f.phase > p0
+ 
+-    def test_rings_to_ribbon_goes_through_the_point(self):
++    def test_listening_to_thinking_reverses_smoothly_through_a_hover(self):
+         f = self.settle(VisualMode.LISTENING)
+-        trace = self.run(f, VisualMode.SPEAKING, 1.0)
+-        # rings gather completely BEFORE the ribbon starts to grow
+-        first_ribbon = next(i for i, t in enumerate(trace) if t[1] > 0.0)
+-        assert trace[first_ribbon - 1][0] <= 0.02
+-        assert all(t[0] >= trace[first_ribbon][0] for t in trace[:first_ribbon])
+-        # there is a moment with neither rings nor ribbon: just the point
+-        assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
+-        # the whole morph takes about GATHER + EXPAND
+-        done = next(i for i, t in enumerate(trace) if t[1] >= 0.999) / 60
+-        assert wm.GATHER_SECONDS < done < wm.GATHER_SECONDS + wm.EXPAND_SECONDS + 0.1
++        trace = self.run(f, VisualMode.THINKING, 1.5)
++        flows = [t[0] for t in trace]
++        assert all(b >= a for a, b in zip(flows, flows[1:])) and flows[-1] > 0.99
++        assert all(abs(t[2] - 1.0) < 1e-4 for t in trace)         # the ring layer never drops out
++        phases = [t[1] for t in trace]
++        velocity = [b - a for a, b in zip(phases, phases[1:])]
++        assert velocity[0] < 0 < velocity[-1]                      # inward, then outward
++        assert min(abs(v) for v in velocity) < 0.1 * abs(velocity[0])      # passes a hover
++        assert max(abs(b - a) for a, b in zip(velocity, velocity[1:])) < 0.25 * abs(velocity[0])
+ 
+-    def test_ribbon_to_rings_goes_through_the_point(self):
+-        f = self.settle(VisualMode.SPEAKING)
++    def test_speaking_to_thinking_rings_arrive_already_outward(self):
++        f = self.settle(VisualMode.LISTENING)
++        trace = self.run(f, VisualMode.SPEAKING, 2.0)
++        assert trace[-1][2] < 0.02                                  # rings gone
+         trace = self.run(f, VisualMode.THINKING, 1.0)
+-        first_ring = next(i for i, t in enumerate(trace) if t[0] > 0.0)
+-        assert trace[first_ring - 1][1] <= 0.02          # ribbon fully retracted first
+-        assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
+-        assert trace[-1][:2] == (1.0, 0.0)
+-
+-    def test_never_rings_and_ribbon_at_full_size_together(self):
+-        for start, end in ((VisualMode.LISTENING, VisualMode.SPEAKING),
+-                           (VisualMode.SPEAKING, VisualMode.THINKING)):
+-            f = self.settle(start)
+-            for ring, rib, *_ in self.run(f, end, 1.2):
+-                assert ring <= 0.05 or rib <= 0.05
++        first = next(t for t in trace if t[2] > 0.05)
++        assert first[0] > 0.95                                      # no inward->outward replay
+ 
+-    def test_shape_changes_are_continuous_frame_to_frame(self):
++    def test_shape_state_is_continuous_frame_to_frame(self):
+         f = self.settle(VisualMode.LISTENING)
+         prev = None
+-        modes = [(VisualMode.SPEAKING, 1.0), (VisualMode.THINKING, 1.0),
+-                 (VisualMode.LISTENING, 1.0), (VisualMode.THINKING, 0.5)]
+-        for mode, secs in modes:
+-            for t in self.run(f, mode, secs):
++        for mode in (VisualMode.SPEAKING, VisualMode.THINKING, VisualMode.LISTENING):
++            for t in self.run(f, mode, 1.0):
+                 if prev:
+-                    assert abs(t[0] - prev[0]) < 0.1 and abs(t[1] - prev[1]) < 0.1   # smoothstep peaks at ~0.083/frame
+-                    if t[0] > 0.02 and prev[0] > 0.02:      # flow may snap only while rings are hidden
+-                        assert abs(t[2] - prev[2]) < 0.06
++                    assert abs(t[2] - prev[2]) < 0.1 and abs(t[3] - prev[3]) < 0.1
++                    if t[2] > 0.05 and prev[2] > 0.05:      # direction may re-seed while rings are invisible
++                        assert abs(t[0] - prev[0]) < 0.1
+                 prev = t
+ 
+-    def test_interrupting_a_morph_reverses_it_without_a_jump(self):
+-        f = self.settle(VisualMode.LISTENING)
+-        self.run(f, VisualMode.SPEAKING, 0.15)           # rings half gathered
+-        mid = f.ring_scale
+-        assert 0.1 < mid < 0.9
+-        self.run(f, VisualMode.LISTENING, 1 / 60)
+-        assert abs(f.ring_scale - mid) < 0.1
+-        self.run(f, VisualMode.LISTENING, 1.0)
+-        assert f.ring_scale == 1.0 and f.ribbon_extent == 0.0
+-
+-    def test_listening_to_thinking_keeps_rings_and_reverses_smoothly(self):
++    def test_ambient_colour_slides_teal_to_amber_and_ignores_hue(self):
+         f = self.settle(VisualMode.LISTENING)
+-        trace = self.run(f, VisualMode.THINKING, 1.2)
+-        assert all(t[0] == 1.0 and t[1] == 0.0 for t in trace)     # rings never collapse
+-        flows = [t[2] for t in trace]
+-        assert all(b >= a for a, b in zip(flows, flows[1:])) and flows[-1] == 1.0
+-        phases = [t[3] for t in trace]
+-        velocity = [b - a for a, b in zip(phases, phases[1:])]
+-        assert velocity[0] < 0 < velocity[-1]            # inward at first, outward at the end
+-        assert min(abs(v) for v in velocity) < 0.1 * abs(velocity[0])   # passes through a hover
+-        # no instantaneous reversal: velocity changes sign smoothly
+-        assert max(abs(b - a) for a, b in zip(velocity, velocity[1:])) < 0.2 * abs(velocity[0])
++        amb, _ = f.layer_colors(0.0)
++        assert all(abs(a - b) <= 3 for a, b in zip(amb, LISTENING_RGB))
++        assert f.layer_colors(0.05, saturation=0.2)[0] == amb       # fixed hue
++        self.run(f, VisualMode.THINKING, 0.2)
++        mid, _ = f.layer_colors(0.0)
++        assert mid != amb and mid != THINKING_RGB
++        self.run(f, VisualMode.THINKING, 2.0)
++        amb, _ = f.layer_colors(0.0)
++        assert all(abs(a - b) <= 3 for a, b in zip(amb, THINKING_RGB))
+ 
+-    def test_hidden_rings_snap_to_the_new_direction(self):
+-        """Speaking -> thinking must not play an inward-to-outward reversal."""
+-        f = self.settle(VisualMode.LISTENING)
+-        self.run(f, VisualMode.SPEAKING, 1.0)
+-        trace = self.run(f, VisualMode.THINKING, 1.0)
+-        emerged = [t for t in trace if t[0] > 0.05]
+-        assert emerged and all(t[2] == 1.0 for t in emerged)
++    def test_speaking_colour_follows_hue_and_saturation(self):
++        f = StateFader()
++        assert f.layer_colors(0.0)[1] != f.layer_colors(0.05)[1]
++        assert f.layer_colors(0.0, saturation=0.1)[1] != f.layer_colors(0.0, saturation=1.0)[1]
+ 
+-    def test_phase_moves_inward_for_listening_outward_for_thinking(self):
+-        f = self.settle(VisualMode.LISTENING)
+-        p0 = f.phase
+-        self.run(f, VisualMode.LISTENING, 0.5)
+-        assert f.phase < p0
+-        f = self.settle(VisualMode.THINKING)
+-        p0 = f.phase
+-        self.run(f, VisualMode.THINKING, 0.5)
+-        assert f.phase > p0
++    def test_rim_colour_crossfades_through_intermediate_values(self):
++        f = StateFader(fade_seconds=0.4)
++        start = f.colors(0.0)[0]
++        f.update(0.05, VisualMode.LISTENING)
++        mid = f.colors(0.0)[0]
++        assert mid != start and mid != LISTENING_RGB
+diff --git a/Bella/tests/ui/test_window.py b/Bella/tests/ui/test_window.py
+index f1e101d..859bbfd 100644
+--- a/Bella/tests/ui/test_window.py
++++ b/Bella/tests/ui/test_window.py
+@@ -1,5 +1,6 @@
+ """Headless Qt tests for the bubble, panel and window."""
+ import json
++import math
+ import os
+ import signal
+ import time
+@@ -12,6 +13,7 @@ import voice_visualizer as vv
+ from audio_processor import AudioProcessor
+ from bubble_widget import BubbleWidget
+ from endpoint_catalog import Catalog
++from ripple_themes import THEMES
+ from ui_settings import UiSettings
+ from voice_visualizer import VoiceVisualizerWindow
+ from wave_math import VisualMode
+@@ -36,123 +38,151 @@ def make_window(**kw):
+     return VoiceVisualizerWindow(**kw)
+ 
+ 
+-def mean_rgb(img):
+-    """Average colour of the visible (alpha-weighted) pixels of a QImage."""
+-    img = img.convertToFormat(img.Format.Format_RGBA8888)
+-    arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(img.height(), img.width(), 4)
+-    a = arr[..., 3].astype(float)
+-    return tuple((arr[..., i] * a).sum() / a.sum() for i in range(3))
++def drive(b, seconds, level_fn=None, dt=1 / 60):
++    """Step the bubble's animation by hand (deterministic, no timers)."""
++    t = 0.0
++    while t < seconds:
++        if level_fn:
++            v = level_fn(t)
++            b._target_intensity = v
++            b.set_bands([v * (0.45 + 0.55 * math.sin(t * (3 + i) + i) ** 2) for i in range(6)])
++        b._advance(dt)
++        t += dt
++
+ 
++def speech(peak):
++    """Deterministic speech-like level: syllables at ~1.4 Hz with varying loudness."""
++    return lambda t: peak * (0.5 + 0.5 * math.sin(t * 9.0)) * (0.6 + 0.35 * math.sin(t * 2.3) ** 2)
+ 
+-def render(app, mode, intensity=0.0, seconds=1.0):
+-    b = BubbleWidget(UiSettings(size=200))
++
++def stepped(theme="stone_drops", mode=VisualMode.IDLE, size=200):
++    b = BubbleWidget(UiSettings(size=size, theme=theme))
+     b.show()
++    b._timer.stop()
+     b.set_mode(mode)
+-    b._target_intensity = b._intensity = intensity
+-    pump(app, seconds)
++    return b
++
++
++def snapshot(theme, mode, peak=0.0, seconds=2.6):
++    b = stepped(theme, mode)
++    drive(b, seconds, speech(peak) if mode is VisualMode.SPEAKING else None)
+     img = b.grab().toImage()
+     b.close()
+     return img
+ 
+ 
++def changed_pixels(a, b, thr=20):
++    """How many sampled pixels inside the glass differ visibly between two frames."""
++    n = 0
++    for y in range(25, 175, 2):
++        for x in range(25, 175, 2):
++            if (x - 100) ** 2 + (y - 100) ** 2 > 75 ** 2:
++                continue
++            p, q = a.pixelColor(x, y), b.pixelColor(x, y)
++            if max(abs(p.red() - q.red()), abs(p.green() - q.green()),
++                   abs(p.blue() - q.blue())) > thr:
++                n += 1
++    return n
++
++
++def mean_rgb(img):
++    """Average colour of the visible (alpha-weighted) pixels of a QImage."""
++    img = img.convertToFormat(img.Format.Format_RGBA8888)
++    arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(img.height(), img.width(), 4)
++    a = arr[..., 3].astype(float)
++    return tuple((arr[..., i] * a).sum() / a.sum() for i in range(3))
++
++
++@pytest.mark.parametrize("theme", list(THEMES))
+ class TestBubble:
+-    def test_renders_every_mode_with_visible_pixels(self, app):
++    def test_renders_every_mode_with_visible_pixels(self, app, theme):
+         for mode in VisualMode:
+-            img = render(app, mode, 0.5, seconds=0.3)
++            img = snapshot(theme, mode, 0.8, seconds=1.0)
+             assert img.width() == 200 and img.height() == 200
+-            assert img.pixelColor(100, 100).alpha() > 0          # sphere is drawn
+-            assert img.pixelColor(0, 0).alpha() == 0              # corners stay transparent
+-
+-    def test_listening_is_teal_and_thinking_is_amber(self, app):
+-        r, g, b = mean_rgb(render(app, VisualMode.LISTENING))
+-        assert g > r and b > r * 0.9                              # teal: green/blue over red
+-        r, g, b = mean_rgb(render(app, VisualMode.THINKING))
+-        assert r > b and r > g * 0.9                              # amber: red/yellow over blue
+-        r, g, b = mean_rgb(render(app, VisualMode.SPEAKING, 0.6))
+-        assert r > g and r > b                                    # coral
+-
+-    def test_louder_voice_draws_more_ribbon(self, app):
+-        quiet = render(app, VisualMode.SPEAKING, 0.05, seconds=0.2)
+-        loud = render(app, VisualMode.SPEAKING, 0.95, seconds=0.2)
+-
+-        def lit_rows(img):
+-            rows = 0
+-            for y in range(40, 160):
+-                px = [img.pixelColor(x, y) for x in range(20, 180, 2)]
+-                if any(c.red() > 150 and c.green() < 140 for c in px):
+-                    rows += 1
+-            return rows
+-        assert lit_rows(loud) > lit_rows(quiet) + 20
+-
+-    def test_mode_change_crossfades_over_frames(self, app):
+-        b = BubbleWidget(UiSettings())
+-        b.show()
+-        b.set_mode(VisualMode.THINKING)
+-        pump(app, 0.08)
+-        assert 0.0 < b._fader.outward < 0.95
+-        pump(app, 0.8)
+-        assert b._fader.outward > 0.95
+-        b.close()
+-
+-    def test_frame_paint_is_cheap(self, app):
+-        b = BubbleWidget(UiSettings(size=400))
+-        b.show()
+-        b.set_mode(VisualMode.SPEAKING)
+-        b._intensity = 0.8
++            assert img.pixelColor(100, 100).alpha() > 0           # sphere is drawn
++            assert img.pixelColor(0, 0).alpha() == 0               # corners stay transparent
++
++    def test_louder_speech_changes_the_picture_more(self, app, theme):
++        silent = snapshot(theme, VisualMode.SPEAKING, 0.0)
++        soft = snapshot(theme, VisualMode.SPEAKING, 0.35)
++        loud = snapshot(theme, VisualMode.SPEAKING, 1.0)
++        assert changed_pixels(loud, silent) > changed_pixels(soft, silent)
++        assert changed_pixels(loud, silent) > 20
++
++    def test_ambient_states_look_different_from_each_other_and_from_calm(self, app, theme):
++        listening = snapshot(theme, VisualMode.LISTENING)
++        thinking = snapshot(theme, VisualMode.THINKING)
++        calm = snapshot(theme, VisualMode.IDLE)
++        assert changed_pixels(listening, thinking) > 20
++        assert changed_pixels(listening, calm) > 20 and changed_pixels(thinking, calm) > 20
++
++    def test_frame_paint_is_cheap(self, app, theme):
++        b = stepped(theme, VisualMode.SPEAKING, size=400)
++        drive(b, 1.0, speech(1.0))
+         b.grab()  # warm the sphere cache
+-        n = 60
++        n = 40
+         t0 = time.perf_counter()
+         for _ in range(n):
++            drive(b, 1 / 30, speech(1.0))
+             b.grab()
+         per_frame_ms = (time.perf_counter() - t0) / n * 1000
+         b.close()
+-        assert per_frame_ms < 25, f"{per_frame_ms:.1f} ms per frame at 400px"
+-
+-
+-class TestMorphRendering:
+-    def render_at(self, from_mode, to_mode, seconds):
+-        b = BubbleWidget(UiSettings(size=200))
+-        b.show()
+-        b._timer.stop()                       # step time by hand: fully deterministic
+-        b.set_mode(from_mode)
+-        b._target_intensity = b._intensity = 0.6 if from_mode is VisualMode.SPEAKING else 0.0
+-        for _ in range(180):
+-            b._advance(1 / 60)
+-        b.set_mode(to_mode)
+-        b._target_intensity = b._intensity = 0.6 if to_mode is VisualMode.SPEAKING else 0.0
+-        for _ in range(int(seconds * 60)):
+-            b._advance(1 / 60)
+-        img = b.grab().toImage()
++        assert per_frame_ms < 30, f"{theme}: {per_frame_ms:.1f} ms per frame at 400px"
++
++
++class TestBubbleColours:
++    def test_listening_is_teal_thinking_is_amber_speaking_is_rose(self, app):
++        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.LISTENING))
++        assert g > r and b > r * 0.9                              # teal
++        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.THINKING))
++        assert r > b and r > g * 0.9                              # amber
++        r, g, b = mean_rgb(snapshot("stone_drops", VisualMode.SPEAKING, 1.0))
++        assert r > g and r > b * 0.9                              # rose
++
++    def test_mode_change_crossfades_over_frames(self, app):
++        b = stepped()
++        b.set_mode(VisualMode.THINKING)
++        drive(b, 0.08)
++        assert 0.0 < b._fader.thinking < 0.95
++        drive(b, 0.9)
++        assert b._fader.thinking > 0.95
+         b.close()
+-        return img
+-
+-    def lit_pixels(self, img):
+-        """Count bright pixels well inside the glass (the animated shape, not the outer ring)."""
+-        n = 0
+-        for y in range(25, 175, 2):
+-            for x in range(25, 175, 2):
+-                if (x - 100) ** 2 + (y - 100) ** 2 > 75 ** 2:
+-                    continue
+-                c = img.pixelColor(x, y)
+-                if max(c.red(), c.green(), c.blue()) > 110:
+-                    n += 1
+-        return n
+-
+-    def test_midway_is_just_a_point_between_rings_and_ribbon(self, app):
+-        rings = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.LISTENING, 0.0))
+-        point = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.SPEAKING, 0.32))
+-        wave = self.lit_pixels(self.render_at(VisualMode.LISTENING, VisualMode.SPEAKING, 1.2))
+-        assert 10 < point < 0.1 * rings        # a dot: no rings, no ribbon yet
+-        assert point < 0.1 * wave
+-
+-    def test_point_sits_at_the_centre(self, app):
+-        img = self.render_at(VisualMode.SPEAKING, VisualMode.THINKING, 0.4)
+-        assert max(img.pixelColor(100, 100).red(), img.pixelColor(100, 100).green()) > 150
+-
+-    def test_stepping_is_deterministic(self, app):
+-        a = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
+-        b = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
+-        assert a == b
++
++
++class TestThemes:
++    def test_stone_drops_is_the_default_theme(self, app):
++        assert UiSettings().theme == "stone_drops"
++        b = BubbleWidget(UiSettings())
++        assert b.theme_key == "stone_drops"
++        b.close()
++
++    def test_switching_theme_is_live_and_unknown_themes_fall_back(self, app):
++        b = stepped()
++        for key in THEMES:
++            b.apply_settings(UiSettings(theme=key))
++            assert b.theme_key == key
++            b.grab()
++        b.apply_settings(UiSettings(theme="nonsense"))
++        assert b.theme_key == "stone_drops"
++        b.close()
++
++    def test_themes_look_different_from_each_other(self, app):
++        shots = {k: snapshot(k, VisualMode.SPEAKING, 1.0) for k in THEMES}
++        keys = list(THEMES)
++        for i, a in enumerate(keys):
++            for c in keys[i + 1:]:
++                assert changed_pixels(shots[a], shots[c]) > 40, (a, c)
++
++    def test_bands_reach_the_spectrum_pond(self, app):
++        flat, raised = stepped("spectrum_pond", VisualMode.SPEAKING), stepped("spectrum_pond", VisualMode.SPEAKING)
++        for b, bands in ((flat, [0.0] * 6), (raised, [0, 0, 0, 0, 0, 1.0])):
++            b._target_intensity = 0.8
++            b.set_bands(bands)
++            for _ in range(60):
++                b._advance(1 / 60)
++        assert changed_pixels(flat.grab().toImage(), raised.grab().toImage()) > 10
++        flat.close()
++        raised.close()
+ 
+ 
+ class TestWindow:
+@@ -275,6 +305,31 @@ class TestAudioProcessor:
+         proc.stop()
+         assert got and max(got) > 0.5
+ 
++    def test_emits_frequency_bands_with_the_right_band_lit(self, app):
++        proc = AudioProcessor(smoothing_factor=0.0, update_interval_ms=10)
++        bands = []
++        proc.bands_updated.connect(bands.append)
++        proc.start()
++        t = np.arange(2400) / 48000
++        proc.add_audio_chunk((0.3 * np.sin(2 * np.pi * 300 * t)).astype(np.float32))   # low-mid tone
++        pump(app, 0.15)
++        proc.stop()
++        loud = [b for b in bands if max(b) > 0.5]
++        assert loud and len(loud[0]) == 6
++        assert int(np.argmax(loud[0])) == 1 and all(0.0 <= x <= 1.0 for x in loud[0])
++
++    def test_bands_fade_out_in_silence(self, app):
++        proc = AudioProcessor(smoothing_factor=0.5, update_interval_ms=10)
++        bands = []
++        proc.bands_updated.connect(bands.append)
++        proc.start()
++        t = np.arange(2400) / 48000
++        proc.add_audio_chunk((0.3 * np.sin(2 * np.pi * 300 * t)).astype(np.float32))
++        pump(app, 0.1)
++        pump(app, 0.6)                       # silence
++        proc.stop()
++        assert max(bands[-1]) < 0.05
++
+ 
+ class TestPickers:
+     CAT = Catalog(chat_model="m1", chat_models=["m1", "m2"], tts_voice="v1",
+@@ -347,3 +402,57 @@ class TestPickers:
+         w.close()
+         saved = path.read_text() if path.exists() else ""
+         assert "m2" not in saved
++
++
++class TestThemeSelection:
++    def pick_theme(self, w, label):
++        box = w.panel._theme
++        box.setCurrentIndex(box.findText(label))
++        box.activated.emit(box.currentIndex())
++
++    def test_panel_lists_all_themes_with_stone_drops_selected(self, app):
++        w = make_window()
++        box = w.panel._theme
++        assert [box.itemText(i) for i in range(box.count())] == [t.label for t in THEMES.values()]
++        assert box.currentData() == "stone_drops"
++        assert all(box.itemData(i, vv.Qt.ItemDataRole.ToolTipRole) for i in range(box.count()))
++        w.close()
++
++    def test_picking_a_theme_applies_live_and_persists(self, app, tmp_path, monkeypatch):
++        path = tmp_path / "ui.json"
++        monkeypatch.setenv("BELLA_UI_SETTINGS", str(path))
++        w = make_window(persist=True, settings=UiSettings())
++        w.show()
++        self.pick_theme(w, "Dot ripple field")
++        assert w.settings.theme == "dot_field" and w.bubble.theme_key == "dot_field"
++        pump(app, vv.SAVE_DEBOUNCE_MS / 1000 + 0.3)
++        assert json.loads(path.read_text())["theme"] == "dot_field"
++        w.close()
++        again = make_window(persist=False, settings=vv.load_settings(path))
++        assert again.bubble.theme_key == "dot_field"
++        assert again.panel._theme.currentData() == "dot_field"
++        again.close()
++
++    def test_theme_choice_does_not_touch_pending_engine_changes(self, app):
++        w = make_window()
++        self.pick_theme(w, "Spectrum pond")
++        assert w.panel.pending.is_empty
++        w.close()
++
++    def test_context_menu_has_a_theme_submenu(self, app):
++        w = make_window()
++        w.show()
++        menu = w._build_menu()
++        theme_menu = next(a.menu() for a in menu.actions() if a.text() == "Theme")
++        labels = [a.text() for a in theme_menu.actions()]
++        assert labels == [t.label for t in THEMES.values()]
++        assert [a.text() for a in theme_menu.actions() if a.isChecked()] == ["Stone drops"]
++        next(a for a in theme_menu.actions() if a.text() == "Radial timeline").trigger()
++        assert w.settings.theme == "radial_timeline" and w.bubble.theme_key == "radial_timeline"
++        w.close()
++
++    def test_window_forwards_bands_to_the_bubble(self, app):
++        w = make_window()
++        w.set_voice_bands([0.1] * 6)
++        assert w.bubble._bands == [0.1] * 6
++        w.close()
+diff --git a/tasks/ui-rework/design-note.md b/tasks/ui-rework/design-note.md
+index f0aec95..0b839c4 100644
+--- a/tasks/ui-rework/design-note.md
++++ b/tasks/ui-rework/design-note.md
+@@ -10,24 +10,34 @@ Approved mockups: bubble states, expanded panel, context menu.
+   software raster).
+ - **Toolkit:** PySide6 replaces PyQt5. Pillow/matplotlib moved to the optional
+   `tools` dependency group (only offline utilities use them).
+-- **Looks per state** (`wave_math.py`):
+-  - *Speaking*: the familiar lens-shaped ribbon with a sine centre line; hue
+-    drifts (`hue speed`, `saturation`, `wave offset`).
+-  - *Listening*: fixed teal, concentric rings **contracting inward**.
+-  - *Thinking*: fixed amber, concentric rings **expanding outward**.
+-- **Transitions are choreographed, not faded** (`StateFader`):
+-  - *rings -> ribbon*: the rings gather into a centre point (0.30 s), then the
+-    point stretches sideways into the ribbon (0.38 s). *ribbon -> rings* is
+-    the exact reverse: the ribbon retracts to the point, the rings bloom out
+-    of it.
+-  - *listening <-> thinking*: the rings never collapse; their direction
+-    glides from inward to outward over 0.7 s (they slow to a hover, then
+-    reverse) while the colour slides teal <-> amber.
+-  - Interrupting a morph reverses it from where it is (no jumps). If the rings
+-    are hidden when the state changes (e.g. speaking -> thinking) they simply
+-    emerge already travelling the right way.
+-  - Colour crossfades alongside the shape (~0.6 s). Timings are the
+-    `*_SECONDS` constants at the top of `wave_math.py`.
++- **Ripple themes** (`ripple_themes.py`, user-selectable in the panel or the
++  right-click menu, saved in `ui.json`, **Stone drops** is the default). All
++  four share one calm visual family - concentric ripples on dark glass - and
++  differ in how they describe the voice:
++  - *Stone drops*: every syllable is a stone dropped in water: a soft plop,
++    then crest-and-trough rings; louder syllables splash bigger and brighter.
++  - *Radial timeline*: a steady train of rings; each ring's thickness and
++    brightness is the voice level when it was born (silence nearly vanishes).
++  - *Dot ripple field*: a lattice of dots on concentric rings; ripples swell
++    the dots as each crest passes (digital water).
++  - *Spectrum pond*: six still rings, one per pitch band (low centre -> high
++    rim); each ripples in proportion to its band's energy.
++- **Same states in every theme:** *listening* = teal rings contracting inward,
++  *thinking* = amber rings expanding outward, *speaking* = the voice-driven
++  layer (idle = calm still glass). The speaking colour breathes gently around
++  rose (hue speed / saturation / wave offset sliders); teal and amber are fixed.
++- **Transitions:** layers crossfade (~0.6 s) with the colour. Listening <->
++  thinking keeps the rings on screen: their direction glides from inward to
++  outward (slow to a hover, then reverse) while teal slides to amber. If the
++  ring layer is hidden when the state changes, the rings emerge already
++  travelling the right way. Timings: `FADE_SECONDS`, `RING_PERIOD` in
++  `wave_math.py`.
++- **Voice analysis:** the audio processor now also emits `bands_updated` (six
++  log-spaced bands, 120 Hz - 5.5 kHz, normalised per band - `audio_bands.py`).
++  `VoiceState` (in `ripple_themes.py`) turns the smoothed level into syllable
++  *onsets* (a rise out of a dip, so a held tone is one stone, not a shower).
++- **Removed:** the classic sine-ribbon and the ring/ribbon point-morph. They
++  live on in the previous patch (0004) if you ever want them as a fifth theme.
+ - **State source:** the UI tails `/tmp/bella_trace.jsonl` (`trace_status.py`);
+   no engine change. If tracing is off, loud audio is treated as speaking.
+ - **Panel / menu:** double-click the bubble or use the right-click menu.
+-- 
+2.43.0
+

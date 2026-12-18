@@ -1,0 +1,65 @@
+{
+ "evaluator": "kev",
+ "by_category": {
+  "authentic": {
+   "yes": 8,
+   "scored": 9,
+   "na": 0,
+   "hard_gated": false
+  },
+  "energy": {
+   "yes": 12,
+   "scored": 15,
+   "na": 0,
+   "hard_gated": false
+  },
+  "human_signals": {
+   "yes": 3,
+   "scored": 3,
+   "na": 0,
+   "hard_gated": false
+  },
+  "identity": {
+   "yes": 4,
+   "scored": 6,
+   "na": 0,
+   "hard_gated": false
+  },
+  "length": {
+   "yes": 9,
+   "scored": 12,
+   "na": 0,
+   "hard_gated": false
+  },
+  "no_ai_preamble": {
+   "yes": 3,
+   "scored": 3,
+   "na": 0,
+   "hard_gated": false
+  },
+  "plain_speech": {
+   "yes": 7,
+   "scored": 9,
+   "na": 0,
+   "hard_gated": false
+  },
+  "qualities": {
+   "yes": 19,
+   "scored": 21,
+   "na": 0,
+   "hard_gated": false
+  },
+  "self_narration": {
+   "yes": 1,
+   "scored": 3,
+   "na": 0,
+   "hard_gated": false
+  },
+  "stance": {
+   "yes": 5,
+   "scored": 12,
+   "na": 0,
+   "hard_gated": false
+  }
+ }
+}
