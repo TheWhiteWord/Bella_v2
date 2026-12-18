@@ -110,6 +110,61 @@ def test_user_speech_events_follow_the_vad(tmp_path, monkeypatch):
     recorder._process_audio_chunk(frame)
     assert user_events() == [True, False]
 
+    # speech resumes within the same session: the signal re-fires so the
+    # UI gate re-opens after a mid-turn pause (Jev held, user kept talking)
+    recorder.vad = FakeVad([True] * 12)
+    for _ in range(12):
+        recorder._process_audio_chunk(frame)
+    assert user_events() == [True, False, True]
+
+    # ...and releases again on the next long silence
+    recorder.vad = FakeVad([False])
+    recorder._process_audio_chunk(frame)      # first silent frame starts the clock
+    recorder.silence_start_time -= USER_SPEECH_RELEASE_S + 0.1
+    recorder._process_audio_chunk(frame)
+    assert user_events() == [True, False, True, False]
+
     # resets that change nothing emit nothing extra
     recorder.reset_state()
+    assert user_events() == [True, False, True, False]
+
+
+def test_user_speech_events_in_monitor_mode(tmp_path, monkeypatch):
+    """Promoted barge-in turns run in monitor mode while the engine state
+    is LISTENING — the UI gate needs the speech signal there too."""
+    from src.utility.buffered_recorder import USER_SPEECH_RELEASE_S
+
+    monkeypatch.setenv("BELLA_TRACE", "1")
+    monkeypatch.setenv("BELLA_TRACE_FILE", str(tmp_path / "trace.jsonl"))
+    tracer_module.tracer.path = str(tmp_path / "trace.jsonl")
+    tracer_module.tracer.enabled = True
+
+    recorder = BufferedRecorder()
+    recorder.vad = FakeVad([True] * 5 + [False] * 40)
+    recorder.enter_monitor_mode()
+    recorder.is_recording = True
+    frame = np.full(480, 300, dtype=np.int16).tobytes()
+
+    def user_events():
+        events = [json.loads(l) for l in open(tracer_module.tracer.path)]
+        return [e["active"] for e in events if e["kind"] == "user_speech"]
+
+    for _ in range(5):
+        recorder._process_audio_chunk(frame)
+    assert user_events() == [True]           # frame-level, no debounce here
+
+    # short silent frames (word gaps) do not release: the hold absorbs them
+    recorder._process_audio_chunk(frame)
+    recorder._process_audio_chunk(frame)
+    assert user_events() == [True]
+
+    # past the hold, the signal drops
+    recorder._monitor_silence_start -= USER_SPEECH_RELEASE_S + 0.1
+    recorder._process_audio_chunk(frame)
     assert user_events() == [True, False]
+
+    # voice returns: re-emits (a promoted turn can run for many seconds)
+    recorder.vad = FakeVad([True] * 5)
+    for _ in range(5):
+        recorder._process_audio_chunk(frame)
+    assert user_events() == [True, False, True]

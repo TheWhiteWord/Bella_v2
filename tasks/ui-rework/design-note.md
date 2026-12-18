@@ -113,8 +113,19 @@ Approved mockups: bubble states, expanded panel, context menu.
   sides. Loading is static. Without a mic: manual modes + synthetic voice.
 
 ## Known edge cases (deferred)
-- Barge-in promoted turns: the recorder's monitor mode does not emit
-  `user_speech`, so during a promoted turn the gate shows rest even while
-  the user speaks. `interrupt.detect` covers barge-in itself.
 - Ribbon theme transitions are StateFader crossfades + the latch morph;
   the rings-gather-into-point choreography is not wired yet.
+
+## Gate fixes (2026-12-19, from live-trace diagnosis)
+Diagnosed from /tmp/bella_trace.jsonl of a real session; two emission
+defects, both fixed additively (no turn/EOU/interrupt logic touched):
+- **Monitor mode emitted no user_speech**: promoted barge-in turns run in
+  monitor mode while the engine state is LISTENING, so blocking comments
+  (interrupt.commit -> promote) showed no voice traces at all — including
+  one 7-second utterance in the trace. Monitor mode now emits on voice
+  frames with the same 0.5 s release hold (word gaps absorbed).
+- **No re-emit within a session**: the signal only fired on the
+  voice_detected flip (once per session), so after a mid-turn release the
+  gate never re-opened while the user kept talking (Jev holds). Now
+  re-emitted on every debounced voice stretch; the helper no-ops while
+  unchanged.

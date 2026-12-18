@@ -66,6 +66,7 @@ class BufferedRecorder:
         self.is_recording = False
         self.voice_detected = False
         self._user_speech_emitted = False   # last user_speech trace value
+        self._monitor_silence_start = None  # monitor-mode release hold clock
         self.last_debug_time = time.time()
         self.debug_interval = 0.5
         
@@ -272,6 +273,19 @@ class BufferedRecorder:
                             0, len(self.recording_buffer) - 1 - self.pre_roll_frames
                         )
                     self.last_voice_idx = len(self.recording_buffer) - 1
+                    # The UI gate also covers promoted barge-in turns (engine
+                    # state LISTENING while still in monitor mode), so the
+                    # speech signal must fire here too.  Frame-level VAD, but
+                    # the release hold below absorbs word gaps.
+                    self._monitor_silence_start = None
+                    self._emit_user_speech(True)
+                elif self._user_speech_emitted:
+                    if self._monitor_silence_start is None:
+                        self._monitor_silence_start = time.time()
+                    elif (time.time() - self._monitor_silence_start
+                          >= USER_SPEECH_RELEASE_S):
+                        self._emit_user_speech(False)
+                        self._monitor_silence_start = None
                 self._trim_monitor_buffer()
             return
 
@@ -284,10 +298,14 @@ class BufferedRecorder:
             if self.valid_frame_count >= (max(self.min_valid_frames, 10)):
                 if not self.voice_detected:
                     self.voice_detected = True
-                    self._emit_user_speech(True)
                     if self.debug_mode:
                         print("\nVoice detected!")
-                
+                # Re-emit on every debounced voice stretch, not only on the
+                # first flip: after a mid-turn release the UI gate must
+                # re-open when speech resumes.  The helper no-ops while the
+                # emitted value is unchanged.
+                self._emit_user_speech(True)
+
                 # Reset silence tracking
                 self.silence_start_time = None
                 self._eou_candidate = False
@@ -334,6 +352,7 @@ class BufferedRecorder:
         self.should_stop = False
         self.voice_detected = False
         self._emit_user_speech(False)
+        self._monitor_silence_start = None
         self.valid_frame_count = 0
         self.silence_start_time = None
         self.speech_start_idx = None
