@@ -8,8 +8,10 @@ with an expandable panel that slides out to the right.
   the Wayland-safe way; falls back to manual moves where unavailable).
 * Double-click the bubble, or use the menu, to open/close the panel.
 * Right-click for the quick menu.
-* Pipeline state (listening/speaking) is read from the engine's
-  trace file; voice intensity comes from the audio processor.
+* Modes are SOUND-DRIVEN (SoundModeDecider): her voice on the output tap
+  means SPEAKING, your voice on the mic tap means LISTENING (output wins —
+  the mic hears her speakers).  The engine's trace only decides LOADING
+  (boot/warmup) — the one thing no microphone can hear.
 """
 from __future__ import annotations
 
@@ -27,14 +29,18 @@ from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QMenu, QWidge
 from bubble_widget import BubbleWidget
 from endpoint_catalog import CatalogLoader, read_current
 from panel_widget import PANEL_WIDTH, STATUS, PanelWidget
+from sound_modes import SoundModeDecider
 from trace_status import TraceTail
 from ui_settings import UiSettings, load_settings, save_settings
 from ripple_themes import THEMES
-from wave_math import TURN_SILENCE_SECONDS, VisualMode, mode_for_state
+from wave_math import VisualMode
 
 DEFAULT_SIZE = 200
 DEFAULT_POSITION = (100, 100)
 TRACE_POLL_MS = 100
+SOUND_TICK_MS = 30
+BOOT_GRACE_S = 15.0     # no engine trace at all within this long after
+                        # boot -> give up on LOADING, run on sound alone
 SAVE_DEBOUNCE_MS = 400
 PANEL_ANIM_MS = 220
 SIZES = [150, 200, 250, 300, 350, 400]
@@ -68,16 +74,20 @@ class VoiceVisualizerWindow(QWidget):
 
     def __init__(self, size: Optional[int] = None, position=None,
                  settings: Optional[UiSettings] = None, trace=True,
-                 load_catalog: bool = True, persist: bool = True):
+                 load_catalog: bool = True, persist: bool = True,
+                 sound_driven: bool = True):
         super().__init__()
         self.settings = (settings or load_settings()).clamped()
         if size:
             self.settings = replace(self.settings, size=size).clamped()
         self._persist = persist
+        self._sound_driven = sound_driven
         self._mode = VisualMode.LOADING   # boot: warming up until the mic is ready
         self._panel_open = False
-        self._have_trace_state = False
-        self._last_voice_t = time.monotonic()   # no-trace turn hold
+        self._had_engine_state = False     # engine left WARMUP this run
+        self._boot_t = time.monotonic()
+        self._output_level = 0.0           # latest output (her voice) intensity
+        self._mic_level = 0.0              # latest mic (user voice) intensity
 
         self.setWindowTitle("Bella")
         self._apply_flags()
@@ -119,12 +129,20 @@ class VoiceVisualizerWindow(QWidget):
         self._save_timer.timeout.connect(lambda: save_settings(self.settings))
 
         self._tail: Optional[TraceTail] = TraceTail() if trace else None
-        self._mic_level = 0.0     # latest mic (user input) intensity, 0..1
         if self._tail is not None:
             self._trace_timer = QTimer(self)
             self._trace_timer.setInterval(TRACE_POLL_MS)
             self._trace_timer.timeout.connect(self._poll_trace)
             self._trace_timer.start()
+
+        self._decider: Optional[SoundModeDecider] = None
+        if self._sound_driven:
+            self._decider = SoundModeDecider()
+            self._last_sound_t = time.monotonic()
+            self._sound_timer = QTimer(self)
+            self._sound_timer.setInterval(SOUND_TICK_MS)
+            self._sound_timer.timeout.connect(self._sound_tick)
+            self._sound_timer.start()
 
         self.panel.set_catalog(read_current())
         self._loader = CatalogLoader(self)
@@ -148,30 +166,11 @@ class VoiceVisualizerWindow(QWidget):
         self.panel.set_mode(mode)
 
     def set_voice_intensity(self, intensity: float) -> None:
-        """Called from the audio processor (0..1)."""
+        """Called from the output audio processor (0..1) — her voice leaving
+        the speakers.  Feeds the bubble and remembers the level; the mode
+        decision happens on the sound timer (SoundModeDecider)."""
+        self._output_level = intensity
         self.bubble.set_intensity(intensity)
-        # No trace (BELLA_TRACE=0): fall back to "loud audio means speaking".
-        if self._tail is not None and not self._have_trace_state:
-            if intensity > 0.03 and self._mode in (VisualMode.IDLE, VisualMode.LOADING):
-                self.bubble.set_mode(VisualMode.SPEAKING)
-            elif intensity <= 0.03 and self.bubble.mode is VisualMode.SPEAKING:
-                self.bubble.set_mode(VisualMode.IDLE)
-
-    # Dormant variant preserved from ribbon-work (not called): the no-trace
-    # fallback with the ribbon's turn hold — short pauses keep the line, only
-    # a long silence (TURN_SILENCE_SECONDS) ends the turn.  Superseded by the
-    # turn latch now living in the bubble widget's ribbon path; kept for
-    # reference.
-    # def set_voice_intensity(self, intensity: float) -> None:
-    #     self.bubble.set_intensity(intensity)
-    #     if self._tail is not None and not self._have_trace_state:
-    #         if intensity > 0.03:
-    #             self._last_voice_t = time.monotonic()
-    #             if self._mode is VisualMode.IDLE:
-    #                 self.bubble.set_mode(VisualMode.SPEAKING)
-    #         elif (self.bubble.mode is VisualMode.SPEAKING
-    #               and time.monotonic() - self._last_voice_t >= TURN_SILENCE_SECONDS):
-    #             self.bubble.set_mode(VisualMode.IDLE)
 
     def set_voice_bands(self, bands) -> None:
         """Per-band energies from the audio processor (spectrum-pond theme)."""
@@ -182,22 +181,40 @@ class VoiceVisualizerWindow(QWidget):
         channel, tapped independently of the engine."""
         self._mic_level = intensity
 
+    def _engine_loading(self) -> bool:
+        """LOADING is the one mode sound cannot decide: the engine is
+        booting (no state yet this run, or WARMUP).  With no engine at
+        all, the boot grace expires and the sound rules take over."""
+        if self._tail is None or self._had_engine_state:
+            return False
+        if self._tail.state is not None:
+            return True
+        return (time.monotonic() - self._boot_t) < BOOT_GRACE_S
+
+    def _sound_tick(self) -> None:
+        """The sound-driven mode decision, on a fixed timer."""
+        assert self._decider is not None
+        now = time.monotonic()
+        dt = now - self._last_sound_t
+        self._last_sound_t = now
+        mode = self._decider.update(dt, self._output_level, self._mic_level,
+                                    loading=self._engine_loading())
+        if mode is not self._mode:
+            self.set_mode(mode)
+
     def _poll_trace(self) -> None:
+        """Maintain the boot/warmup flag only — every other mode decision
+        is sound-driven (SoundModeDecider), not engine-state-driven."""
         assert self._tail is not None
         self._tail.poll()
-        if self._tail.state is None:
-            if self._have_trace_state:       # trace was reset by a new engine run
-                self._have_trace_state = False
-                self.set_mode(VisualMode.LOADING)   # the engine is warming up again
-            return
-        self._have_trace_state = True
-        mode = mode_for_state(self._tail.state)
-        if mode is VisualMode.LISTENING and not self._tail.user_speaking:
-            # Mic open but the user is silent: rest, not listening.  The
-            # LISTENING look is the "I hear you" feedback while they speak.
-            mode = VisualMode.IDLE
-        if mode is not self._mode or mode is not self.bubble.mode:
-            self.set_mode(mode)
+        state = self._tail.state
+        if state is None:
+            if self._had_engine_state:
+                # trace was reset: a new engine run is booting -> LOADING
+                self._had_engine_state = False
+                self._boot_t = time.monotonic()
+        elif state.upper() != "WARMUP":
+            self._had_engine_state = True
 
     # ---- settings -------------------------------------------------------
 

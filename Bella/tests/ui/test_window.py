@@ -14,6 +14,7 @@ from audio_processor import AudioProcessor
 from bubble_widget import BubbleWidget
 from endpoint_catalog import Catalog
 from ripple_themes import THEMES, VoiceState, get_theme
+from sound_modes import SoundModeDecider
 from ui_settings import UiSettings
 from voice_visualizer import VoiceVisualizerWindow
 from wave_math import VisualMode
@@ -303,35 +304,49 @@ class TestWindow:
         assert json.loads(path.read_text())["size"] == 250
         w.close()
 
-    def test_trace_file_drives_mode(self, app, tmp_path, monkeypatch):
+    def test_trace_only_decides_loading(self, app, tmp_path, monkeypatch):
+        """The engine's trace decides LOADING (boot/warmup) and nothing
+        else: every other mode comes from the sound channels."""
         trace = tmp_path / "trace.jsonl"
         monkeypatch.setenv("BELLA_TRACE_FILE", str(trace))
         w = make_window(trace=True)
+        w._decider = SoundModeDecider(output_onset_s=0.1, output_hold_s=0.3,
+                                     mic_hold_s=0.2)
         w.show()
         assert w.mode is VisualMode.LOADING          # boots into loading
         trace.write_text(json.dumps({"kind": "state", "state": "WARMUP"}) + "\n")
         pump(app, 0.35)
         assert w.mode is VisualMode.LOADING
         with open(trace, "a") as f:
-            # the engine thinks too fast to visualize: rest while it thinks
-            f.write(json.dumps({"kind": "state", "state": "THINKING"}) + "\n")
+            f.write(json.dumps({"kind": "state", "state": "LISTENING"}) + "\n")
         pump(app, 0.35)
-        assert w.mode is VisualMode.IDLE
+        assert w.mode is VisualMode.IDLE             # engine ready, no sound: rest
         with open(trace, "a") as f:
+            # engine states no longer drive the modes: SPEAKING in the
+            # trace with silent output changes nothing
             f.write(json.dumps({"kind": "state", "state": "SPEAKING"}) + "\n")
         pump(app, 0.35)
+        assert w.mode is VisualMode.IDLE
+        w.set_voice_intensity(0.6)                   # but sound does
+        pump(app, 0.3)
         assert w.mode is VisualMode.SPEAKING
+        w.set_voice_intensity(0.0)
+        pump(app, 0.5)
+        assert w.mode is VisualMode.IDLE
         trace.write_text("")                       # new engine run truncates the file
         pump(app, 0.35)
         assert w.mode is VisualMode.LOADING         # warming up again
         w.close()
 
-    def test_listening_state_waits_for_user_speech(self, app, tmp_path, monkeypatch):
+    def test_listening_comes_from_the_mic_not_the_trace(self, app, tmp_path, monkeypatch):
         """The LISTENING look is the 'I hear you' feedback: it comes on
-        only while the recorder's VAD says the user is speaking."""
+        only while the mic tap hears the user — the recorder's VAD events
+        in the trace no longer drive it."""
         trace = tmp_path / "trace.jsonl"
         monkeypatch.setenv("BELLA_TRACE_FILE", str(trace))
         w = make_window(trace=True)
+        w._decider = SoundModeDecider(output_onset_s=0.1, output_hold_s=0.3,
+                                     mic_hold_s=0.2)
         w.show()
         trace.write_text(json.dumps({"kind": "state", "state": "LISTENING"}) + "\n")
         pump(app, 0.35)
@@ -339,21 +354,31 @@ class TestWindow:
         with open(trace, "a") as f:
             f.write(json.dumps({"kind": "user_speech", "active": True}) + "\n")
         pump(app, 0.35)
-        assert w.mode is VisualMode.LISTENING        # the user is speaking
-        with open(trace, "a") as f:
-            f.write(json.dumps({"kind": "user_speech", "active": False}) + "\n")
-        pump(app, 0.35)
+        assert w.mode is VisualMode.IDLE             # trace VAD events: ignored
+        w.set_mic_intensity(0.5)                     # the mic tap hears the user
+        pump(app, 0.3)
+        assert w.mode is VisualMode.LISTENING
+        w.set_mic_intensity(0.0)
+        pump(app, 0.15)
+        assert w.mode is VisualMode.LISTENING        # hold bridges word gaps
+        pump(app, 0.3)
         assert w.mode is VisualMode.IDLE             # and stops: back to rest
         w.close()
 
-    def test_without_trace_loud_audio_means_speaking(self, app, tmp_path, monkeypatch):
+    def test_without_engine_loud_audio_means_speaking(self, app, tmp_path, monkeypatch):
         monkeypatch.setenv("BELLA_TRACE_FILE", str(tmp_path / "absent.jsonl"))
-        w = make_window(trace=True)
+        w = make_window(trace=False)                 # no engine: sound rules from boot
+        w._decider = SoundModeDecider(output_onset_s=0.1, output_hold_s=0.3,
+                                     mic_hold_s=0.2)
         w.show()
+        pump(app, 0.1)
+        assert w.mode is VisualMode.IDLE
         w.set_voice_intensity(0.6)
-        assert w.bubble.mode is VisualMode.SPEAKING
+        pump(app, 0.3)
+        assert w.mode is VisualMode.SPEAKING
         w.set_voice_intensity(0.0)
-        assert w.bubble.mode is VisualMode.IDLE
+        pump(app, 0.5)
+        assert w.mode is VisualMode.IDLE
         w.close()
 
     def test_catalog_populates_pickers_and_keeps_current(self, app):

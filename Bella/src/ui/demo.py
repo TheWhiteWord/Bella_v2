@@ -265,7 +265,8 @@ class MicInput:
 
 def main() -> int:
     app = QApplication(sys.argv)
-    win = VoiceVisualizerWindow(trace=False, load_catalog=True)
+    win = VoiceVisualizerWindow(trace=False, load_catalog=True,
+                                sound_driven=False)   # the bench drives modes itself
     win.show()
 
     source = detect_mic_source()
