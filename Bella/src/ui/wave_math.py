@@ -38,7 +38,11 @@ SPEAKING_BASE_SAT = 0.64
 RIBBON_POINTS = 90
 FADE_SECONDS = 0.6           # colour crossfade
 GATHER_SECONDS = 0.30        # rings <-> point
-EXPAND_SECONDS = 0.38        # point <-> ribbon
+EXPAND_SECONDS = 0.38        # point -> ribbon (eased on read)
+RETRACT_SECONDS = 0.25       # ribbon -> point, LINEAR in visual extent:
+                             # constant tip speed, no eased tail (the old
+                             # smoothstep read-out crawled through the last
+                             # quarter of the retract — user-settled)
 FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 TURN_SILENCE_SECONDS = 2.0   # silence that ends a speaking turn: the line
@@ -203,6 +207,12 @@ def smoothstep(x: float) -> float:
     return x * x * (3.0 - 2.0 * x)
 
 
+def smoothstep_inv(y: float) -> float:
+    """Inverse of :func:`smoothstep` on [0, 1] (closed form)."""
+    y = min(max(y, 0.0), 1.0)
+    return 0.5 - math.sin(math.asin(1.0 - 2.0 * y) / 3.0)
+
+
 def ribbon_half_width(extent: float, x_margin: float = 0.07) -> float:
     """Half width (diameter units) of the ribbon's reach at ``extent``."""
     full_half = 0.5 - x_margin
@@ -324,8 +334,10 @@ class StateFader:
     * rings -> ribbon: the rings gather into the centre point
       (``ring_scale`` 1 -> 0, ``GATHER_SECONDS``), then the point stretches
       into the ribbon (``ribbon_extent`` 0 -> 1, ``EXPAND_SECONDS``);
-    * ribbon -> rings: the reverse.  Interrupting a morph midway simply
-      reverses it from where it is, so there are never jumps.
+    * ribbon -> rings: the ribbon retracts at constant tip speed (linear
+      in visual extent, ``RETRACT_SECONDS`` — no eased tail), then the
+      rings emerge.  Interrupting a morph midway simply reverses it from
+      where it is, so there are never jumps.
 
     Between the two ring looks nothing collapses: ``flow`` glides from 0
     (inward, listening) to 1 (outward, idle) over ``FLOW_SECONDS``, so the
@@ -342,8 +354,9 @@ class StateFader:
         self.inward = 0.0
         self.outward = 1.0
         self.mode = VisualMode.IDLE
-        self._ring_lin = 1.0     # linear progress counters; eased on read
-        self._rib_lin = 0.0
+        self._ring_lin = 1.0     # linear progress counter; eased on read
+        self._rib_lin = 0.0      # expand counter (eased on read)
+        self._rib_vis = 0.0      # visual ribbon extent; the retract slews this
         self._flow_lin = 1.0     # outward, matching the idle start
         self.phase = 0.0         # accumulated ring phase (periods)
 
@@ -357,7 +370,7 @@ class StateFader:
     @property
     def ribbon_extent(self) -> float:
         """0 = the point, 1 = full-width ribbon."""
-        return smoothstep(self._rib_lin)
+        return self._rib_vis
 
     @property
     def flow(self) -> float:
@@ -379,9 +392,14 @@ class StateFader:
             self._ring_lin = max(0.0, self._ring_lin - dt / GATHER_SECONDS)
             if self._ring_lin <= 0.02:
                 self._rib_lin = min(1.0, self._rib_lin + dt / EXPAND_SECONDS)
+                self._rib_vis = smoothstep(self._rib_lin)
         else:          # the ribbon shrinks to the point, then the rings emerge
-            self._rib_lin = max(0.0, self._rib_lin - dt / EXPAND_SECONDS)
-            if self._rib_lin <= 0.02:
+            # linear in VISUAL extent: constant tip speed all the way into
+            # the point.  _rib_lin is synced so an interrupting expand
+            # resumes from exactly here.
+            self._rib_vis = max(0.0, self._rib_vis - dt / RETRACT_SECONDS)
+            self._rib_lin = smoothstep_inv(self._rib_vis)
+            if self._rib_vis <= 0.0:
                 self._ring_lin = min(1.0, self._ring_lin + dt / GATHER_SECONDS)
             target = 1.0 if t_out else 0.0
             if self.ring_scale < 0.02:

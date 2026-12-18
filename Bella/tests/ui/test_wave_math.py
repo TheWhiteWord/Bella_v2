@@ -384,9 +384,28 @@ class TestMorph:
         f = self.settle(VisualMode.SPEAKING)
         trace = self.run(f, VisualMode.IDLE, 1.0)
         first_ring = next(i for i, t in enumerate(trace) if t[0] > 0.0)
-        assert trace[first_ring - 1][1] <= 0.02          # ribbon fully retracted first
+        assert trace[first_ring][1] == 0.0               # ribbon fully retracted first
+        assert all(t[1] == 0.0 for t in trace[first_ring:])   # and stays retracted
         assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
         assert trace[-1][:2] == (1.0, 0.0)
+
+    def test_ribbon_retracts_at_constant_tip_speed(self):
+        """Linear in visual extent: every frame covers the same distance,
+        so the last quarter no longer crawls (the old smoothstep tail)."""
+        f = self.settle(VisualMode.SPEAKING)
+        dt = 1 / 60
+        steps = []
+        prev = f.ribbon_extent
+        t = 0.0
+        while f.ribbon_extent > 0.0 and t < 2.0:
+            f.update(dt, VisualMode.IDLE)
+            t += dt
+            if f.ribbon_extent > 0.0:      # skip the final clamping frame
+                steps.append(prev - f.ribbon_extent)
+            prev = f.ribbon_extent
+        full = dt / wm.RETRACT_SECONDS
+        assert steps and all(s == pytest.approx(full) for s in steps)
+        assert t == pytest.approx(wm.RETRACT_SECONDS, abs=2 * dt)
 
     def test_never_rings_and_ribbon_at_full_size_together(self):
         for start, end in ((VisualMode.LISTENING, VisualMode.SPEAKING),
