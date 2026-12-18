@@ -104,7 +104,12 @@ Approved mockups: bubble states, expanded panel, context menu.
   mode — the engine state is the turn signal, so Bella's inter-chunk audio
   gaps only flatten the wave, they never retract the line (ribbon-work's
   fader held the same way; its audio-silence latch was the demo bench's
-  turn-end proxy). Contracts once when the mode leaves speaking.
+  turn-end proxy). The retract follows the SOUND, not the state event:
+  the engine registers end of delivery when the last PCM reaches the
+  player pipe (remote_tts `wait_until_done` = queue.join + fixed 1 s),
+  which can precede the audible end by seconds — so after mode-leave a
+  tail holds the line while the output tap still hears her voice and
+  folds after RETRACT_HOLD_S (0.5 s) of actual silence.
   The dormant `RibbonBubbleWidget` duplicate was removed; `RibbonFader`
   stays preserved in wave_math.py for the deferred rings-gather-into-point
   transition choreography (a later refinement pass with previews).

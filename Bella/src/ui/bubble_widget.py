@@ -42,9 +42,14 @@ BODY_HALF_UNITS = 0.002      # stream half-thickness, diameter units
 # Speaking extent: the wave grows out of the centre point on voice onset
 # and then HOLDS for the whole turn — pauses only flatten the wave
 # (loudness shapes the amplitude, not the length).  The line contracts
-# only when the mode leaves speaking (the engine's turn end).
-# Intensity at or below EXTENT_FLOOR counts as no voice yet (onset gate).
+# when her voice actually stops sounding: the engine registers the end of
+# delivery when the last PCM is handed to the player pipe, which can be
+# seconds before the sound leaves the speakers, so the mode leaving
+# SPEAKING starts a tail that holds while the output is still audible and
+# folds after RETRACT_HOLD_S of silence.  Intensity at or below
+# EXTENT_FLOOR counts as no voice (onset gate / tail silence).
 EXTENT_FLOOR = 0.08
+RETRACT_HOLD_S = 0.5   # output silence after mode-leave before the line folds
 RETRACT_RATE = 4.0     # reach units per second at full retract speed; inside
                        # the ploop zone (retract_rate) it drops to a constant
                        # slow rate so the drop's re-form stays visible
@@ -83,6 +88,7 @@ class BubbleWidget(QWidget):
         self._anim_t = 0.0          # seconds of animation time (drives the wave phase)
         self._audio_extent = 0.0    # speaking: voice-driven reach of the wave
         self._turn_active = False   # the line holds while a turn is live
+        self._tail_silence_t = 0.0  # output silence accumulated after mode-leave
         self._extent_level = 0.0    # fast-release follower of the voice, for the onset
         self._expand_t = 0.0        # eased expand progress (0..1 over EXPAND_SECONDS)
         self._retract_w = 0.0       # 0 = expand drop profile, 1 = retract profile
@@ -154,12 +160,16 @@ class BubbleWidget(QWidget):
         The mode IS the turn: the engine emits SPEAKING when delivery
         starts and leaves it when the turn ends.  So the line expands once
         on voice onset, HOLDS for the whole turn — pauses only flatten the
-        wave (the envelope shapes amplitude, not reach) — and contracts
-        once when the mode leaves speaking.  Ribbon-work held the line the
-        same way (its fader pinned the extent to the mode); the
-        audio-silence latch there was the demo bench's turn-end proxy,
-        which the live engine's state replaces — measured against Bella's
-        own audio gaps it retracted mid-turn.
+        wave (the envelope shapes amplitude, not reach).  The retract
+        follows the SOUND, not the state event: the engine registers the
+        end of delivery when the last PCM reaches the player pipe, which
+        can precede the audible end by seconds, so after mode-leave the
+        line holds while her voice is still audible and folds after
+        RETRACT_HOLD_S of silence.  Ribbon-work held the line the same
+        way (its fader pinned the extent to the mode); the audio-silence
+        latch there was the demo bench's turn-end proxy, which the live
+        engine's state replaces — measured against Bella's own audio gaps
+        it retracted mid-turn.
         """
         self._anim_t += dt
         # the ribbon samples this history per point (centre first, tips last)
@@ -171,9 +181,23 @@ class BubbleWidget(QWidget):
         if self._mode is VisualMode.SPEAKING:
             if not self._turn_active and self._extent_level > EXTENT_FLOOR:
                 self._turn_active = True       # voice onset: expand once
+            self._tail_silence_t = 0.0
+            target = 1.0 if self._turn_active else 0.0
+        elif self._turn_active:
+            # Mode left speaking, but the engine registers the end of
+            # delivery when the last PCM reaches the player pipe — her
+            # voice can still be sounding for seconds after that
+            # (remote_tts.wait_until_done is queue.join() plus a fixed
+            # 1 s).  Keep the line while the output is audible; fold only
+            # after RETRACT_HOLD_S of actual silence.
+            if self._extent_level > EXTENT_FLOOR:
+                self._tail_silence_t = 0.0
+            else:
+                self._tail_silence_t += dt
+            if self._tail_silence_t >= RETRACT_HOLD_S:
+                self._turn_active = False
             target = 1.0 if self._turn_active else 0.0
         else:
-            self._turn_active = False          # turn end: contract once
             target = 0.0
         # extend: eased over EXPAND_SECONDS — ribbon-work's approved pacing
         # (the dormant fader eased the point->line stretch with smoothstep).

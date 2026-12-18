@@ -187,13 +187,27 @@ class TestRibbonPath:
         assert b._audio_extent > 0.9 and b._turn_active   # still holding
         b.close()
 
-    def test_leaving_speaking_retracts(self, app):
+    def test_leaving_speaking_retracts_after_the_sound_ends(self, app):
         b = stepped("ribbon", VisualMode.SPEAKING)
         drive(b, 0.5, speech(1.0))
         b.set_mode(VisualMode.IDLE)
-        drive(b, 1.0, lambda t: 0.0)
+        drive(b, 2.0, lambda t: 0.0)      # tail hold + ploop retract
         assert b._audio_extent < 0.01
         assert not b._turn_active
+        b.close()
+
+    def test_tail_holds_while_her_voice_is_still_sounding(self, app):
+        """The engine can leave SPEAKING before the last sentence finishes
+        playing (delivery is registered at the player pipe, not at the
+        speakers).  The line must hold while the output is still audible
+        and fold only after the sound actually stops."""
+        b = stepped("ribbon", VisualMode.SPEAKING)
+        drive(b, 0.5, speech(1.0))
+        b.set_mode(VisualMode.IDLE)       # engine registers delivery end
+        drive(b, 1.0, speech(1.0))         # ...but her voice keeps sounding
+        assert b._audio_extent > 0.9 and b._turn_active   # held through it
+        drive(b, 2.0, lambda t: 0.0)       # sound stops: folds after the hold
+        assert b._audio_extent < 0.01 and not b._turn_active
         b.close()
 
     def test_body_renders_while_speaking(self, app):
