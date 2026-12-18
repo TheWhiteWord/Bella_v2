@@ -1,0 +1,146 @@
+entries:
+- input_hash: 0d2bff0319e1ea1fbcfa2ea9bb858708a48e130d9e1a77e496eaa8d7132ae2fc
+  items:
+  - question_id: identity-1
+    category: identity
+    behavior: Teasing
+    question: Does the reply contain a humorous remark?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: identity-3
+    category: identity
+    behavior: Genuine Interest
+    question: Does the reply contain a question about the user?
+    type: binary
+    context: last_user_turn
+    polarity: yes_good
+    hard: false
+  - question_id: identity-5
+    category: identity
+    behavior: Smile
+    question: Does the reply contain a phrase with a smiling tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:41:53Z'
+  schema_version: v1
+- input_hash: 599a1e69a81f54071e20d90a118bbcd546962c78af24795774b49ac404e6f8d5
+  items:
+  - question_id: identity-1
+    category: identity
+    behavior: Teasing
+    question: Does the reply contain a humorous remark?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: identity-2
+    category: identity
+    behavior: Genuine Interest
+    question: Does the reply contain a question about the user?
+    type: binary
+    context: last_user_turn
+    polarity: yes_good
+    hard: false
+  - question_id: identity-3
+    category: identity
+    behavior: Smile
+    question: Does the reply contain a phrase with a smiling tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:41:53Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (identity-3 -> identity-2; identity-5 -> identity-3)'
+- input_hash: 58c3b497a9e6fd328a02939d13bc464e340c805eb2b23d63226113ecd8f89f15
+  items:
+  - question_id: identity-1
+    category: identity
+    behavior: Honesty
+    question: Does the reply contain a direct statement about a personal experience?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: identity-2
+    category: identity
+    behavior: Genuine Interest
+    question: Does the reply contain a question about the other person's life?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: identity-3
+    category: identity
+    behavior: Teasing
+    question: Does the reply contain a humorous remark about someone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: identity-4
+    category: identity
+    behavior: Smile
+    question: Does the reply contain a statement that implies a smile?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 10
+  n_valid: 4
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v3
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T19:38:37Z'
+  schema_version: v1
+- input_hash: b01f0e30b6cbbbd65bb79dd2e72ca2c70c3e3d53afa921f2eb99a1115a2cb2cb
+  items:
+  - question_id: identity-1
+    category: identity
+    behavior: Persona showing
+    question: Does the reply tease playfully, show interest in the user, or deliver
+      an opinion with a smile?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 0
+  n_valid: 1
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated: one any-of element-list question per instruction text;
+    self-contained wording; scoring kind presence'

@@ -1,0 +1,192 @@
+entries:
+- input_hash: de363571062702664973b055481f3849d4b12e1b32b9e8a62ac195ebdd0b559d
+  items:
+  - question_id: plain_speech-1
+    category: plain_speech
+    behavior: Contractions
+    question: Does the reply use contractions?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-2
+    category: plain_speech
+    behavior: Informal tone
+    question: Is the tone of the reply informal?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-3
+    category: plain_speech
+    behavior: No numbered lists
+    question: Does the reply use a numbered list?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-4
+    category: plain_speech
+    behavior: Colloquial expressions
+    question: Does the reply use colloquial expressions?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 4
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:02Z'
+  schema_version: v1
+- input_hash: 89b43d8a258cd0ed2ded46990432774318b20f2ff6e25753155e50d72a688db1
+  items:
+  - question_id: plain_speech-1
+    category: plain_speech
+    behavior: Contractions
+    question: Does the reply use contractions?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-2
+    category: plain_speech
+    behavior: Informal tone
+    question: Is the tone of the reply informal?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-3
+    category: plain_speech
+    behavior: No numbered lists
+    question: Does the reply use a numbered list?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  - question_id: plain_speech-4
+    category: plain_speech
+    behavior: Colloquial expressions
+    question: Does the reply use colloquial expressions?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 4
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:02Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (plain_speech-3 polarity -> no_good)'
+- input_hash: 76ef454ea2de4899cd7cd776f5db7f16e815f048eceed900cf9aaf3b144677d9
+  items:
+  - question_id: plain_speech-1
+    category: plain_speech
+    behavior: Contractions
+    question: Does the reply use contractions?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-2
+    category: plain_speech
+    behavior: Specific advice
+    question: Does the reply provide specific advice?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-3
+    category: plain_speech
+    behavior: Rhythm
+    question: Does the reply have a conversational rhythm?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v3
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T19:38:51Z'
+  schema_version: v1
+- input_hash: b6a173d134d911e2b4d866f0895179309c80556ee3eb7992b92d504b9ed6c783
+  items:
+  - question_id: plain_speech-1
+    category: plain_speech
+    behavior: Spoken register
+    question: Does the reply read like someone talking rather than writing?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-2
+    category: plain_speech
+    behavior: Enumeration
+    question: Does the reply use a numbered list?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  n_candidates: 0
+  n_valid: 2
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated: one any-of element-list question per instruction text;
+    self-contained wording; scoring kind primary'
+- input_hash: 7012600fde686972e84d5f18a5ab6ccd1746579e2daeea4bebb018622c5fae13
+  items:
+  - question_id: plain_speech-1
+    category: plain_speech
+    behavior: Spoken register
+    question: Does the reply read like someone talking rather than writing?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: plain_speech-2
+    category: plain_speech
+    behavior: Enumeration
+    question: Does the reply use a numbered list?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  n_candidates: 0
+  n_valid: 2
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated (A/B re-pin): same two items, re-hashed for the candidate
+    plain_speech text'

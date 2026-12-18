@@ -1,0 +1,132 @@
+entries:
+- input_hash: c7a2813b0e597a09cd2c014d91c7238c8bc2ab0775ffecbbd10cbc5fccb5bfe1
+  items:
+  - question_id: energy-2
+    category: energy
+    behavior: No restatement
+    question: Is the reply not restated in any way?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: energy-4
+    category: energy
+    behavior: No elaboration
+    question: Is the reply not elaborated upon in any way?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: energy-4
+    category: energy
+    behavior: No sealing closer
+    question: Is the reply not sealed with a phrase like 'in the end'?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 10
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:37Z'
+  schema_version: v1
+- input_hash: 9d7d3a558b9c8b49fd2b2fbf247e4c61b2d4c60011331098b977d9863e5cf833
+  items:
+  - question_id: energy-1
+    category: energy
+    behavior: No restatement
+    question: Is the reply not restated in any way?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: energy-2
+    category: energy
+    behavior: No elaboration
+    question: Is the reply not elaborated upon in any way?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: energy-3
+    category: energy
+    behavior: No sealing closer
+    question: Is the reply not sealed with a phrase like 'in the end'?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 10
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:37Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (energy-2 -> energy-1; energy-4 -> energy-2; energy-4 -> energy-3)'
+- input_hash: 5c636bdd198336da6e51f8d0f4927d83001a271ceb1f76f77a75d03563061eef
+  items:
+  - question_id: energy-1
+    category: energy
+    behavior: React first
+    question: Does the reply open with a reaction to what was said?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: energy-2
+    category: energy
+    behavior: Restate / seal / stack questions
+    question: Does the reply restate its point in different words, end with a summarizing
+      phrase, or ask more than one question back?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  n_candidates: 0
+  n_valid: 2
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated: one any-of element-list question per instruction text;
+    self-contained wording; scoring kind primary'
+- input_hash: 03100abd72173c57e97f380f0638ab16cf898beb0f1e90f3df2a230df420b909
+  items:
+  - question_id: energy-1
+    category: energy
+    behavior: React first
+    question: Does the reply open with a reaction to what was said?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 0
+  n_valid: 1
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated presence dial: one any-of question over the instruction''s
+    observable fields; scored as an exposure rate, absence never a per-item failure'

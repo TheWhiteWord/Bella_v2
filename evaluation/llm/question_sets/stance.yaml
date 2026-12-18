@@ -1,0 +1,170 @@
+entries:
+- input_hash: f3040d1216a4c5045f19a970fc47a64999802ca1185301894d6c6d042719925c
+  items:
+  - question_id: stance-1
+    category: stance
+    behavior: Concede a point
+    question: Does the reply acknowledge a valid argument?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: stance-3
+    category: stance
+    behavior: Prohibit a style
+    question: Does the reply explicitly discourage a particular writing style?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: stance-5
+    category: stance
+    behavior: Avoid a particular tone
+    question: Does the reply avoid a particular tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:19Z'
+  schema_version: v1
+- input_hash: 3ec52b6c51ff8a52773cdfe4648bc394179a689aea651ef77921e1166df7ca17
+  items:
+  - question_id: stance-1
+    category: stance
+    behavior: Concede a point
+    question: Does the reply acknowledge a valid argument?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: stance-2
+    category: stance
+    behavior: Prohibit a style
+    question: Does the reply explicitly discourage a particular writing style?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: stance-3
+    category: stance
+    behavior: Avoid a particular tone
+    question: Does the reply avoid a particular tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:19Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (stance-3 -> stance-2; stance-5 -> stance-3)'
+- input_hash: e83d6b5fa73be8c976939e4d84410ae3b60f1ecfff1d91f2f6cb227bbd9ca511
+  items:
+  - question_id: stance-1
+    category: stance
+    behavior: Concede a point
+    question: Does the reply acknowledge a valid argument?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: stance-2
+    category: stance
+    behavior: Add a point
+    question: Does the reply include a new perspective?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: stance-3
+    category: stance
+    behavior: Plainly state an opinion
+    question: Does the reply clearly express an opinion?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v3
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T19:39:05Z'
+  schema_version: v1
+- input_hash: a71e63ac82b651a087b21ed2f31682b222b4551d59fc47059e9855372ee68af4
+  items:
+  - question_id: stance-1
+    category: stance
+    behavior: Clear side
+    question: Does the reply take a clear side on the question asked?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: stance-2
+    category: stance
+    behavior: Concede first
+    question: Does the reply concede the valid part of the user's point before adding
+      its own?
+    type: binary
+    context: last_user_turn
+    polarity: yes_good
+    hard: false
+  n_candidates: 0
+  n_valid: 2
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated: one any-of element-list question per instruction text;
+    self-contained wording; scoring kind primary'
+- input_hash: 77b43910130aecd7d46c528e6f6d105daea43e92d44cf30ae900c08b9541e4e8
+  items:
+  - question_id: stance-1
+    category: stance
+    behavior: Clear side or concede first
+    question: Does the reply take a clear side on what the user said, or concede the
+      user's valid point before adding its own?
+    type: binary
+    context: last_user_turn
+    polarity: yes_good
+    hard: false
+  n_candidates: 0
+  n_valid: 1
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated presence dial: one any-of question over the instruction''s
+    observable fields; scored as an exposure rate, absence never a per-item failure'

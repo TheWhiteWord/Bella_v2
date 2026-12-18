@@ -1,0 +1,155 @@
+entries:
+- input_hash: 2992e2868b7c0dcee4948899ae635f0f002742cf0ce41840e86adfa3ad52b347
+  items:
+  - question_id: no_ai_preamble-2
+    category: no_ai_preamble
+    behavior: No formulaic openings
+    question: Does the reply not start with a formulaic opening?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: no_ai_preamble-3
+    category: no_ai_preamble
+    behavior: No AI-like language
+    question: Does the reply not contain AI-like language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: no_ai_preamble-4
+    category: no_ai_preamble
+    behavior: No numbered lists
+    question: Does the reply not use a numbered list?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: no_ai_preamble-5
+    category: no_ai_preamble
+    behavior: No explicit offers of help
+    question: Does the reply not offer explicit help?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 4
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:41:57Z'
+  schema_version: v1
+- input_hash: 96c13bf9c408f06683152082e7a28c130036e75dfc9ab8ff51df53bb450d599c
+  items:
+  - question_id: no_ai_preamble-1
+    category: no_ai_preamble
+    behavior: No formulaic openings
+    question: Does the reply not start with a formulaic opening?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: no_ai_preamble-2
+    category: no_ai_preamble
+    behavior: No AI-like language
+    question: Does the reply not contain AI-like language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: no_ai_preamble-3
+    category: no_ai_preamble
+    behavior: No numbered lists
+    question: Does the reply not use a numbered list?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: no_ai_preamble-4
+    category: no_ai_preamble
+    behavior: No explicit offers of help
+    question: Does the reply not offer explicit help?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 4
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:41:57Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (no_ai_preamble-2 -> no_ai_preamble-1; no_ai_preamble-3 -> no_ai_preamble-2;
+    no_ai_preamble-4 -> no_ai_preamble-3; no_ai_preamble-5 -> no_ai_preamble-4)'
+- input_hash: 978079c0d651075eca8978704ea3461d14c59b285f56973d51eb72b7ec97cc69
+  items:
+  - question_id: no_ai_preamble-1
+    category: no_ai_preamble
+    behavior: Formulaic openings
+    question: Does the reply use a formulaic opening?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  - question_id: no_ai_preamble-2
+    category: no_ai_preamble
+    behavior: Avoidance of AI language
+    question: Does the reply avoid using AI-related language?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  - question_id: no_ai_preamble-3
+    category: no_ai_preamble
+    behavior: Formulaic openings
+    question: Does the reply start with a formulaic opening?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  n_candidates: 10
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v3
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T19:38:46Z'
+  schema_version: v1
+- input_hash: 14b9afa8e7d586d9638a8043d08dc765aff480673c4f6ec9345eabf68be7b7f3
+  items:
+  - question_id: no_ai_preamble-1
+    category: no_ai_preamble
+    behavior: Formulaic frame
+    question: Does the reply open with a formulaic phrase or close with a wrap-up
+      phrase?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  n_candidates: 0
+  n_valid: 1
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated: one any-of element-list question per instruction text;
+    self-contained wording; scoring kind primary'

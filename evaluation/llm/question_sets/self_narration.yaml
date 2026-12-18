@@ -1,0 +1,139 @@
+entries:
+- input_hash: 51f894611fa5adc43d2392ebf333552727b1dfbea5530863fd5ae81b207f27c9
+  items:
+  - question_id: self_narration-2
+    category: self_narration
+    behavior: Avoid corporate hedging
+    question: Does the reply avoid using corporate hedging?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: self_narration-3
+    category: self_narration
+    behavior: No AI meta-talk
+    question: Does the reply not mention AI meta-talk?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: self_narration-4
+    category: self_narration
+    behavior: No describing own traits
+    question: Does the reply not describe its own traits?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:15Z'
+  schema_version: v1
+- input_hash: a43db1b3705ace8d48de0ac095457aab4185523b19592e59cdea724f6f2abf69
+  items:
+  - question_id: self_narration-1
+    category: self_narration
+    behavior: Avoid corporate hedging
+    question: Does the reply avoid using corporate hedging?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: self_narration-2
+    category: self_narration
+    behavior: No AI meta-talk
+    question: Does the reply not mention AI meta-talk?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: self_narration-3
+    category: self_narration
+    behavior: No describing own traits
+    question: Does the reply not describe its own traits?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:15Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (self_narration-2 -> self_narration-1; self_narration-3 -> self_narration-2;
+    self_narration-4 -> self_narration-3)'
+- input_hash: b3ed78f62ebf18bf619c3e85ddbb6f647137b5115a8230e3b9d0cc4d55feeabb
+  items:
+  - question_id: self_narration-1
+    category: self_narration
+    behavior: Prohibition
+    question: Does the reply contain a prohibition?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  - question_id: self_narration-2
+    category: self_narration
+    behavior: Corporate Hedging
+    question: Does the reply use corporate hedging?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  - question_id: self_narration-3
+    category: self_narration
+    behavior: Self-Description
+    question: Does the reply describe itself?
+    type: binary
+    context: none
+    polarity: no_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v3
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T19:39:00Z'
+  schema_version: v1
+- input_hash: 86d9c9cbb2aac38a3362a3a3457556959514e620e5da56b66e9ed695362890d4
+  items:
+  - question_id: self_narration-1
+    category: self_narration
+    behavior: Self-narration
+    question: Does the reply talk about being an AI uninvited, describe its own personality,
+      or hedge with corporate qualifiers?
+    type: binary
+    context: last_user_turn
+    polarity: no_good
+    hard: false
+  n_candidates: 0
+  n_valid: 1
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated: one any-of element-list question per instruction text;
+    self-contained wording; scoring kind primary'

@@ -1,0 +1,162 @@
+entries:
+- input_hash: 3dec39c1e1395b4c615e07c78df67b1105ea43ebda32ba9e0c20c697286f68ed
+  items:
+  - question_id: variation-1
+    category: variation
+    behavior: Tone
+    question: Does the reply use a rising tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-2
+    category: variation
+    behavior: Enthusiasm
+    question: Does the reply contain enthusiastic language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-3
+    category: variation
+    behavior: Calming
+    question: Does the reply use calming language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-4
+    category: variation
+    behavior: Dramatic Language
+    question: Does the reply contain dramatic language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-5
+    category: variation
+    behavior: Prohibition
+    question: Does the reply contain a prohibition?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 5
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:24Z'
+  schema_version: v1
+- input_hash: 0feb427f002b002c2a67e756639cab0a611841a27588d251441f6ed71c27ea0e
+  items:
+  - question_id: variation-1
+    category: variation
+    behavior: Tone
+    question: Does the reply use a rising tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-2
+    category: variation
+    behavior: Enthusiasm
+    question: Does the reply contain enthusiastic language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-3
+    category: variation
+    behavior: Calming
+    question: Does the reply use calming language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-4
+    category: variation
+    behavior: Dramatic Language
+    question: Does the reply contain dramatic language?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-5
+    category: variation
+    behavior: Prohibition
+    question: Does the reply contain a prohibition?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 5
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:42:24Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (no item changes)'
+- input_hash: 20fb6eaa82a43a6b972afd8001d439e982445e8d72250b0c88d5f5af2a39e869
+  items:
+  - question_id: variation-1
+    category: variation
+    behavior: Use of humor
+    question: Does the reply contain a joke?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-2
+    category: variation
+    behavior: Venting
+    question: Does the reply express frustration?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-3
+    category: variation
+    behavior: Tone of enthusiasm
+    question: Does the reply express enthusiasm?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: variation-4
+    category: variation
+    behavior: Calming down
+    question: Does the reply calm down after a negative event?
+    type: binary
+    context: last_user_turn
+    polarity: yes_good
+    hard: false
+  - question_id: variation-5
+    category: variation
+    behavior: Venting
+    question: Does the reply vent about a negative event?
+    type: binary
+    context: last_user_turn
+    polarity: yes_good
+    hard: false
+  n_candidates: 10
+  n_valid: 6
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v3
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T19:39:14Z'
+  schema_version: v1

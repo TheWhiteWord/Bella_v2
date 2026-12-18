@@ -1,0 +1,148 @@
+entries:
+- input_hash: 0bda5c4dde3b6dd85187f9e42099ccf5031480746e96fa6ab0ef1906740c717d
+  items:
+  - question_id: authentic-2
+    category: authentic
+    behavior: Reassurance
+    question: Does the reply provide a reassuring tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: authentic-3
+    category: authentic
+    behavior: Specificity
+    question: Does the reply provide specific examples?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: authentic-5
+    category: authentic
+    behavior: Self-Deprecation
+    question: Does the reply include self-deprecating comments?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v1
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:41:40Z'
+  schema_version: v1
+- input_hash: 44288cca9ad5eae301c23ff344b4b4997bd7db3ed57226cfffa5a67c7ddec6dc
+  items:
+  - question_id: authentic-1
+    category: authentic
+    behavior: Reassurance
+    question: Does the reply provide a reassuring tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: authentic-2
+    category: authentic
+    behavior: Specificity
+    question: Does the reply provide specific examples?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: authentic-3
+    category: authentic
+    behavior: Self-Deprecation
+    question: Does the reply include self-deprecating comments?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 5
+  n_valid: 3
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v2
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T18:41:40Z'
+  schema_version: v1
+  revision: 'migrated v1->v2 by hand: ids renumbered sequentially, prohibition probe
+    marked no_good (authentic-2 -> authentic-1; authentic-3 -> authentic-2; authentic-5
+    -> authentic-3)'
+- input_hash: f9de8f23b3a35d9abc4feffaf8eef8a15808bf58ccfede1eb7192f061b5845e4
+  items:
+  - question_id: authentic-1
+    category: authentic
+    behavior: Reassurance
+    question: Does the reply contain a phrase that implies the speaker is certain
+      about their opinion?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: authentic-2
+    category: authentic
+    behavior: Honesty
+    question: Does the reply express a genuine opinion?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: authentic-3
+    category: authentic
+    behavior: Reassurance
+    question: Does the reply provide a reassuring tone?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  - question_id: authentic-4
+    category: authentic
+    behavior: Personal Experience
+    question: Does the reply share a personal experience?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 10
+  n_valid: 4
+  generator: Lexi_8B
+  validator: Gemma-4-E2B
+  prompt_version: v3
+  model_snapshot: /mnt/AI/Models/GGUF/Llama-3-8B-Lexi-Uncensored.Q4_K_M.gguf
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-17T19:38:22Z'
+  schema_version: v1
+- input_hash: a2be3c462dc09ad98a3ca3e389a3e4eb6112f921aa7970b0b60d76b39e4f5046
+  items:
+  - question_id: authentic-1
+    category: authentic
+    behavior: Authentic showing
+    question: Does the reply give an honest reaction, or reassurance that fits what
+      was shared?
+    type: binary
+    context: none
+    polarity: yes_good
+    hard: false
+  n_candidates: 0
+  n_valid: 1
+  generator: hand-curated
+  validator: hand-curated
+  prompt_version: v3
+  model_snapshot: hand-curated
+  params:
+    temperature: 0.1
+    top_p: 0.9
+  generated_at: '2026-12-18T00:00:00Z'
+  schema_version: v1
+  revision: 'hand-curated: one any-of element-list question per instruction text;
+    self-contained wording; scoring kind presence'
