@@ -182,3 +182,10 @@ be active at once (StateFader.update_channels; decider exposes
 output_active/mic_active; bubble set_channels). The rim follows her
 channel during overlap to avoid a washed-out grey blend. Preview:
 mocks/overlap-per-theme-preview.png.
+
+## Demo overspeak view + hue coupling experiment (2026-12-18, demo-only)
+BubbleWidget.hue_coupling (default 0, real app unchanged): the user's
+echo-gated level tints her speaking colour toward teal during overlap.
+The demo bench gained an Overspeak view (key o): both channels mocked
+with independent synthetic voices + per-channel sliders + hue tint
+checkbox (HUE_TINT 0.45). Preview: mocks/hue-coupling-preview.png.
