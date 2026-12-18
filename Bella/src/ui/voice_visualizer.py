@@ -214,6 +214,7 @@ class VoiceVisualizerWindow(QWidget):
             self.panel.set_mode(mode)
         self.bubble.set_channels(self._decider.output_active,
                                  self._decider.mic_active, loading)
+        self.bubble.set_user_intensity(mic_eff)
 
     def _poll_trace(self) -> None:
         """Maintain the boot/warmup flag only — every other mode decision

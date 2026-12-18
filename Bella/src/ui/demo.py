@@ -18,6 +18,13 @@ panel control can be exercised exactly as shipped, plus a control strip:
 * ``Auto-cycle`` walks the armed mode hands-free.
 * Without a mic the modes are manual and a synthetic voice drives
   speaking, so the waves can be judged anyway.
+* **Overspeak view** (checkbox, key ``o``): mocks BOTH channels at once
+  with independent synthetic voices — hers and a different rhythm for
+  yours — each scaled by its own slider, so overlapping activity can be
+  judged without speaking.  The ``hue tint`` checkbox enables the
+  cross-channel hue coupling experiment (your level tints her speaking
+  colour toward teal; ``HUE_TINT`` sets the strength).  Demo-only: the
+  real app keeps ``hue_coupling`` at 0 unless enabled.
 
 ``BELLA_DEMO_SOURCE`` picks a specific PulseAudio source (the default
 source is used otherwise).  Settings persist like the real app; point
@@ -32,7 +39,8 @@ from dataclasses import replace
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QApplication, QCheckBox, QHBoxLayout,
-                               QLabel, QPushButton, QVBoxLayout, QWidget)
+                               QLabel, QPushButton, QSlider, QVBoxLayout,
+                               QWidget)
 
 from audio_processor import AudioProcessor
 from ripple_themes import THEMES
@@ -97,6 +105,18 @@ def syllable_target(now: float) -> float:
     return min(1.0, syllable * stress)
 
 
+def user_target(now: float) -> float:
+    """A different synthetic voice for the user channel (its own rhythm),
+    so the two mocked channels are visibly independent in the overspeak
+    view."""
+    syllable = max(0.0, math.sin(now * 6.1 + 1.3))
+    stress = 0.45 + 0.55 * (0.5 + 0.5 * math.sin(now * 2.7 + 0.4))
+    return min(1.0, syllable * stress)
+
+
+HUE_TINT = 0.45   # strength of the demo's cross-channel hue coupling
+
+
 class DemoControls(QWidget):
     """Theme + mode strips next to the bubble. Emits; never touches the window."""
 
@@ -155,16 +175,62 @@ class DemoControls(QWidget):
         low = QWidget()
         low.setLayout(bottom)
 
+        # overspeak view: both channels mocked independently
+        self._overspeak = QCheckBox("Overspeak")
+        self._tint = QCheckBox("hue tint")
+        self._tint.setChecked(True)
+        over_row = QHBoxLayout()
+        over_row.addWidget(self._overspeak)
+        over_row.addWidget(self._tint)
+        over_row.addStretch(1)
+        over = QWidget()
+        over.setLayout(over_row)
+
+        self._her_slider = QSlider(Qt.Orientation.Horizontal)
+        self._her_slider.setRange(0, 100)
+        self._her_slider.setValue(100)
+        self._you_slider = QSlider(Qt.Orientation.Horizontal)
+        self._you_slider.setRange(0, 100)
+        self._you_slider.setValue(70)
+        slide_row = QHBoxLayout()
+        slide_row.addWidget(QLabel("her"))
+        slide_row.addWidget(self._her_slider, 1)
+        slide_row.addWidget(QLabel("you"))
+        slide_row.addWidget(self._you_slider, 1)
+        self._sliders = QWidget()
+        self._sliders.setLayout(slide_row)
+        self._sliders.setVisible(False)
+        self._overspeak.toggled.connect(self._sliders.setVisible)
+
         v = QVBoxLayout(self)
         v.setContentsMargins(10, 10, 10, 10)
         v.setSpacing(8)
         v.addWidget(top)
         v.addWidget(mid)
         v.addWidget(low)
+        v.addWidget(over)
+        v.addWidget(self._sliders)
         v.addWidget(QLabel("keys: 1 loading - 2 speaking - 3 listening"
-                           " - t theme - a auto - m mic"))
+                           " - t theme - a auto - m mic - o overspeak"))
         self.set_mode(VisualMode.LOADING)
         self.set_theme(theme or self._theme_keys[0])
+
+    # ---- overspeak view API (polled by main's tick) ----------------------
+
+    def overspeak_on(self) -> bool:
+        return self._overspeak.isChecked()
+
+    def tint_on(self) -> bool:
+        return self._tint.isChecked()
+
+    def her_scale(self) -> float:
+        return self._her_slider.value() / 100.0
+
+    def you_scale(self) -> float:
+        return self._you_slider.value() / 100.0
+
+    def set_overspeak(self, on: bool) -> None:
+        self._overspeak.setChecked(on)
 
     # ---- API used by main() and the tests --------------------------------
 
@@ -225,6 +291,8 @@ class DemoControls(QWidget):
         elif e.key() == Qt.Key.Key_M:
             if self._mic.isEnabled():
                 self._mic.toggle()
+        elif e.key() == Qt.Key.Key_O:
+            self._overspeak.toggle()
         else:
             super().keyPressEvent(e)
 
@@ -294,6 +362,22 @@ def main() -> int:
 
     def tick() -> None:
         now = time.monotonic()
+        if controls.overspeak_on():
+            # both channels mocked independently: her synthetic voice and
+            # a different rhythm for the user, each scaled by its slider
+            her = syllable_target(now) * controls.her_scale()
+            you = user_target(now) * controls.you_scale()
+            win.set_mode(VisualMode.SPEAKING)          # panel status
+            win.bubble.set_channels(True, True, False)  # both channels up
+            win.set_voice_intensity(her)
+            win.bubble.set_user_intensity(you)
+            win.bubble.hue_coupling = HUE_TINT if controls.tint_on() else 0.0
+            state["was_overspeak"] = True
+            return
+        if state.get("was_overspeak"):
+            state["was_overspeak"] = False
+            win.bubble.hue_coupling = 0.0
+            win.bubble.set_user_intensity(0.0)
         if mic and mic.running and not mic.alive and not state["mic_lost"]:
             state["mic_lost"] = True
             controls.set_mic_note("mic lost - synthetic voice")

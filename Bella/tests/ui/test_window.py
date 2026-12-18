@@ -236,6 +236,36 @@ class TestRibbonPath:
         assert teal_pixels(b.grab().toImage()) > 0
         b.close()
 
+    def test_hue_coupling_tints_her_wave_toward_teal(self, app):
+        """The demo experiment: with hue_coupling on and the user channel
+        loud, her speaking colour shifts toward the listening teal."""
+        def band_max_green(img):
+            """Max green over the band her wave crosses (the line is thin
+            and antialiased, so scan a band, not one row).  Untinted rose
+            tops out near 92; the tint pushes full-coverage pixels to ~170."""
+            return max(img.pixelColor(x, y).green()
+                       for x in range(40, 160, 2) for y in range(85, 116))
+
+        def render(tint, user):
+            # hue_speed 0 freezes the time-based hue drift so only the
+            # coupling can move the colour
+            b = BubbleWidget(UiSettings(size=200, theme="ribbon", hue_speed=0.0))
+            b.show()
+            b._timer.stop()
+            b.set_mode(VisualMode.SPEAKING)
+            drive(b, 1.5, speech(1.0))
+            b.hue_coupling = tint
+            b.set_user_intensity(user)
+            drive(b, 0.5, speech(1.0))
+            img = b.grab().toImage()
+            b.close()
+            return img
+
+        base = band_max_green(render(0.0, 0.0))
+        tinted = band_max_green(render(0.6, 1.0))
+        assert base < 120
+        assert tinted > base + 40
+
 
 class TestThemes:
     def test_stone_drops_is_the_default_theme(self, app):

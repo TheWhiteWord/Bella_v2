@@ -111,3 +111,26 @@ class TestControls:
         c._mic.setChecked(False)
         c._mic.setChecked(True)
         assert caught == [False, True]
+
+    def test_overspeak_sliders_hidden_until_enabled(self, app):
+        c = demo.DemoControls(mic_source=None)
+        assert not c.overspeak_on()
+        assert c._sliders.isHidden()
+        c.set_overspeak(True)
+        assert c.overspeak_on() and not c._sliders.isHidden()
+
+    def test_overspeak_scales_poll_the_sliders(self, app):
+        c = demo.DemoControls(mic_source=None)
+        c._her_slider.setValue(40)
+        c._you_slider.setValue(90)
+        assert c.her_scale() == pytest.approx(0.4)
+        assert c.you_scale() == pytest.approx(0.9)
+        assert c.tint_on()                      # hue tint defaults on
+
+    def test_user_voice_is_a_different_rhythm(self):
+        """The two mocked channels must be visibly independent."""
+        hers = [demo.syllable_target(t * 0.03) for t in range(200)]
+        yours = [demo.user_target(t * 0.03) for t in range(200)]
+        assert all(0.0 <= v <= 1.0 for v in yours)
+        assert max(yours) > 0.8 and min(yours) == 0.0
+        assert hers != yours

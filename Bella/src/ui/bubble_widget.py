@@ -20,7 +20,7 @@ from PySide6.QtWidgets import QWidget
 
 from ripple_themes import Curve, Dot, Glow, Ring, VoiceState, get_theme
 from ui_settings import UiSettings
-from wave_math import (EXPAND_BLEND_RATE, EXPAND_SECONDS,
+from wave_math import (EXPAND_BLEND_RATE, EXPAND_SECONDS, LISTENING_RGB,
                        RETRACT_BLEND_RATE, EnvelopeHistory, StateFader,
                        VisualMode, body_profile, retract_rate,
                        ribbon_amplitudes, ribbon_centre, scale_intensity,
@@ -79,6 +79,12 @@ class BubbleWidget(QWidget):
         self._output_active = False   # her voice on the output tap
         self._mic_active = False      # the user's voice on the mic tap
         self._loading = True          # boot look: warming up
+        # cross-channel hue coupling (demo experiment, off by default):
+        # while both channels are active, the user's level tints her
+        # speaking colour toward the listening teal by up to this amount
+        self.hue_coupling = 0.0
+        self._target_user = 0.0
+        self._user_level = 0.0
         self._bands: Optional[Sequence[float]] = None
         self._mode = VisualMode.LOADING      # boot look: warming up
         self._fader = StateFader()
@@ -120,6 +126,12 @@ class BubbleWidget(QWidget):
     def set_intensity(self, raw: float) -> None:
         """Raw 0..1 intensity from the audio processor."""
         self._target_intensity = scale_intensity(raw, self._settings.sensitivity)
+
+    def set_user_intensity(self, level: float) -> None:
+        """The user's mic level (echo-gated upstream).  Not painted as a
+        layer — the mic channel flag drives that — but it feeds the
+        cross-channel hue coupling when ``hue_coupling`` is non-zero."""
+        self._target_user = min(max(float(level), 0.0), 1.0)
 
     def set_bands(self, bands: Optional[Sequence[float]]) -> None:
         """Per-band 0..1 energies (low -> high pitch) from the audio processor."""
@@ -173,6 +185,8 @@ class BubbleWidget(QWidget):
         # fast attack, slower release: voice-following without jitter
         rate = 18.0 if self._target_intensity > self._intensity else 7.0
         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
+        urate = 18.0 if self._target_user > self._user_level else 7.0
+        self._user_level += (self._target_user - self._user_level) * min(1.0, dt * urate)
         self._voice.update(dt, self._intensity, self._bands)
         if self._theme.key == "ribbon":
             self._advance_ribbon(dt)
@@ -256,6 +270,12 @@ class BubbleWidget(QWidget):
         drift = HUE_SWING * math.sin(2 * math.pi * self._hue)
         main, end = f.colors(drift, s.saturation, s.wave_offset)
         amb_rgb, spk_rgb = f.layer_colors(drift, s.saturation)
+        if self.hue_coupling > 0.0 and self._output_active and self._user_level > 0.01:
+            # the user's channel tints her speaking colour toward teal,
+            # scaled by their level — the deliberate version of the
+            # emergent overlap interaction
+            spk_rgb = _mix(spk_rgb, LISTENING_RGB,
+                           min(1.0, self._user_level) * self.hue_coupling)
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         c = QPointF(d / 2, d / 2)
