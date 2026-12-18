@@ -139,3 +139,24 @@ defects, both fixed additively (no turn/EOU/interrupt logic touched):
   gate never re-opened while the user kept talking (Jev holds). Now
   re-emitted on every debounced voice stretch; the helper no-ops while
   unchanged.
+
+## Sound-driven modes (2026-12-18, dev/ui-modes-themes — revert tag: pre-sound-driven-viz)
+The visualizer was decoupled from the engine's turn logic. Modes are now
+decided from two always-on sound taps in the visualizer's own process:
+- **output tap** (sink .monitor, existing) -> SPEAKING, via
+  `sound_modes.SoundModeDecider`: 0.12 s onset (rejects system blips),
+  1.5 s continuous-silence hold (mid-turn pauses flatten the wave, the
+  line holds; matches the engine's turn silence).
+- **mic tap** (new `detect_input_source`, env `BELLA_MIC_SOURCE`) ->
+  LISTENING, 0.5 s release bridging word gaps. Output wins over mic
+  (the mic hears her speakers — echo must not read as the user).
+- **LOADING** is the one engine-driven mode (trace WARMUP / boot grace
+  15 s) — no microphone can hear "models are booting".
+Engine SPEAKING/LISTENING/THINKING states and the recorder's
+`user_speech` VAD events no longer drive any mode. The ribbon bubble
+follows the mode directly; its turn latch, onset gate and silence tail
+(and the temporary debug instrumentation) were removed — they were the
+machinery behind the intermittent early fold, a bug class that cannot
+occur in this architecture. Demo bench passes `sound_driven=False`.
+Tunables: constants in `sound_modes.py`. Slices committed as
+e869745 (mic tap), 78d3ce3 (decider), f013bce (ribbon simplification).
