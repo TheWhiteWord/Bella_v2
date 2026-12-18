@@ -30,7 +30,7 @@ RGB = Tuple[int, int, int]
 
 # Fixed hues for the two non-speaking states (the app fades to these).
 LISTENING_RGB: RGB = (0x5E, 0xE0, 0xD0)  # teal
-THINKING_RGB: RGB = (0xF5, 0xB8, 0x4B)   # amber
+IDLE_RGB: RGB = (0xF5, 0xB8, 0x4B)       # amber (idle: outward rings)
 # Speaking starts from this hue (coral) and drifts with the hue-speed setting.
 SPEAKING_BASE_HUE = 0.975
 SPEAKING_BASE_SAT = 0.64
@@ -41,6 +41,9 @@ GATHER_SECONDS = 0.30        # rings <-> point
 EXPAND_SECONDS = 0.38        # point <-> ribbon
 FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
+TURN_SILENCE_SECONDS = 2.0   # silence that ends a speaking turn: the line
+                             # holds through shorter pauses (they only flatten
+                             # the wave) and contracts after this
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
 LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diameter units)
 LENS_COLLAPSE = 5.0          # exponent: the central bulge holds longer, collapses late
@@ -60,15 +63,16 @@ class VisualMode(enum.Enum):
     """What the bubble is showing."""
     IDLE = "idle"
     LISTENING = "listening"
-    THINKING = "thinking"
     SPEAKING = "speaking"
 
 
-# Engine state names (tracer "state" events) -> visual mode.
+# Engine state names (tracer "state" events) -> visual mode.  THINKING maps
+# to IDLE: the model thinks too fast to capture, so the amber outward rings
+# are the idle look and there is no separate thinking state.
 _STATE_TO_MODE = {
     "WARMUP": VisualMode.IDLE,
     "LISTENING": VisualMode.LISTENING,
-    "THINKING": VisualMode.THINKING,
+    "THINKING": VisualMode.IDLE,
     "SPEAKING": VisualMode.SPEAKING,
 }
 
@@ -324,8 +328,9 @@ class StateFader:
       reverses it from where it is, so there are never jumps.
 
     Between the two ring looks nothing collapses: ``flow`` glides from 0
-    (inward) to 1 (outward) over ``FLOW_SECONDS``, so the rings slow to a hover
-    and reverse.  While the rings are hidden ``flow`` snaps to the new target.
+    (inward, listening) to 1 (outward, idle) over ``FLOW_SECONDS``, so the
+    rings slow to a hover and reverse.  While the rings are hidden ``flow``
+    snaps to the new target.
 
     *Colour* uses three weights (``ribbon``/``inward``/``outward``, summing to
     1) that ease toward the target mode with a ~``fade_seconds`` fade.
@@ -333,13 +338,13 @@ class StateFader:
 
     def __init__(self, fade_seconds: float = FADE_SECONDS):
         self.tau = max(fade_seconds, 0.01) / 3.0
-        self.ribbon = 1.0
+        self.ribbon = 0.0         # starts at rest: idle = amber outward rings
         self.inward = 0.0
-        self.outward = 0.0
+        self.outward = 1.0
         self.mode = VisualMode.IDLE
-        self._ring_lin = 0.0     # linear progress counters; eased on read
-        self._rib_lin = 1.0
-        self._flow_lin = 0.0
+        self._ring_lin = 1.0     # linear progress counters; eased on read
+        self._rib_lin = 0.0
+        self._flow_lin = 1.0     # outward, matching the idle start
         self.phase = 0.0         # accumulated ring phase (periods)
 
     # ---- shape ------------------------------------------------------------
@@ -356,16 +361,16 @@ class StateFader:
 
     @property
     def flow(self) -> float:
-        """0 = rings travel inward (listening), 1 = outward (thinking)."""
+        """0 = rings travel inward (listening), 1 = outward (idle)."""
         return smoothstep(self._flow_lin)
 
     def update(self, dt: float, mode: VisualMode) -> None:
         dt = max(dt, 0.0)
         self.mode = mode
         k = 1.0 - math.exp(-dt / self.tau)
-        t_ribbon = 1.0 if mode in (VisualMode.SPEAKING, VisualMode.IDLE) else 0.0
+        t_ribbon = 1.0 if mode is VisualMode.SPEAKING else 0.0
         t_in = 1.0 if mode is VisualMode.LISTENING else 0.0
-        t_out = 1.0 if mode is VisualMode.THINKING else 0.0
+        t_out = 1.0 if mode is VisualMode.IDLE else 0.0
         self.ribbon += (t_ribbon - self.ribbon) * k
         self.inward += (t_in - self.inward) * k
         self.outward += (t_out - self.outward) * k
@@ -392,13 +397,13 @@ class StateFader:
                hue_offset: float = 0.25) -> Tuple[RGB, RGB]:
         """Return ``(main, ring_end)`` colours for the current mix.
 
-        Listening and thinking use fixed colours; only the speaking colour
+        Listening and idle use fixed colours; only the speaking colour
         follows ``hue``/``saturation``/``hue_offset``.
         """
         s = SPEAKING_BASE_SAT * min(max(saturation, 0.0), 1.5)
         speak_main = hsv_rgb(SPEAKING_BASE_HUE + hue, s)
         speak_end = hsv_rgb(SPEAKING_BASE_HUE + hue - hue_offset, s)
         weights = [self.ribbon, self.inward, self.outward]
-        main = blend_rgb([speak_main, LISTENING_RGB, THINKING_RGB], weights)
-        end = blend_rgb([speak_end, LISTENING_RGB, THINKING_RGB], weights)
+        main = blend_rgb([speak_main, LISTENING_RGB, IDLE_RGB], weights)
+        end = blend_rgb([speak_end, LISTENING_RGB, IDLE_RGB], weights)
         return main, end

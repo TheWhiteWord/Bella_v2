@@ -18,10 +18,11 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
 from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
-from wave_math import (RIBBON_POINTS, EnvelopeHistory, StateFader, VisualMode,
-                       core_lens_height, core_lens_profile, ribbon_amplitudes,
-                       ribbon_centre, ribbon_centre_at, ribbon_half_width,
-                       ripple_rings, scale_intensity, smoothstep)
+from wave_math import (RIBBON_POINTS, TURN_SILENCE_SECONDS, EnvelopeHistory,
+                       StateFader, VisualMode, core_lens_height,
+                       core_lens_profile, ribbon_amplitudes, ribbon_centre,
+                       ribbon_centre_at, ribbon_half_width, ripple_rings,
+                       scale_intensity)
 
 FPS = 30
 DRAG_THRESHOLD_PX = 6
@@ -31,13 +32,13 @@ DRAG_THRESHOLD_PX = 6
 # halo, a mid glow, a thin bright core.  No filled band.
 RIBBON_STROKES = ((0.016, 0.16), (0.009, 0.40), (0.004, 1.0))
 
-# Speaking extent: the wave grows out of the centre point with the voice and
-# retracts into it during silence.  Any real voice drives the reach to FULL
-# length quickly (loudness shapes the amplitude, not the length); silence
-# retracts.  Intensity below EXTENT_FLOOR counts as silence; reach is full
-# already at EXTENT_FLOOR + EXTENT_SPAN.
+# Speaking extent: the wave grows out of the centre point when the voice
+# starts and then HOLDS for the whole turn — pauses only flatten the wave
+# (loudness shapes the amplitude, not the length).  The line contracts only
+# when the turn ends: a silence longer than TURN_SILENCE_SECONDS, or the
+# mode leaving speaking (the fader's morph contracts it either way).
+# Intensity at or below EXTENT_FLOOR counts as silence.
 EXTENT_FLOOR = 0.08
-EXTENT_SPAN = 0.08
 EXTEND_RATE = 20.0     # per second, exponential attack (snappy)
 RETRACT_RATE = 4.0     # reach units per second, LINEAR slew: the last of the
                        # line merges into the dot in finite time, no trailing
@@ -68,6 +69,8 @@ class BubbleWidget(QWidget):
         self._env = EnvelopeHistory()
         self._audio_extent = 1.0     # speaking: voice-driven reach of the wave
         self._lens_extent = 1.0      # the lens lags this (LENS_LAG_RATE)
+        self._turn_active = False    # the line holds while a turn is live
+        self._silence_t = 0.0        # silence accumulated within the turn
         self._extent_level = 0.0     # fast-release follower of the voice, for the reach
         self._mode = VisualMode.IDLE
         self._fader = StateFader()
@@ -123,17 +126,29 @@ class BubbleWidget(QWidget):
         self._intensity += (self._target_intensity - self._intensity) * min(1.0, dt * rate)
         # the ribbon samples this history per point (centre first, tips last)
         self._env.push(self._anim_t, self._intensity)
-        # speaking: the wave reaches out from the centre point with the voice
-        # and retracts into it during silence; other modes leave the fader's
-        # choreography untouched.  The reach follows the voice through its
-        # own fast-release follower (the amplitude's slower release would
-        # leave short inputs stuck mid-morph).
+        # speaking: the wave reaches out from the centre point when the voice
+        # starts, then HOLDS for the whole turn; other modes leave the
+        # fader's choreography untouched.  The reach follows the voice
+        # through its own fast-release follower (the amplitude's slower
+        # release would leave short inputs stuck mid-morph).
         lrate = 18.0 if self._target_intensity > self._extent_level else 25.0
         self._extent_level += ((self._target_intensity - self._extent_level)
                                * min(1.0, dt * lrate))
         if self._mode is VisualMode.SPEAKING:
-            target = smoothstep((self._extent_level - EXTENT_FLOOR) / EXTENT_SPAN)
+            # the line is the turn: onset expands it, pauses only flatten
+            # the wave (amplitude follows the voice), and only a long
+            # silence ends the turn and lets the line contract
+            if self._extent_level > EXTENT_FLOOR:
+                self._turn_active = True
+                self._silence_t = 0.0
+            elif self._turn_active:
+                self._silence_t += dt
+                if self._silence_t >= TURN_SILENCE_SECONDS:
+                    self._turn_active = False
+            target = 1.0 if self._turn_active else 0.0
         else:
+            self._turn_active = False
+            self._silence_t = 0.0
             target = 1.0
         # extend: exponential attack; retract: linear slew so the tail of
         # the line merges into the dot in finite time instead of trailing

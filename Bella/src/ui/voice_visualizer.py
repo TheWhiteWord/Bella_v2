@@ -8,7 +8,7 @@ with an expandable panel that slides out to the right.
   the Wayland-safe way; falls back to manual moves where unavailable).
 * Double-click the bubble, or use the menu, to open/close the panel.
 * Right-click for the quick menu.
-* Pipeline state (listening/thinking/speaking) is read from the engine's
+* Pipeline state (listening/speaking) is read from the engine's
   trace file; voice intensity comes from the audio processor.
 """
 from __future__ import annotations
@@ -16,6 +16,7 @@ from __future__ import annotations
 import os
 import signal
 import sys
+import time
 from dataclasses import replace
 from typing import Optional
 
@@ -28,7 +29,7 @@ from endpoint_catalog import CatalogLoader, read_current
 from panel_widget import PANEL_WIDTH, STATUS, PanelWidget
 from trace_status import TraceTail
 from ui_settings import UiSettings, load_settings, save_settings
-from wave_math import VisualMode, mode_for_state
+from wave_math import TURN_SILENCE_SECONDS, VisualMode, mode_for_state
 
 DEFAULT_SIZE = 200
 DEFAULT_POSITION = (100, 100)
@@ -75,6 +76,7 @@ class VoiceVisualizerWindow(QWidget):
         self._mode = VisualMode.IDLE
         self._panel_open = False
         self._have_trace_state = False
+        self._last_voice_t = time.monotonic()   # no-trace turn hold
 
         self.setWindowTitle("Bella")
         self._apply_flags()
@@ -146,11 +148,16 @@ class VoiceVisualizerWindow(QWidget):
     def set_voice_intensity(self, intensity: float) -> None:
         """Called from the audio processor (0..1)."""
         self.bubble.set_intensity(intensity)
-        # No trace (BELLA_TRACE=0): fall back to "loud audio means speaking".
+        # No trace (BELLA_TRACE=0): fall back to "loud audio means speaking",
+        # with the same turn hold as the bubble: short pauses keep the
+        # line, only a long silence ends the turn.
         if self._tail is not None and not self._have_trace_state:
-            if intensity > 0.03 and self._mode is VisualMode.IDLE:
-                self.bubble.set_mode(VisualMode.SPEAKING)
-            elif intensity <= 0.03 and self.bubble.mode is VisualMode.SPEAKING:
+            if intensity > 0.03:
+                self._last_voice_t = time.monotonic()
+                if self._mode is VisualMode.IDLE:
+                    self.bubble.set_mode(VisualMode.SPEAKING)
+            elif (self.bubble.mode is VisualMode.SPEAKING
+                  and time.monotonic() - self._last_voice_t >= TURN_SILENCE_SECONDS):
                 self.bubble.set_mode(VisualMode.IDLE)
 
     def _poll_trace(self) -> None:

@@ -54,16 +54,16 @@ class TestControls:
     def test_speaking_sits_between_the_other_two(self, app):
         c = demo.DemoControls(mic_source=None)
         order = [m for m, _ in c.buttons()]
-        assert order.index(VisualMode.SPEAKING) == 1        # between listening and thinking
+        assert order.index(VisualMode.SPEAKING) == 1        # between listening and idle
         assert order == [VisualMode.LISTENING, VisualMode.SPEAKING,
-                          VisualMode.THINKING, VisualMode.IDLE]
+                          VisualMode.IDLE]
 
     def test_selecting_a_mode_emits_and_highlights(self, app):
         c = demo.DemoControls(mic_source=None)
         caught = []
         c.mode_selected.connect(caught.append)
-        c.buttons()[2][1].click()      # Thinking
-        assert caught[-1] is VisualMode.THINKING
+        c.buttons()[2][1].click()      # Idle
+        assert caught[-1] is VisualMode.IDLE
         assert c.buttons()[2][1].isChecked()
         assert not c.buttons()[0][1].isChecked()
 

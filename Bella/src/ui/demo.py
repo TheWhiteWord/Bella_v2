@@ -4,10 +4,10 @@
 Runs the REAL window (bubble, slide-out panel, menu, pickers) so every
 panel control can be exercised exactly as shipped, plus a control strip:
 
-* Mode buttons: Listening, Speaking, Thinking (speaking kept between the
-  other two, so every transition can be watched), then Idle.  Keys:
-  1 listening, 2 speaking, 3 thinking, 0 idle.
-* ``Auto-cycle`` walks Listening -> Speaking -> Thinking -> Speaking so
+* Mode buttons: Listening, Speaking, Idle (speaking kept between the
+  other two, so every transition can be watched).  Keys:
+  1 listening, 2 speaking, 0 idle.
+* ``Auto-cycle`` walks Listening -> Speaking -> Idle -> Speaking so
   all four transitions play hands-free.
 * ``Mic`` feeds your microphone into the ribbon while speaking (you mock
   Bella's voice yourself).  The mic NEVER changes the mode — modes are
@@ -35,7 +35,7 @@ from wave_math import VisualMode
 TICK_MS = 30
 # speaking sits between the other two, so the cycle shows every transition
 AUTO_SEQUENCE = [(VisualMode.LISTENING, 3.0), (VisualMode.SPEAKING, 5.0),
-                 (VisualMode.THINKING, 3.0), (VisualMode.SPEAKING, 5.0)]
+                 (VisualMode.IDLE, 3.0), (VisualMode.SPEAKING, 5.0)]
 
 CONTROLS_QSS = """
 QWidget { background: #181a26; color: #dfe2f0; font-size: 12px; }
@@ -92,12 +92,11 @@ class DemoControls(QWidget):
     mic_toggled = Signal(bool)
 
     # speaking stays between the other two; idle trails at the end
-    ORDER = [VisualMode.LISTENING, VisualMode.SPEAKING,
-             VisualMode.THINKING, VisualMode.IDLE]
+    ORDER = [VisualMode.LISTENING, VisualMode.SPEAKING, VisualMode.IDLE]
     LABELS = {VisualMode.LISTENING: "Listening", VisualMode.SPEAKING: "Speaking",
-              VisualMode.THINKING: "Thinking", VisualMode.IDLE: "Idle"}
+              VisualMode.IDLE: "Idle"}
     KEYS = {Qt.Key.Key_1: VisualMode.LISTENING, Qt.Key.Key_2: VisualMode.SPEAKING,
-            Qt.Key.Key_3: VisualMode.THINKING, Qt.Key.Key_0: VisualMode.IDLE}
+            Qt.Key.Key_0: VisualMode.IDLE}
 
     def __init__(self, mic_source=None, parent=None):
         super().__init__(parent)
@@ -134,7 +133,7 @@ class DemoControls(QWidget):
         v.setSpacing(8)
         v.addWidget(top)
         v.addWidget(low)
-        v.addWidget(QLabel("keys: 1 listening - 2 speaking - 3 thinking - 0 idle - a auto - m mic"))
+        v.addWidget(QLabel("keys: 1 listening - 2 speaking - 0 idle - a auto - m mic"))
         self.set_mode(VisualMode.LISTENING)
 
     # ---- API used by main() and the tests --------------------------------

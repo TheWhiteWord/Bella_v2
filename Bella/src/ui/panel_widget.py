@@ -11,14 +11,13 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxL
 from endpoint_catalog import Catalog
 from pending_changes import PendingChanges
 from ui_settings import LIMITS, UiSettings
-from wave_math import LISTENING_RGB, THINKING_RGB, VisualMode
+from wave_math import IDLE_RGB, LISTENING_RGB, VisualMode
 
 PANEL_WIDTH = 340
 
 STATUS = {  # mode -> (label, colour)
-    VisualMode.IDLE: ("Starting up", "#8a90a6"),
+    VisualMode.IDLE: ("Idle", "#%02x%02x%02x" % IDLE_RGB),
     VisualMode.LISTENING: ("Listening", "#%02x%02x%02x" % LISTENING_RGB),
-    VisualMode.THINKING: ("Thinking", "#%02x%02x%02x" % THINKING_RGB),
     VisualMode.SPEAKING: ("Speaking", "#ff5d73"),
 }
 

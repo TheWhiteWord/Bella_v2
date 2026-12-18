@@ -14,7 +14,7 @@ from bubble_widget import BubbleWidget
 from endpoint_catalog import Catalog
 from ui_settings import UiSettings
 from voice_visualizer import VoiceVisualizerWindow
-from wave_math import VisualMode
+from wave_math import TURN_SILENCE_SECONDS, VisualMode
 
 
 @pytest.fixture(scope="session")
@@ -71,10 +71,10 @@ class TestBubble:
             assert img.pixelColor(100, 100).alpha() > 0          # sphere is drawn
             assert img.pixelColor(0, 0).alpha() == 0              # corners stay transparent
 
-    def test_listening_is_teal_and_thinking_is_amber(self, app):
+    def test_listening_is_teal_and_idle_is_amber(self, app):
         r, g, b = mean_rgb(render(app, VisualMode.LISTENING))
         assert g > r and b > r * 0.9                              # teal: green/blue over red
-        r, g, b = mean_rgb(render(app, VisualMode.THINKING))
+        r, g, b = mean_rgb(render(app, VisualMode.IDLE))
         assert r > b and r > g * 0.9                              # amber: red/yellow over blue
         # speaking: the ribbon is a thin stroke now, too few pixels to move
         # a whole-image mean — sample the ribbon's own bright pixels in the
@@ -90,8 +90,9 @@ class TestBubble:
         assert r > g and r > b                                    # coral
 
     def test_louder_voice_draws_more_ribbon(self, app):
-        quiet = render(app, VisualMode.SPEAKING, 0.05, seconds=0.2)
-        loud = render(app, VisualMode.SPEAKING, 0.95, seconds=0.2)
+        # 1.2 s: the idle->speaking morph (gather + expand) must finish first
+        quiet = render(app, VisualMode.SPEAKING, 0.05, seconds=1.2)
+        loud = render(app, VisualMode.SPEAKING, 0.95, seconds=1.2)
 
         def lit_rows(img):
             rows = 0
@@ -105,7 +106,9 @@ class TestBubble:
     def test_mode_change_crossfades_over_frames(self, app):
         b = BubbleWidget(UiSettings())
         b.show()
-        b.set_mode(VisualMode.THINKING)
+        b.set_mode(VisualMode.LISTENING)
+        pump(app, 0.8)                  # settle inward first
+        b.set_mode(VisualMode.IDLE)
         pump(app, 0.08)
         assert 0.0 < b._fader.outward < 0.95
         pump(app, 0.8)
@@ -164,12 +167,12 @@ class TestMorphRendering:
         assert point < 0.1 * wave
 
     def test_point_sits_at_the_centre(self, app):
-        img = self.render_at(VisualMode.SPEAKING, VisualMode.THINKING, 0.4)
+        img = self.render_at(VisualMode.SPEAKING, VisualMode.IDLE, 0.4)
         assert max(img.pixelColor(100, 100).red(), img.pixelColor(100, 100).green()) > 150
 
     def test_stepping_is_deterministic(self, app):
-        a = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
-        b = self.render_at(VisualMode.THINKING, VisualMode.SPEAKING, 0.5)
+        a = self.render_at(VisualMode.IDLE, VisualMode.SPEAKING, 0.5)
+        b = self.render_at(VisualMode.IDLE, VisualMode.SPEAKING, 0.5)
         assert a == b
 
 
@@ -225,9 +228,14 @@ class TestWindow:
         monkeypatch.setenv("BELLA_TRACE_FILE", str(trace))
         w = make_window(trace=True)
         w.show()
-        trace.write_text(json.dumps({"kind": "state", "state": "THINKING"}) + "\n")
+        trace.write_text(json.dumps({"kind": "state", "state": "LISTENING"}) + "\n")
         pump(app, 0.35)
-        assert w.mode is VisualMode.THINKING and w.bubble.mode is VisualMode.THINKING
+        assert w.mode is VisualMode.LISTENING
+        with open(trace, "a") as f:
+            # the engine's THINKING maps to IDLE (no separate thinking state)
+            f.write(json.dumps({"kind": "state", "state": "THINKING"}) + "\n")
+        pump(app, 0.35)
+        assert w.mode is VisualMode.IDLE and w.bubble.mode is VisualMode.IDLE
         with open(trace, "a") as f:
             f.write(json.dumps({"kind": "state", "state": "SPEAKING"}) + "\n")
         pump(app, 0.35)
@@ -243,6 +251,9 @@ class TestWindow:
         w.show()
         w.set_voice_intensity(0.6)
         assert w.bubble.mode is VisualMode.SPEAKING
+        w.set_voice_intensity(0.0)       # a short pause: the turn holds
+        assert w.bubble.mode is VisualMode.SPEAKING
+        w._last_voice_t = 0.0            # simulate a long silence
         w.set_voice_intensity(0.0)
         assert w.bubble.mode is VisualMode.IDLE
         w.close()
@@ -461,15 +472,42 @@ class TestAudioExtent:
         self.settle(b, 1.5)
         assert b._audio_extent > 0.9
 
-    def test_retract_is_fast(self, app):
+    def test_short_pause_keeps_the_line(self, app):
+        """A pause inside the turn only flattens the wave; the reach holds."""
         b = BubbleWidget(UiSettings(size=200))
         b.set_mode(VisualMode.SPEAKING)
         b.set_intensity(1.0)
         self.settle(b, 1.5)
         assert b._audio_extent > 0.9
         b.set_intensity(0.0)
-        self.settle(b, 0.3)                 # a third of a second of silence
+        self.settle(b, 0.5)                 # shorter than TURN_SILENCE_SECONDS
+        assert b._audio_extent > 0.9        # the line stays
+        assert b._intensity < 0.1           # but the wave has flattened
+        b.close()
+
+    def test_long_silence_ends_the_turn(self, app):
+        """Only a long silence contracts the line back to the point."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(1.0)
+        self.settle(b, 1.5)
+        b.set_intensity(0.0)
+        self.settle(b, TURN_SILENCE_SECONDS + 0.5)
         assert b._audio_extent == 0.0       # linear slew: arrives, no trailing
+        b.close()
+
+    def test_voice_resumes_without_retracting(self, app):
+        """A pause followed by voice never drops the reach mid-turn."""
+        b = BubbleWidget(UiSettings(size=200))
+        b.set_mode(VisualMode.SPEAKING)
+        b.set_intensity(1.0)
+        self.settle(b, 1.5)
+        b.set_intensity(0.0)
+        self.settle(b, 0.5)                 # a pause inside the turn
+        b.set_intensity(1.0)
+        self.settle(b, 0.2)
+        assert b._audio_extent > 0.9        # never contracted in between
+        b.close()
 
     def test_retract_is_linear_not_exponential(self, app):
         """One tick from full retracts by exactly rate*dt — a constant
@@ -480,12 +518,14 @@ class TestAudioExtent:
         self.settle(b, 1.5)
         b.set_intensity(0.0)
         b._extent_level = 0.0               # target drops at once
+        b._turn_active = False              # end of turn: the latch releases
         before = b._audio_extent
         b._advance(1 / 30)
         assert before - b._audio_extent == pytest.approx(4.0 / 30, abs=0.02)
+        b.close()
 
     def test_other_modes_keep_the_faders_reach(self, app):
-        for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.IDLE):
+        for mode in (VisualMode.LISTENING, VisualMode.IDLE):
             b = BubbleWidget(UiSettings(size=200))
             b.set_mode(mode)
             b.set_intensity(0.0)
@@ -506,6 +546,7 @@ class TestAudioExtent:
         self.settle(b, 1.5)                 # settled loud
         b.set_intensity(0.0)                # silence: retract
         b._extent_level = 0.0
+        b._turn_active = False              # end of turn: the latch releases
         b._advance(1 / 30)
         assert b._lens_extent > b._audio_extent     # mass wider than the stub
         b.close()

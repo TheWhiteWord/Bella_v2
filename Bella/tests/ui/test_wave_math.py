@@ -2,14 +2,14 @@ import numpy as np
 import pytest
 
 import wave_math as wm
-from wave_math import (LISTENING_RGB, THINKING_RGB, StateFader, VisualMode,
+from wave_math import (LISTENING_RGB, IDLE_RGB, StateFader, VisualMode,
                        mode_for_state, ribbon_amplitude, ribbon_edges,
                        ribbon_half_thickness, ripple_rings, scale_intensity)
 
 
 class TestStateMapping:
     @pytest.mark.parametrize("state,mode", [
-        ("LISTENING", VisualMode.LISTENING), ("THINKING", VisualMode.THINKING),
+        ("LISTENING", VisualMode.LISTENING), ("THINKING", VisualMode.IDLE),
         ("SPEAKING", VisualMode.SPEAKING), ("WARMUP", VisualMode.IDLE),
         ("listening", VisualMode.LISTENING), ("???", VisualMode.IDLE),
         (None, VisualMode.IDLE), (3, VisualMode.IDLE)])
@@ -242,13 +242,13 @@ class TestRipples:
                     assert r.width > 0
 
     def test_outward_rings_grow_with_phase_inward_rings_shrink(self):
-        """Phase advances for thinking and recedes for listening (see StateFader)."""
+        """Phase advances for idle and recedes for listening (see StateFader)."""
         def moved(flow, d_phase):
             a = [r.radius for r in ripple_rings(0.20, flow)]
             b = [r.radius for r in ripple_rings(0.20 + d_phase, flow)]
             deltas = [y - x for x, y in zip(a, b)]       # same ring, before vs after
             return [m for m in deltas if abs(m) < 0.3]   # ignore the ring that wrapped
-        assert all(m > 0 for m in moved(1.0, +0.03))     # thinking: expands
+        assert all(m > 0 for m in moved(1.0, +0.03))     # idle: expands
         assert all(m < 0 for m in moved(0.0, -0.03))     # listening: contracts
 
     def test_wrap_around_is_invisible_at_every_flow(self):
@@ -306,31 +306,32 @@ class TestFader:
 
     def test_weights_always_sum_to_one(self):
         f = StateFader()
-        for mode in (VisualMode.LISTENING, VisualMode.THINKING, VisualMode.SPEAKING):
+        for mode in (VisualMode.LISTENING, VisualMode.IDLE, VisualMode.SPEAKING):
             for _ in range(20):
                 f.update(1 / 30, mode)
                 assert f.ribbon + f.inward + f.outward == pytest.approx(1.0)
 
-    def test_starts_as_ribbon(self):
+    def test_starts_as_idle_rings(self):
         f = StateFader()
-        assert (f.ribbon, f.inward, f.outward) == (1.0, 0.0, 0.0)
+        assert (f.ribbon, f.inward, f.outward) == (0.0, 0.0, 1.0)
 
     def test_fades_to_target_within_the_fade_time(self):
         f = StateFader(fade_seconds=0.4)
         self.run(f, VisualMode.LISTENING, 0.4)
         assert f.inward > 0.93
-        self.run(f, VisualMode.THINKING, 0.4)
+        self.run(f, VisualMode.IDLE, 0.4)
         assert f.outward > 0.93 and f.inward < 0.07
 
     def test_fade_is_gradual_not_instant(self):
         f = StateFader(fade_seconds=0.4)
-        f.update(1 / 30, VisualMode.THINKING)
-        assert 0.0 < f.outward < 0.5
+        f.update(1 / 30, VisualMode.SPEAKING)
+        assert 0.0 < f.ribbon < 0.5
 
-    def test_idle_and_speaking_both_show_the_ribbon(self):
+    def test_idle_shows_rings_speaking_shows_the_ribbon(self):
         f = StateFader()
-        self.run(f, VisualMode.THINKING, 1.0)
         self.run(f, VisualMode.IDLE, 1.0)
+        assert f.outward > 0.99 and f.ribbon < 0.01
+        self.run(f, VisualMode.SPEAKING, 1.0)
         assert f.ribbon > 0.99
 
     def test_fixed_hues_ignore_hue_drift(self):
@@ -338,11 +339,12 @@ class TestFader:
         self.run(f, VisualMode.LISTENING, 2.0)
         assert f.colors(0.0)[0] == f.colors(0.6, saturation=0.2)[0]
         assert all(abs(a - b) <= 3 for a, b in zip(f.colors(0.0)[0], LISTENING_RGB))
-        self.run(f, VisualMode.THINKING, 2.0)
-        assert all(abs(a - b) <= 3 for a, b in zip(f.colors(0.3)[0], THINKING_RGB))
+        self.run(f, VisualMode.IDLE, 2.0)
+        assert all(abs(a - b) <= 3 for a, b in zip(f.colors(0.3)[0], IDLE_RGB))
 
     def test_speaking_hue_drifts(self):
         f = StateFader()
+        self.run(f, VisualMode.SPEAKING, 2.0)
         assert f.colors(0.0)[0] != f.colors(0.3)[0]
 
     def test_colour_crossfades_through_intermediate_values(self):
@@ -374,7 +376,7 @@ class TestMorph:
         assert (f.ring_scale, f.ribbon_extent) == (0.0, 1.0)
         f = self.settle(VisualMode.LISTENING)
         assert (f.ring_scale, f.ribbon_extent, f.flow) == (1.0, 0.0, 0.0)
-        f = self.settle(VisualMode.THINKING)
+        f = self.settle(VisualMode.IDLE)
         assert (f.ring_scale, f.ribbon_extent, f.flow) == (1.0, 0.0, 1.0)
 
     def test_rings_to_ribbon_goes_through_the_point(self):
@@ -392,7 +394,7 @@ class TestMorph:
 
     def test_ribbon_to_rings_goes_through_the_point(self):
         f = self.settle(VisualMode.SPEAKING)
-        trace = self.run(f, VisualMode.THINKING, 1.0)
+        trace = self.run(f, VisualMode.IDLE, 1.0)
         first_ring = next(i for i, t in enumerate(trace) if t[0] > 0.0)
         assert trace[first_ring - 1][1] <= 0.02          # ribbon fully retracted first
         assert any(t[0] <= 0.02 and t[1] <= 0.02 for t in trace)
@@ -400,7 +402,7 @@ class TestMorph:
 
     def test_never_rings_and_ribbon_at_full_size_together(self):
         for start, end in ((VisualMode.LISTENING, VisualMode.SPEAKING),
-                           (VisualMode.SPEAKING, VisualMode.THINKING)):
+                           (VisualMode.SPEAKING, VisualMode.IDLE)):
             f = self.settle(start)
             for ring, rib, *_ in self.run(f, end, 1.2):
                 assert ring <= 0.05 or rib <= 0.05
@@ -408,8 +410,8 @@ class TestMorph:
     def test_shape_changes_are_continuous_frame_to_frame(self):
         f = self.settle(VisualMode.LISTENING)
         prev = None
-        modes = [(VisualMode.SPEAKING, 1.0), (VisualMode.THINKING, 1.0),
-                 (VisualMode.LISTENING, 1.0), (VisualMode.THINKING, 0.5)]
+        modes = [(VisualMode.SPEAKING, 1.0), (VisualMode.IDLE, 1.0),
+                 (VisualMode.LISTENING, 1.0), (VisualMode.IDLE, 0.5)]
         for mode, secs in modes:
             for t in self.run(f, mode, secs):
                 if prev:
@@ -428,9 +430,9 @@ class TestMorph:
         self.run(f, VisualMode.LISTENING, 1.0)
         assert f.ring_scale == 1.0 and f.ribbon_extent == 0.0
 
-    def test_listening_to_thinking_keeps_rings_and_reverses_smoothly(self):
+    def test_listening_to_idle_keeps_rings_and_reverses_smoothly(self):
         f = self.settle(VisualMode.LISTENING)
-        trace = self.run(f, VisualMode.THINKING, 1.2)
+        trace = self.run(f, VisualMode.IDLE, 1.2)
         assert all(t[0] == 1.0 and t[1] == 0.0 for t in trace)     # rings never collapse
         flows = [t[2] for t in trace]
         assert all(b >= a for a, b in zip(flows, flows[1:])) and flows[-1] == 1.0
@@ -442,19 +444,19 @@ class TestMorph:
         assert max(abs(b - a) for a, b in zip(velocity, velocity[1:])) < 0.2 * abs(velocity[0])
 
     def test_hidden_rings_snap_to_the_new_direction(self):
-        """Speaking -> thinking must not play an inward-to-outward reversal."""
+        """Speaking -> idle must not play an inward-to-outward reversal."""
         f = self.settle(VisualMode.LISTENING)
         self.run(f, VisualMode.SPEAKING, 1.0)
-        trace = self.run(f, VisualMode.THINKING, 1.0)
+        trace = self.run(f, VisualMode.IDLE, 1.0)
         emerged = [t for t in trace if t[0] > 0.05]
         assert emerged and all(t[2] == 1.0 for t in emerged)
 
-    def test_phase_moves_inward_for_listening_outward_for_thinking(self):
+    def test_phase_moves_inward_for_listening_outward_for_idle(self):
         f = self.settle(VisualMode.LISTENING)
         p0 = f.phase
         self.run(f, VisualMode.LISTENING, 0.5)
         assert f.phase < p0
-        f = self.settle(VisualMode.THINKING)
+        f = self.settle(VisualMode.IDLE)
         p0 = f.phase
-        self.run(f, VisualMode.THINKING, 0.5)
+        self.run(f, VisualMode.IDLE, 0.5)
         assert f.phase > p0
