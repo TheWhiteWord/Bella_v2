@@ -160,3 +160,16 @@ machinery behind the intermittent early fold, a bug class that cannot
 occur in this architecture. Demo bench passes `sound_driven=False`.
 Tunables: constants in `sound_modes.py`. Slices committed as
 e869745 (mic tap), 78d3ce3 (decider), f013bce (ribbon simplification).
+
+## Dual-channel display + echo gate (2026-12-18, dev/ui-modes-themes)
+Speaking over each other now shows both channels: while she speaks, the
+user's mic level (scaled by the echo gate) paints teal inward rings
+under her wave. `echo_gate.py` separates user from echo by
+cross-correlating the mic window against the output history over a
+two-sided delay range (independent stream latencies); high correlation
+= echo = user channel shut, low = user = open; opens unconditionally
+after 0.3 s of output silence. Validated on a synthetic scene before
+implementation (tests/ui/test_echo_gate.py). Tunables in echo_gate.py;
+BELLA_ECHO_DEBUG=1 logs rho/gain to /tmp/bella_echo_debug.log.
+Preview: mocks/user-overlay-preview.png. Commits 31161e7 (gate),
+<this commit> (wiring + overlay).
