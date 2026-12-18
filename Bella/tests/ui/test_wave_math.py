@@ -152,9 +152,23 @@ class TestCoreLens:
 
     def test_circle_at_rest(self):
         u = np.linspace(-1, 1, 51)
+        assert wm.core_lens_exponents(0.0) == (pytest.approx(2.0), pytest.approx(0.5))
         prof = wm.core_lens_profile(0.0, u)
         assert np.allclose(prof, np.sqrt(np.clip(1 - u * u, 0, 1)))   # ellipse
         assert wm.core_lens_height(0.0) == pytest.approx(wm.DOT_HALF)
+
+    def test_exponents_are_monotone_and_reach_their_targets(self):
+        ps, qs = [], []
+        for e in np.linspace(0, 1, 11):
+            p, q = wm.core_lens_exponents(e)
+            ps.append(p)
+            qs.append(q)
+        assert all(a <= b for a, b in zip(ps, ps[1:]))   # fuller central mass
+        assert all(a <= b for a, b in zip(qs, qs[1:]))   # sharper tips
+        assert ps[-1] == pytest.approx(wm.LENS_P1)
+        assert qs[-1] == pytest.approx(wm.LENS_Q1)
+        assert wm.core_lens_exponents(-1.0) == wm.core_lens_exponents(0.0)
+        assert wm.core_lens_exponents(2.0) == wm.core_lens_exponents(1.0)
 
     def test_height_holds_then_collapses_late(self):
         hs = [wm.core_lens_height(e) for e in np.linspace(0, 1, 11)]
@@ -164,14 +178,27 @@ class TestCoreLens:
 
     def test_tips_become_pointed(self):
         u = np.linspace(-1, 1, 51)
-        # b >= 1 gives a finite/zero slope at the tips (pointed), b < 1 a
-        # vertical tangent (blunt); the profile exponent crosses 1 mid-morph
+        # q >= 1 gives a finite/zero slope at the tips (pointed), q < 1 a
+        # vertical tangent (blunt); q crosses 1 during the morph
+        _, q_mid = wm.core_lens_exponents(0.5)
+        _, q_end = wm.core_lens_exponents(1.0)
+        assert q_mid < 1.0 < q_end
         mid = wm.core_lens_profile(0.5, u)
         end = wm.core_lens_profile(1.0, u)
         assert mid[0] == pytest.approx(0.0) and end[0] == pytest.approx(0.0)
         # near the tip the late profile hugs the axis (needle), the early
         # one stands tall (blunt ellipse tip)
         assert end[3] < mid[3]
+
+    def test_central_mass_stays_rounded(self):
+        """p >= 2 keeps a zero slope at the centre: the bulge never
+        develops a cusp, it stays rounded while the ends taper."""
+        u = np.linspace(-1, 1, 51)
+        for e in (0.0, 0.5, 1.0):
+            prof = wm.core_lens_profile(e, u)
+            mid = len(u) // 2
+            assert prof[mid] == pytest.approx(1.0)               # full height at centre
+            assert prof[mid - 1] > prof[mid - 2] > prof[mid - 3]  # smooth rounded top
 
     def test_clamped(self):
         assert wm.core_lens_height(-1.0) == pytest.approx(wm.DOT_HALF)

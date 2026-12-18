@@ -44,8 +44,14 @@ RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
 LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diameter units)
 LENS_COLLAPSE = 3.0          # exponent: the central bulge holds, then collapses late
-LENS_PROFILE0 = 0.5          # lens profile exponent at rest (0.5 = ellipse -> circle)
-LENS_PROFILE1 = 1.5          # at full reach (>=1 -> pointed, needle-like tips)
+# Lens profile h(u) = (1 - |u|^p)^q, u in -1..1 (parametric morph family:
+# p shapes the central mass, q the tips).  Schedules run from circle at
+# rest (p=2, q=0.5 -> ellipse) to a fuller central mass with pointed,
+# needle-like tips at full reach (q >= 1).
+LENS_P0 = 2.0
+LENS_P1 = 3.0
+LENS_Q0 = 0.5
+LENS_Q1 = 1.2
 LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 
@@ -164,16 +170,27 @@ def core_lens_height(e: float) -> float:
     return DOT_HALF * (1.0 - k) + LINE_HALF * k
 
 
-def core_lens_profile(e: float, u: np.ndarray) -> np.ndarray:
-    """Relative half-height of the lens at normalised positions u (-1..1).
+def core_lens_exponents(e: float) -> tuple[float, float]:
+    """``(p, q)`` of the lens profile at reach ``e``.
 
-    (1 - u^2)^b with b morphing from LENS_PROFILE0 (0.5: an ellipse, so
-    a circle at rest) to LENS_PROFILE1 (>=1: pointed, needle-like tips
-    that lead the extension).
+    ``p`` shapes the central mass (2 at rest -> ``LENS_P1``: a rounder,
+    fuller centre that keeps its character while the ends taper);
+    ``q`` shapes the tips (0.5 at rest: blunt ellipse -> ``LENS_Q1``:
+    pointed needle, crossing 1 = pointed).  Both monotone in ``e``.
     """
     e = min(max(e, 0.0), 1.0)
-    b = LENS_PROFILE0 + (LENS_PROFILE1 - LENS_PROFILE0) * e
-    return np.power(np.clip(1.0 - u * u, 0.0, 1.0), b)
+    p = LENS_P0 + (LENS_P1 - LENS_P0) * e
+    q = LENS_Q0 + (LENS_Q1 - LENS_Q0) * e
+    return p, q
+
+
+def core_lens_profile(e: float, u: np.ndarray) -> np.ndarray:
+    """Relative half-height of the lens at normalised positions u (-1..1):
+    ``(1 - |u|^p)^q`` with the reach-dependent exponents.  At rest this
+    is an ellipse (a circle, since height == half-width); late it keeps
+    a rounded central mass while the extremities taper to points."""
+    p, q = core_lens_exponents(e)
+    return np.power(np.clip(1.0 - np.power(np.abs(u), p), 0.0, 1.0), q)
 
 
 def smoothstep(x: float) -> float:
