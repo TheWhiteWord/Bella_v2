@@ -134,7 +134,7 @@ Jev-based turn-taking. Relevant to the UI:
    same effect is acceptable.
 3. **Bubble + expandable panel**: the floating bubble stays the
    always-available core; an expandable panel slides out of it for
-   status, settings and controls.
+   status, settings and controls. Bubble themed to the current wave aesthetic; panel themed to a modern dark UI.
 4. **Full control in the UI** (currently .env/CLI-only):
    - persona/profile switching (`ProfileConfig`)
    - chat model selection (`endpoint_config.list_models()`)

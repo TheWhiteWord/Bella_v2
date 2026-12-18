@@ -37,7 +37,7 @@ This ranking assumes the task is to replace the waveform widget in the existing 
 `QPainter` is Qt's immediate-mode 2D painting API. A `QWidget` subclass receives `paintEvent`, and you draw the waveform there with `drawLine`, `drawPolyline`, `drawPolygon`, or a `QPainterPath`. There is no plotting library, no axes framework, and no extra dependency beyond the Qt already in the app. This is the standard technique for real-time scopes and oscilloscopes in Qt, not a niche hack: Qt's own "Plot" example is explicitly for an oscilloscope/medical-patient-monitor-style graph that is continuously updated.
 
 ### How well known
-Very well known inside the Qt/C++ and Qt/Python world. It appears in Qt's official examples, Qt Forum threads on audio waveform widgets, and StackOverflow answers about plotting audio waveforms in Qt. It is also the conceptual basis for what pyqtgraph does internally: pyqtgraph converts NumPy arrays into `QPainterPath` objects and draws those with `QGraphicsView`/[2].
+Very well known inside the Qt/C++ and Qt/Python world. It appears in Qt's official examples, Qt Forum threads on audio waveform widgets, and StackOverflow answers about plotting audio waveforms in Qt. It is also the conceptual basis for what pyqtgraph does internally: pyqtgraph converts NumPy arrays into `QPainterPath` objects and draws those with `QGraphicsView` [2].
 
 ### Integration with PyQt5/PySide6
 - Subclass `QWidget`, override `paintEvent`, and keep a fixed-size ring buffer of the visible window (or a rolling NumPy array).
@@ -180,7 +180,7 @@ Qt Quick is designed for fluid 60 fps UI, with a ~16 ms per-frame budget; the gu
 - Qt 6 Wayland is supported; `QQuickWidget` works with all 3D graphics APIs supported by Qt Quick as well as the `software` backend [17].
 - `QQuickWidget` adds an offscreen render pass and disables the threaded render loop, which can affect vsync/animator smoothness; `QQuickView`/a full QML window avoids that [17].
 - `ShaderEffect` requires OpenGL and is not rendered with the `software` backend [20]; test on the target compositor and with software rendering if applicable.
-- Canvas2D renders directly into the scene graph via QRhi, avoiding the QImage/texture upload path of the old Canvas [19]. This is a advantage on Wayland/hybrid GPUs, but it is a tech preview.
+- Canvas2D renders directly into the scene graph via QRhi, avoiding the QImage/texture upload path of the old Canvas [19]. This is an advantage on Wayland/hybrid GPUs, but it is a tech preview.
 
 ### Verdict
 **Best if the whole UI is being modernized; overkill for one waveform.** Qt 6.12 LTS + PySide6 6.12.1 is a well-supported, current stack, and QML gives the most modern visual language. But embedding QML in an existing QWidget via `QQuickWidget` adds an offscreen pass and loses the threaded render loop; for a simple 2D waveform, plain `QPainter` is likely faster and simpler. If you go QML, use `QQuickView`/full-window QML for the waveform, or a custom scene-graph item, rather than a `QQuickWidget` embedded in a Widgets UI. Treat `Canvas2D` as a future option, not a production dependency today.
