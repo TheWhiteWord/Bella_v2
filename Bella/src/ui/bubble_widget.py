@@ -16,9 +16,9 @@ from PySide6.QtGui import (QBrush, QColor, QLinearGradient, QPainter,
 from PySide6.QtWidgets import QWidget
 
 from ui_settings import UiSettings
-from wave_math import (EnvelopeHistory, StateFader, VisualMode, core_dot_shape,
-                       ribbon_amplitudes, ribbon_centre, ripple_rings,
-                       scale_intensity, smoothstep)
+from wave_math import (EnvelopeHistory, StateFader, VisualMode, core_lens_height,
+                       core_lens_profile, ribbon_amplitudes, ribbon_centre,
+                       ripple_rings, scale_intensity, smoothstep)
 
 FPS = 30
 DRAG_THRESHOLD_PX = 6
@@ -182,18 +182,11 @@ class BubbleWidget(QWidget):
         p.setClipPath(clip)
         e, k = f.ribbon_extent, f.ring_scale
         e_eff = e * self._audio_extent   # the voice scales the reach in speaking
-        if e_eff > 0.001:
-            self._paint_ribbon(p, d, main, e_eff)
         if k > 0.001:
             self._paint_rings(p, d, main, k)
-        # the point every transition passes through; in speaking the wave
-        # is drawn out of it — the dot is pulled into an eye shape that
-        # flattens and merges into the line early (gone by DOT_GONE)
-        rx, ry = core_dot_shape(e_eff)
-        if ry * d >= 0.75:          # sub-pixel remnants only alias
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(_qcolor(main, 0.9))
-            p.drawEllipse(c, d * rx, d * ry)
+        self._paint_core(p, d, main, e_eff)
+        if e_eff > 0.001:
+            self._paint_ribbon(p, d, main, e_eff)
         p.setClipping(False)
 
         # ring
@@ -205,6 +198,35 @@ class BubbleWidget(QWidget):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.drawEllipse(c, d * 0.46, d * 0.46)
         p.end()
+
+    def _paint_core(self, p: QPainter, d: float, rgb, e_eff: float) -> None:
+        """The dot<->line lens: a filled bulge riding the wave's centre line.
+
+        Circle at rest; as the reach grows its pointed tips lead the
+        extension while the central bulge holds and collapses into the
+        line's own thickness only at full reach — the dot becomes the
+        line instead of vanishing (reference: mocks/Circle-to-Line
+        Morph Animation.gif).  Constant ink, shape only.
+        """
+        h_center = core_lens_height(e_eff)
+        if h_center * d < 0.75:          # thinner than the line itself: done
+            return
+        prof = self._env.profile(self._anim_t)
+        x, centre = ribbon_centre(ribbon_amplitudes(prof) * e_eff ** 1.5,
+                                   2 * math.pi * 0.6 * self._anim_t, extent=e_eff)
+        half_w = max((x[-1] - x[0]) / 2.0, 1e-6)
+        u = (x - 0.5) / half_w
+        h = h_center * core_lens_profile(e_eff, u)
+        path = QPainterPath()
+        path.moveTo(x[0] * d, d / 2 + (centre[0] - h[0]) * d)
+        for xi, yi in zip(x[1:], centre[1:] - h[1:]):
+            path.lineTo(xi * d, d / 2 + yi * d)
+        for xi, yi in zip(x[::-1], (centre + h)[::-1]):
+            path.lineTo(xi * d, d / 2 + yi * d)
+        path.closeSubpath()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(_qcolor(rgb, 0.9))
+        p.drawPath(path)
 
     def _paint_ribbon(self, p: QPainter, d: float, rgb, extent: float) -> None:
         # per-point amplitude: each point shows the intensity of a moment

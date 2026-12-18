@@ -490,22 +490,40 @@ class TestDotVolume:
         band = arr[90:98, 88:112]
         return int(((band[..., :3].sum(axis=2) > 300) & (band[..., 3] > 200)).sum())
 
-    def test_the_dot_is_consumed_early(self, app):
+    def lit_span(self, b):
+        """Horizontal span of lit pixels around the centre row: the lens
+        and the line share the reach, so this tracks the tails leading."""
+        img = b.grab().toImage()
+        img = img.convertToFormat(img.Format.Format_RGBA8888)
+        arr = np.frombuffer(img.constBits(), dtype=np.uint8).reshape(
+            img.height(), img.width(), 4).astype(int)
+        band = arr[94:107, 20:180]      # central columns: the border ring
+        lit = (band[..., :3].sum(axis=2) > 300) & (band[..., 3] > 200)  # stays out
+        cols = np.where(lit.any(axis=0))[0]
+        return int(cols[-1] - cols[0]) if len(cols) else 0
+
+    def test_the_lens_leads_with_its_tails_and_merges_at_full_reach(self, app):
+        """Reference behaviour: circle at rest; the pointed tails shoot out
+        early (span grows fast) while the bulge holds (math-level curve);
+        at full reach the lens has collapsed into the line's thickness."""
         b = BubbleWidget(UiSettings(size=200))
         b.show()
         b.set_mode(VisualMode.SPEAKING)
         b._target_intensity = b._intensity = 0.0
         for _ in range(60):
             b._advance(1 / 30)          # settle silent: full dot
-        counts = []
-        for ext in (0.0, 0.15, 0.3, 0.5):
-            b._audio_extent = ext       # pin the reach, then look
-            counts.append(self.above_centre_lit(b))
+        b._audio_extent = 0.0
+        rest_above = self.above_centre_lit(b)     # circle top visible
+        rest_span = self.lit_span(b)
+        b._audio_extent = 0.3
+        early_span = self.lit_span(b)
+        b._audio_extent = 0.95
+        late_above = self.above_centre_lit(b)     # merged into the line
         b.close()
-        assert counts[0] >= 8            # clearly visible at rest
-        assert counts[0] > counts[1]     # already flattening at 0.15
-        assert counts[2] <= 2            # gone by 0.3, not lingering to 0.6
-        assert counts[3] <= 2
+        assert rest_above >= 8                      # full circle at rest
+        assert rest_span <= 14                      # just the dot (10 px + AA)
+        assert early_span > 3 * rest_span           # tails lead the extension
+        assert late_above <= 2                      # bulge gone into the line
 
     def test_the_dot_keeps_its_brightness_while_shrinking(self, app):
         """A shape change, not a fade: the remaining dot pixels stay lit."""

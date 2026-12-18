@@ -42,8 +42,10 @@ EXPAND_SECONDS = 0.38        # point <-> ribbon
 FLOW_SECONDS = 0.70          # inward <-> outward ring reversal
 RING_PERIOD = 1.6            # seconds for one ring to cross the glass
 DOT_HALF = 0.025             # the "point" every transition passes through (diameter units)
-DOT_GONE = 0.45               # reach at which the dot has been fully drawn into the line
-DOT_STRETCH = 2.5             # horizontal pull on the dot per unit of reach
+LINE_HALF = 0.0035           # half thickness of the ribbon's core stroke (diameter units)
+LENS_COLLAPSE = 3.0          # exponent: the central bulge holds, then collapses late
+LENS_PROFILE0 = 0.5          # lens profile exponent at rest (0.5 = ellipse -> circle)
+LENS_PROFILE1 = 1.5          # at full reach (>=1 -> pointed, needle-like tips)
 LAG_SECONDS = 0.22            # how far behind the ribbon tips trail the centre
 
 
@@ -149,19 +151,29 @@ def ribbon_half_thickness(intensity: float) -> float:
     return 0.024 * (1.0 - 0.35 * min(max(intensity, 0.0), 1.0))
 
 
-def core_dot_shape(extent: float) -> tuple[float, float]:
-    """``(rx, ry)`` radii of the centre dot at a given ribbon reach.
+def core_lens_height(e: float) -> float:
+    """Central half-height of the dot->line lens (diameter units).
 
-    The dot is the wave's substance, pulled by the line: as the reach
-    grows it stretches horizontally into an eye shape (``rx`` grows)
-    while its height collapses fast, so it has merged into the line and
-    disappeared by ``DOT_GONE`` — early, not as a lingering shrinking
-    circle.  At rest (reach 0) it is a plain circle.
+    DOT_HALF at rest, LINE_HALF (the line's own thickness) at full
+    reach.  The e**LENS_COLLAPSE curve keeps the bulge near full height
+    through the middle of the morph and collapses it only late, so the
+    dot reads as a thickening on the line rather than vanishing early.
     """
-    e = min(max(extent, 0.0), 1.0)
-    rx = DOT_HALF * (1.0 + DOT_STRETCH * e)
-    ry = DOT_HALF * max(0.0, 1.0 - e / DOT_GONE)
-    return rx, ry
+    e = min(max(e, 0.0), 1.0)
+    k = e ** LENS_COLLAPSE
+    return DOT_HALF * (1.0 - k) + LINE_HALF * k
+
+
+def core_lens_profile(e: float, u: np.ndarray) -> np.ndarray:
+    """Relative half-height of the lens at normalised positions u (-1..1).
+
+    (1 - u^2)^b with b morphing from LENS_PROFILE0 (0.5: an ellipse, so
+    a circle at rest) to LENS_PROFILE1 (>=1: pointed, needle-like tips
+    that lead the extension).
+    """
+    e = min(max(e, 0.0), 1.0)
+    b = LENS_PROFILE0 + (LENS_PROFILE1 - LENS_PROFILE0) * e
+    return np.power(np.clip(1.0 - u * u, 0.0, 1.0), b)
 
 
 def smoothstep(x: float) -> float:

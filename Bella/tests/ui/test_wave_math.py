@@ -145,33 +145,39 @@ class TestRibbonCentre:
         assert x.shape == c.shape == (wm.RIBBON_POINTS + 1,)
 
 
-class TestCoreDotShape:
-    """The dot is the wave's substance, pulled by the line: it stretches
-    into an eye shape and is fully drawn into the line by DOT_GONE."""
+class TestCoreLens:
+    """The dot->line lens (reference: mocks/Circle-to-Line Morph Animation.gif):
+    circle at rest, pointed tips leading the extension, central bulge
+    holding through the middle and collapsing into the line only late."""
 
     def test_circle_at_rest(self):
-        rx, ry = wm.core_dot_shape(0.0)
-        assert rx == pytest.approx(wm.DOT_HALF)
-        assert ry == pytest.approx(wm.DOT_HALF)
+        u = np.linspace(-1, 1, 51)
+        prof = wm.core_lens_profile(0.0, u)
+        assert np.allclose(prof, np.sqrt(np.clip(1 - u * u, 0, 1)))   # ellipse
+        assert wm.core_lens_height(0.0) == pytest.approx(wm.DOT_HALF)
 
-    def test_stretches_horizontally_as_the_line_pulls(self):
-        rx0, _ = wm.core_dot_shape(0.0)
-        rx1, _ = wm.core_dot_shape(0.3)
-        assert rx1 > rx0
+    def test_height_holds_then_collapses_late(self):
+        hs = [wm.core_lens_height(e) for e in np.linspace(0, 1, 11)]
+        assert all(a >= b for a, b in zip(hs, hs[1:]))          # monotone
+        assert hs[5] > 0.5 * wm.DOT_HALF                        # still fat mid-morph
+        assert wm.core_lens_height(1.0) == pytest.approx(wm.LINE_HALF)
 
-    def test_height_collapses_and_the_dot_is_gone_early(self):
-        assert wm.core_dot_shape(wm.DOT_GONE)[1] == pytest.approx(0.0)
-        assert wm.core_dot_shape(0.9)[1] == pytest.approx(0.0)
-        _, ry_half = wm.core_dot_shape(wm.DOT_GONE / 2)
-        assert 0.0 < ry_half < wm.DOT_HALF
-        # gone well before the old lingers: nothing left at 0.6
-        assert wm.core_dot_shape(0.6)[1] == pytest.approx(0.0)
+    def test_tips_become_pointed(self):
+        u = np.linspace(-1, 1, 51)
+        # b >= 1 gives a finite/zero slope at the tips (pointed), b < 1 a
+        # vertical tangent (blunt); the profile exponent crosses 1 mid-morph
+        mid = wm.core_lens_profile(0.5, u)
+        end = wm.core_lens_profile(1.0, u)
+        assert mid[0] == pytest.approx(0.0) and end[0] == pytest.approx(0.0)
+        # near the tip the late profile hugs the axis (needle), the early
+        # one stands tall (blunt ellipse tip)
+        assert end[3] < mid[3]
 
-    def test_monotone_and_clamped(self):
-        rys = [wm.core_dot_shape(e)[1] for e in np.linspace(0, 1, 11)]
-        assert all(a >= b for a, b in zip(rys, rys[1:]))
-        assert wm.core_dot_shape(-1.0) == wm.core_dot_shape(0.0)
-        assert wm.core_dot_shape(2.0)[1] == pytest.approx(0.0)
+    def test_clamped(self):
+        assert wm.core_lens_height(-1.0) == pytest.approx(wm.DOT_HALF)
+        assert wm.core_lens_height(2.0) == pytest.approx(wm.LINE_HALF)
+        u = np.array([-2.0, 0.0, 2.0])
+        assert np.all(wm.core_lens_profile(0.7, u) >= 0.0)
 
 
 class TestRipples:
