@@ -17,14 +17,18 @@ from __future__ import annotations
 
 import os
 import signal
+import subprocess
 import sys
 import time
 from dataclasses import replace
+from pathlib import Path
 from typing import Optional
 
 from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QTimer, Qt, Signal
 from PySide6.QtGui import QActionGroup, QKeyEvent
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLayout, QMenu, QWidget)
+from PySide6.QtWidgets import (
+    QApplication, QHBoxLayout, QLayout, QMenu, QMessageBox, QWidget,
+)
 
 from bubble_widget import BubbleWidget
 from endpoint_catalog import CatalogLoader, read_current
@@ -38,6 +42,32 @@ from wave_math import VisualMode
 DEFAULT_SIZE = 200
 DEFAULT_POSITION = (100, 100)
 TRACE_POLL_MS = 100
+
+APP_DIR = Path(__file__).resolve().parents[3]
+SCRIPTS = APP_DIR / "Bella" / "scripts"
+
+
+def _run_update() -> tuple[bool, str]:
+    """Fast-forward the checkout. Returns (changed, message); raises if refused."""
+    done = subprocess.run(
+        ["bash", str(SCRIPTS / "bella-update.sh")],
+        capture_output=True, text=True,
+    )
+    out = (done.stdout + done.stderr).strip()
+    if done.returncode != 0:
+        raise RuntimeError(out or "update failed")
+    return "Updated to" in out, out
+
+
+def _restart() -> None:
+    """Detached, so it survives this window closing with the engine."""
+    subprocess.Popen(
+        ["bash", str(SCRIPTS / "bella-restart.sh")],
+        start_new_session=True,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 SOUND_TICK_MS = 30
 BOOT_GRACE_S = 15.0     # no engine trace at all within this long after
                         # boot -> give up on LOADING, run on sound alone
@@ -300,6 +330,18 @@ class VoiceVisualizerWindow(QWidget):
     def _show_menu(self, global_pos: QPoint) -> None:
         self._build_menu().exec(global_pos)
 
+    def update_bella(self) -> None:
+        try:
+            changed, message = _run_update()
+        except RuntimeError as exc:
+            QMessageBox.warning(self, "Update Bella", str(exc))
+            return
+        if not changed:
+            QMessageBox.information(self, "Update Bella", message)
+            return
+        QMessageBox.information(self, "Update Bella", f"{message}\n\nRestarting Bella…")
+        _restart()
+
     def _build_menu(self) -> QMenu:
         menu = QMenu(self)
         menu.setStyleSheet(MENU_QSS)
@@ -352,6 +394,7 @@ class VoiceVisualizerWindow(QWidget):
             act.triggered.connect(lambda _=False, v=value: self.apply_settings(
                 replace(self.settings, hue_coupling=v)))
         menu.addSeparator()
+        menu.addAction("Update Bella…", self.update_bella)
         menu.addAction("Quit Bella", self.exit_all)
         return menu
 
