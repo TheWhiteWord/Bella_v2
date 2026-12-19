@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLayout, QMenu, QMessageBox, QWidget,
 )
 
+import pending_store
 from bubble_widget import BubbleWidget
 from endpoint_catalog import CatalogLoader, read_current
 from panel_widget import PANEL_WIDTH, STATUS, PanelWidget
@@ -153,6 +154,7 @@ class VoiceVisualizerWindow(QWidget):
             lambda pos: self._show_menu(pos.toPoint()))
         self.panel.settings_changed.connect(self.apply_settings)
         self.panel.pending_changed.connect(self.pending_changed)
+        self.panel.pending_changed.connect(self._persist_pending)
         self.panel.collapse_requested.connect(self.toggle_panel)
         self.panel.quit_requested.connect(self.exit_all)
 
@@ -177,9 +179,9 @@ class VoiceVisualizerWindow(QWidget):
             self._sound_timer.timeout.connect(self._sound_tick)
             self._sound_timer.start()
 
-        self.panel.set_catalog(read_current())
+        self.panel.set_catalog(self._with_settings(read_current()))
         self._loader = CatalogLoader(self)
-        self._loader.loaded.connect(self.panel.set_catalog)
+        self._loader.loaded.connect(self._on_catalog)
         if load_catalog:
             self._loader.refresh()
 
@@ -341,6 +343,26 @@ class VoiceVisualizerWindow(QWidget):
             return
         QMessageBox.information(self, "Update Bella", f"{message}\n\nRestarting Bella…")
         _restart()
+
+    def _persist_pending(self, pending) -> None:
+        pending_store.save_pending({
+            "chat_model": pending.chat_model,
+            "voice": pending.voice,
+            "persona": pending.persona,
+        })
+
+    def _with_settings(self, cat):
+        saved = pending_store.load_settings()
+        if saved.get("chat_model"):
+            cat.chat_model = saved["chat_model"]
+        if saved.get("voice"):
+            cat.tts_voice = saved["voice"]
+        if saved.get("persona"):
+            cat.active_profile = saved["persona"]
+        return cat
+
+    def _on_catalog(self, cat) -> None:
+        self.panel.set_catalog(self._with_settings(cat))
 
     def _build_menu(self) -> QMenu:
         menu = QMenu(self)

@@ -126,8 +126,15 @@ class ProfileConfig:
         for path in files:
             with open(path, "r") as f:
                 loaded.append((path, yaml.safe_load(f)))
+        override = os.getenv("BELLA_PROFILE")
         active = [(path, data) for path, data in loaded
-                  if isinstance(data, dict) and data.get("active")]
+                  if isinstance(data, dict) and data.get("name") == override] if override else []
+        if not active and override:
+            active = [(path, data) for path, data in loaded
+                      if os.path.splitext(os.path.basename(path))[0] == override]
+        if not active:
+            active = [(path, data) for path, data in loaded
+                      if isinstance(data, dict) and data.get("active")]
         if not active:
             raise ProfileConfigError(
                 f"no active profile (active: true) in {self.profiles_dir}; "

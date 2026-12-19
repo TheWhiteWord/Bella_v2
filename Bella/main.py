@@ -28,6 +28,7 @@ logging.basicConfig(
 project_root = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "src")))
 
+from src.ui import pending_store
 from src.utility.audio_session_manager import AudioSessionManager
 from src.utility.buffered_recorder import BufferedRecorder
 from src.llm.chat_manager import generate_chat_response, stream_chat_response
@@ -863,6 +864,8 @@ if __name__ == "__main__":
     if args.list_devices:
         list_audio_devices()
         sys.exit(0)
+
+    pending_store.apply_saved()
 
     panel_proc = None
     if args.panel:
