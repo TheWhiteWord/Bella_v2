@@ -61,5 +61,6 @@ case "$ICON" in
   *) echo "Icon must be .svg or .png: $ICON" >&2; exit 1 ;;
 esac
 
+gtk-update-icon-cache -f -t "$ICONS_DIR" >/dev/null 2>&1 || true
 update-desktop-database "$APPS_DIR" >/dev/null 2>&1 || true
 echo "Installed Bella from $APP_DIR"
