@@ -88,13 +88,7 @@ QMenu::item:disabled { color: #8a90a6; }
 QMenu::separator { height: 1px; background: rgba(255,255,255,0.08); margin: 5px 6px; }
 """
 
-DIALOG_QSS = """
-QMessageBox { background: #171925; color: #c9cde0; }
-QMessageBox QLabel { color: #c9cde0; }
-QMessageBox QPushButton { background: #1d1f2b; border: 1px solid rgba(255,255,255,0.12);
-  color: #c9cde0; border-radius: 10px; min-height: 30px; padding: 0 14px; }
-QMessageBox QPushButton:hover { background: #2a2d42; }
-"""
+
 
 
 def _is_engine_process(pid: int) -> bool:
@@ -162,7 +156,7 @@ class VoiceVisualizerWindow(QWidget):
             lambda pos: self._show_menu(pos.toPoint()))
         self.panel.settings_changed.connect(self.apply_settings)
         self.panel.pending_changed.connect(self.pending_changed)
-        self.panel.apply_requested.connect(self._apply_pending)
+        self.panel.apply_setting.connect(self._apply_setting)
         self.panel.collapse_requested.connect(self.toggle_panel)
         self.panel.quit_requested.connect(self.exit_all)
 
@@ -352,33 +346,11 @@ class VoiceVisualizerWindow(QWidget):
         QMessageBox.information(self, "Update Bella", f"{message}\n\nRestarting Bella…")
         _restart()
 
-    def _apply_pending(self, pending) -> None:
-        if pending.persona and not self._confirm_new_session():
-            return
-        settings_store.apply_picks({
-            "chat_model": pending.chat_model,
-            "voice": pending.voice,
-            "persona": pending.persona,
-        })
-        if pending.persona:
+    def _apply_setting(self, kind: str, value: str) -> None:
+        settings_store.apply_picks({kind: value})
+        self.panel.set_committed(kind, value)
+        if kind == "persona":
             _restart()
-        else:
-            self.panel.apply_pending()
-
-    def _confirm_new_session(self) -> bool:
-        box = QMessageBox(self)
-        box.setWindowTitle("New session")
-        box.setIcon(QMessageBox.Icon.Warning)
-        box.setText("Start a new session?\nYour current chat will be reset.")
-        apply = box.addButton("Apply", QMessageBox.ButtonRole.AcceptRole)
-        cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
-        box.setDefaultButton(cancel)
-        apply.setStyleSheet(
-            "background:#2b3a5f; border:1px solid rgba(138,164,255,0.6);"
-            "color:#e6eaf7; border-radius:10px; min-height:30px; padding:0 14px;")
-        box.setStyleSheet(DIALOG_QSS)
-        box.exec()
-        return box.clickedButton() is apply
 
     def _with_settings(self, cat):
         saved = settings_store.load_settings()

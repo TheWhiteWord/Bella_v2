@@ -529,74 +529,103 @@ class TestPickers:
         box.setCurrentText(text)
         box.activated.emit(box.currentIndex())
 
-    def test_pick_creates_pending_change(self, app):
-        w = make_window()
-        w.show()
+    def _open(self, w, app):
         w.set_panel_open(True)
         pump(app, 0.4)
-        seen = []
-        w.pending_changed.connect(seen.append)
+
+    def test_pick_shows_apply_for_that_setting_only(self, app):
+        w = make_window()
+        w.show()
+        self._open(w, app)
         w.panel.set_catalog(self.CAT)
-        assert w.panel._notice_box.isHidden()
-        self.pick(w.panel._model, "m2")
-        self.pick(w.panel._persona, "Sage")
-        assert w.panel.pending.chat_model == "m2"
-        assert w.panel.pending.persona == "Sage"
-        assert w.panel._model.currentText() == "m2"
-        assert w.panel._persona.currentText() == "Sage"
-        pump(app, 0.1)
-        assert w.panel._notice_box.isVisible()           # really on screen
-        assert "unapplied" in w.panel._notice.text().lower()
-        assert not w.panel._apply.isHidden()
-        assert seen and seen[-1].chat_model == "m2"
+        assert not w.panel._voice_apply.isVisible()
+        self.pick(w.panel._voice, "v2")
+        pump(app, 0.05)
+        assert w.panel._voice_apply.isVisible()
+        assert not w.panel._model_apply.isVisible()
+        assert not w.panel._persona_apply.isVisible()
+        assert not w.panel._persona_warn.isVisible()
+        assert w.panel._discard.isVisible()
         w.close()
 
-    def test_apply_commits_voice_and_model(self, app, monkeypatch, tmp_path):
+    def test_apply_commits_each_setting(self, app, monkeypatch, tmp_path):
         monkeypatch.setattr(settings_store, "SETTINGS", tmp_path / "settings.json")
         w = make_window()
         w.show()
+        self._open(w, app)
         w.panel.set_catalog(self.CAT)
         self.pick(w.panel._voice, "v2")
         self.pick(w.panel._model, "m2")
-        w.panel._apply.click()
+        w.panel._voice_apply.click()
+        w.panel._model_apply.click()
         pump(app, 0.1)
-        assert w.panel.pending.is_empty
         saved = json.loads((tmp_path / "settings.json").read_text())
         assert saved["voice"] == "v2" and saved["chat_model"] == "m2"
         assert w.panel._voice.currentText() == "v2"
         assert w.panel._model.currentText() == "m2"
+        assert not w.panel._voice_apply.isVisible()
+        assert not w.panel._model_apply.isVisible()
+        assert w.panel.pending.is_empty
         w.close()
 
     def test_choosing_the_current_value_clears_the_pick(self, app):
         w = make_window()
         w.show()
+        self._open(w, app)
         w.panel.set_catalog(self.CAT)
         self.pick(w.panel._voice, "v2")
-        assert not w.panel.pending.is_empty
+        pump(app, 0.05)
+        assert w.panel._voice_apply.isVisible()
         self.pick(w.panel._voice, "v1")
-        assert w.panel.pending.is_empty and w.panel._notice_box.isHidden()
+        assert w.panel.pending.is_empty
+        assert not w.panel._voice_apply.isVisible()
+        w.close()
+
+    def test_persona_apply_restarts_and_warns_inline(self, app, monkeypatch, tmp_path):
+        monkeypatch.setattr(settings_store, "SETTINGS", tmp_path / "settings.json")
+        restarts = []
+        monkeypatch.setattr(vv, "_restart", lambda: restarts.append(1))
+        w = make_window()
+        w.show()
+        self._open(w, app)
+        w.panel.set_catalog(self.CAT)
+        self.pick(w.panel._persona, "Sage")
+        pump(app, 0.05)
+        assert w.panel._persona_apply.isVisible()
+        assert w.panel._persona_warn.isVisible()
+        w.panel._persona_apply.click()
+        pump(app, 0.1)
+        saved = json.loads((tmp_path / "settings.json").read_text())
+        assert saved["persona"] == "Sage"
+        assert restarts == [1]
+        assert w.panel._persona.currentText() == "Sage"
+        assert not w.panel._persona_apply.isVisible()
+        assert not w.panel._persona_warn.isVisible()
         w.close()
 
     def test_discard_restores_pickers(self, app):
         w = make_window()
         w.show()
+        self._open(w, app)
         w.panel.set_catalog(self.CAT)
         self.pick(w.panel._model, "m2")
         w.panel._discard.click()
         assert w.panel.pending.is_empty
         assert w.panel._model.currentText() == "m1"
-        assert w.panel._notice_box.isHidden()
+        assert not w.panel._model_apply.isVisible()
+        assert not w.panel._discard.isVisible()
         w.close()
 
     def test_catalog_refresh_keeps_the_users_pick(self, app):
         """The endpoint list arrives asynchronously, after the user may have chosen."""
         w = make_window()
         w.show()
+        self._open(w, app)
         w.panel.set_catalog(self.CAT)
         self.pick(w.panel._voice, "v3")
         w.panel.set_catalog(self.CAT)
         assert w.panel._voice.currentText() == "v3"
-        assert w.panel.pending.voice == "v3"
+        assert w.panel._voice_apply.isVisible()
         w.close()
 
     def test_nothing_is_written_to_disk(self, app, tmp_path, monkeypatch):
@@ -610,6 +639,15 @@ class TestPickers:
         w.close()
         saved = path.read_text() if path.exists() else ""
         assert "m2" not in saved
+
+    def test_tooltip_is_per_setting(self, app):
+        w = make_window()
+        w.show()
+        w.panel.set_catalog(self.CAT)
+        assert w.panel._voice.toolTip() == "Applies on the next reply"
+        assert w.panel._model.toolTip() == "Applies on the next reply"
+        assert w.panel._persona.toolTip() == "Starts a new session"
+        w.close()
 
 
 class TestThemeSelection:

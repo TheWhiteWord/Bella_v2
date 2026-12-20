@@ -68,7 +68,7 @@ SLIDERS = [
 class PanelWidget(QFrame):
     settings_changed = Signal(object)   # UiSettings
     pending_changed = Signal(object)    # PendingChanges (unsaved picks)
-    apply_requested = Signal(object)    # PendingChanges the user asked to apply
+    apply_setting = Signal(str, str)   # (kind, value) the user asked to apply
     quit_requested = Signal()
     collapse_requested = Signal()
 
@@ -105,30 +105,25 @@ class PanelWidget(QFrame):
         root.addLayout(head)
         self.set_mode(VisualMode.LOADING)
 
-        # session: picks are session-only and apply after an engine restart
+        # session: voice/model apply live on the next reply; persona restarts
         root.addSpacing(10)
         root.addWidget(self._section("SESSION"))
-        self._persona = self._combo("Persona", "persona", root)
-        self._model = self._combo("Chat model", "chat_model", root)
-        self._voice = self._combo("Voice", "voice", root)
-        notice_row = QHBoxLayout()
-        self._notice = QLabel()
-        self._notice.setObjectName("notice")
-        self._notice.setWordWrap(True)
-        notice_row.addWidget(self._notice, 1)
-        self._apply = QPushButton("Apply")
-        self._apply.setObjectName("apply")
-        self._apply.clicked.connect(lambda: self.apply_requested.emit(self._pending))
-        notice_row.addWidget(self._apply)
+        self._persona, self._persona_apply = self._picker("Persona", "persona", root)
+        self._model, self._model_apply = self._picker("Chat model", "chat_model", root)
+        self._voice, self._voice_apply = self._picker("Voice", "voice", root)
+        self._controls = {"persona": (self._persona, self._persona_apply),
+                         "chat_model": (self._model, self._model_apply),
+                         "voice": (self._voice, self._voice_apply)}
+        self._persona_warn = QLabel("Applies by restarting — current chat resets.")
+        self._persona_warn.setObjectName("down")
+        self._persona_warn.setWordWrap(True)
+        self._persona_warn.setVisible(False)
+        root.addWidget(self._persona_warn)
         self._discard = QPushButton("Discard")
         self._discard.setObjectName("discard")
+        self._discard.setVisible(False)
         self._discard.clicked.connect(self.discard_pending)
-        notice_row.addWidget(self._discard)
-        self._notice_box = QWidget()
-        self._notice_box.setLayout(notice_row)
-        self._notice_box.setVisible(False)
-        notice_row.setContentsMargins(0, 0, 0, 0)
-        root.addWidget(self._notice_box)
+        root.addWidget(self._discard)
 
         # look
         root.addSpacing(8)
@@ -189,33 +184,41 @@ class PanelWidget(QFrame):
         lab.setObjectName("section")
         return lab
 
-    def _combo(self, label: str, kind: str, root: QVBoxLayout) -> QComboBox:
+    def _picker(self, label: str, kind: str, root: QVBoxLayout):
         root.addWidget(QLabel(label))
+        row = QHBoxLayout()
         box = QComboBox()
         box.setAccessibleName(label)
         box.setProperty("kind", kind)
         box.setProperty("pending", False)
         box.setEnabled(False)
-        box.setToolTip("Changes apply after you restart Bella.")
+        box.setToolTip("Applies on the next reply" if kind != "persona"
+                       else "Starts a new session")
         box.activated.connect(lambda _i, b=box, k=kind: self._on_pick(k, b))
-        root.addWidget(box)
-        return box
+        apply_btn = QPushButton("Apply")
+        apply_btn.setObjectName("apply")
+        apply_btn.setVisible(False)
+        apply_btn.clicked.connect(lambda: self.apply_setting.emit(kind, box.currentText()))
+        row.addWidget(box, 1)
+        row.addWidget(apply_btn)
+        root.addLayout(row)
+        return box, apply_btn
 
     def _on_pick(self, kind: str, box: QComboBox) -> None:
         value = box.currentText()
         self._pending = self._pending.with_choice(kind, value, self._current[kind])
-        self._refresh_pending()
+        self._refresh_pickers()
         self.pending_changed.emit(self._pending)
 
-    def _refresh_pending(self) -> None:
-        for kind, box in self._boxes().items():
-            box.setProperty("pending", bool(getattr(self._pending, kind)))
+    def _refresh_pickers(self) -> None:
+        for kind, (box, apply_btn) in self._controls.items():
+            dirty = getattr(self._pending, kind) is not None
+            apply_btn.setVisible(dirty)
+            box.setProperty("pending", dirty)
             box.style().unpolish(box)
             box.style().polish(box)
-        empty = self._pending.is_empty
-        self._notice_box.setVisible(not empty)
-        if not empty:
-            self._notice.setText("Unapplied changes")
+        self._persona_warn.setVisible(self._pending.persona is not None)
+        self._discard.setVisible(not self._pending.is_empty)
 
     def _boxes(self) -> dict:
         return {"persona": self._persona, "chat_model": self._model, "voice": self._voice}
@@ -226,17 +229,14 @@ class PanelWidget(QFrame):
         for kind, box in self._boxes().items():
             if self._current[kind]:
                 box.setCurrentText(self._current[kind])
-        self._refresh_pending()
+        self._refresh_pickers()
         self.pending_changed.emit(self._pending)
 
-    def apply_pending(self) -> None:
-        """Commit the picks: move them to current and clear the pending set."""
-        for kind in ("chat_model", "voice", "persona"):
-            value = getattr(self._pending, kind)
-            if value:
-                self._current[kind] = value
-        self._pending = PendingChanges()
-        self._refresh_pending()
+    def set_committed(self, kind: str, value: str) -> None:
+        """Mark one picker as applied: commit it and clear its pending pick."""
+        self._current[kind] = value
+        self._pending = replace(self._pending, **{kind: None})
+        self._refresh_pickers()
         self.pending_changed.emit(self._pending)
 
     @property
@@ -293,7 +293,7 @@ class PanelWidget(QFrame):
             self._endpoint.setText(("● " if cat.reachable else "○ offline · ") + host)
             self._endpoint.style().unpolish(self._endpoint)
             self._endpoint.style().polish(self._endpoint)
-        self._refresh_pending()
+        self._refresh_pickers()
 
     @staticmethod
     def _fill(box: QComboBox, current: Optional[str], options: list,
