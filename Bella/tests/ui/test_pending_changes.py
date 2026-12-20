@@ -4,17 +4,15 @@ from pending_changes import PendingChanges
 
 
 def test_empty_by_default():
-    p = PendingChanges()
-    assert p.is_empty and p.describe() == "" and p.to_dict() == {}
+    assert PendingChanges().is_empty
 
 
-def test_choice_is_recorded_and_maps_to_engine_names():
+def test_choice_is_recorded():
     p = (PendingChanges()
          .with_choice("chat_model", "m2", "m1")
          .with_choice("voice", "v2", "v1")
          .with_choice("persona", "Sage", "Bella"))
-    assert p.to_dict() == {"BELLA_CHAT_MODEL": "m2", "BELLA_TTS_VOICE": "v2", "profile": "Sage"}
-    assert p.describe() == "model → m2 · voice → v2 · persona → Sage"
+    assert (p.chat_model, p.voice, p.persona) == ("m2", "v2", "Sage")
 
 
 def test_choosing_current_value_clears_only_that_kind():

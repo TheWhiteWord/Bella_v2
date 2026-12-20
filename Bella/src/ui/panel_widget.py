@@ -47,6 +47,8 @@ QCheckBox::indicator:checked { background: #ff5d73; }
 QPushButton { background: transparent; border: 1px solid rgba(255,255,255,0.12); color: #c9cde0;
   border-radius: 10px; min-height: 34px; padding: 0 14px; }
 QPushButton#discard { min-height: 28px; padding: 0 10px; font-size: 12px; }
+QPushButton#apply { min-height: 28px; padding: 0 10px; font-size: 12px;
+  border-color: rgba(138,164,255,0.55); color: #dfe3f5; }
 QPushButton#quit { border-color: rgba(255,120,120,0.45); color: #ff9a9a; }
 QPushButton:hover { background: rgba(255,255,255,0.06); }
 QPushButton:focus, QSlider:focus, QCheckBox:focus, QComboBox:focus { border-color: #8aa4ff; }
@@ -65,7 +67,8 @@ SLIDERS = [
 
 class PanelWidget(QFrame):
     settings_changed = Signal(object)   # UiSettings
-    pending_changed = Signal(object)    # PendingChanges (session-only, restart needed)
+    pending_changed = Signal(object)    # PendingChanges (unsaved picks)
+    apply_requested = Signal(object)    # PendingChanges the user asked to apply
     quit_requested = Signal()
     collapse_requested = Signal()
 
@@ -113,6 +116,10 @@ class PanelWidget(QFrame):
         self._notice.setObjectName("notice")
         self._notice.setWordWrap(True)
         notice_row.addWidget(self._notice, 1)
+        self._apply = QPushButton("Apply")
+        self._apply.setObjectName("apply")
+        self._apply.clicked.connect(lambda: self.apply_requested.emit(self._pending))
+        notice_row.addWidget(self._apply)
         self._discard = QPushButton("Discard")
         self._discard.setObjectName("discard")
         self._discard.clicked.connect(self.discard_pending)
@@ -208,7 +215,7 @@ class PanelWidget(QFrame):
         empty = self._pending.is_empty
         self._notice_box.setVisible(not empty)
         if not empty:
-            self._notice.setText(f"Restart Bella to apply: {self._pending.describe()}")
+            self._notice.setText("Unapplied changes")
 
     def _boxes(self) -> dict:
         return {"persona": self._persona, "chat_model": self._model, "voice": self._voice}
@@ -219,6 +226,16 @@ class PanelWidget(QFrame):
         for kind, box in self._boxes().items():
             if self._current[kind]:
                 box.setCurrentText(self._current[kind])
+        self._refresh_pending()
+        self.pending_changed.emit(self._pending)
+
+    def apply_pending(self) -> None:
+        """Commit the picks: move them to current and clear the pending set."""
+        for kind in ("chat_model", "voice", "persona"):
+            value = getattr(self._pending, kind)
+            if value:
+                self._current[kind] = value
+        self._pending = PendingChanges()
         self._refresh_pending()
         self.pending_changed.emit(self._pending)
 

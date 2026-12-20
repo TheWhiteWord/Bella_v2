@@ -31,7 +31,8 @@ async def stream_chat_response(
     user_input: str,
     history: List[str] = None,
     model: str = None,
-    timeout: float = 20.0
+    timeout: float = 20.0,
+    profile=None,
 ):
     """Stream a chat response as clean text deltas.
 
@@ -55,7 +56,7 @@ async def stream_chat_response(
     """
     if model is None:
         model = endpoint_config.chat_model()
-    prompt_config = PromptConfig()
+    prompt_config = PromptConfig(profile=profile)
     system_prompt = prompt_config.get_system_prompt()
     async for delta in generate_stream(
         prompt=user_input,
@@ -71,7 +72,8 @@ async def generate_chat_response(
     user_input: str,
     history: List[str] = None,
     model: str = None,
-    timeout: float = 20.0
+    timeout: float = 20.0,
+    profile=None,
 ) -> str:
     """Generate a chat response via the chat endpoint.
 
@@ -89,7 +91,7 @@ async def generate_chat_response(
         # Resolve model name if not specified
         if model is None:
             model = endpoint_config.chat_model()
-        prompt_config = PromptConfig()
+        prompt_config = PromptConfig(profile=profile)
         system_prompt = prompt_config.get_system_prompt()
         print(f"Attempting to use model: {model}")  # Debug line
         response = await generate(

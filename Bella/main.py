@@ -28,7 +28,7 @@ logging.basicConfig(
 project_root = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "src")))
 
-from src.ui import pending_store
+from src.ui import settings_store
 from src.utility.audio_session_manager import AudioSessionManager
 from src.utility.buffered_recorder import BufferedRecorder
 from src.llm.chat_manager import generate_chat_response, stream_chat_response
@@ -180,7 +180,8 @@ def jev_warmup_needed() -> bool:
     return endpoint_config.eou() or endpoint_config.barge_in()
 
 
-async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
+async def warm_models(model: Optional[str], tts_engine: RemoteTTS,
+                      profile=None) -> None:
     """Trigger one harmless request per endpoint (TTS, chat, STT) so the
     configured models are loaded (warm) before the first utterance — and do
     it concurrently.
@@ -228,7 +229,7 @@ async def warm_models(model: Optional[str], tts_engine: RemoteTTS) -> None:
             timed_warmup("chat", model or endpoint_config.chat_model(),
                          generate_chat_response(
                              user_input="Hi", history=[], model=model,
-                             timeout=120.0
+                             profile=profile, timeout=120.0
                          )),
             timed_warmup("stt", stt_model,
                          transcribe_audio(warmup_wav, model=stt_model)),
@@ -503,6 +504,17 @@ async def speak_streaming_response(
     return accumulated, completed
 
 
+def sync_live_settings(tts_engine) -> None:
+    """Apply live voice/model picks to the running session."""
+    settings = settings_store.load_settings()
+    voice = settings.get("voice")
+    if voice and voice != tts_engine.voice:
+        tts_engine.voice = voice
+    model = settings.get("chat_model")
+    if model and os.environ.get("BELLA_CHAT_MODEL") != model:
+        os.environ["BELLA_CHAT_MODEL"] = model
+
+
 async def main_interaction_loop(model: str = None, sink_name: Optional[str] = None, visualizer_proc: Optional[subprocess.Popen] = None) -> None:
     """Main loop for capturing speech, generating responses, and playing audio.
 
@@ -552,7 +564,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
         # Preload TTS, chat and STT concurrently so the loads start
         # immediately and queue back-to-back; the welcome message plays
         # only once everything is warm.
-        await warm_models(model, tts_engine)
+        await warm_models(model, tts_engine, profile)
 
         welcome_message = "Voice Assistant ready! Start speaking when ready."
 
@@ -630,6 +642,8 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     await tts_engine.wait_until_done()
                     break
 
+                sync_live_settings(tts_engine)
+
                 # Turn start. One epoch per turn regardless of flags —
                 # the streaming consumer's stale-turn guard and the
                 # interrupt detector's trace both key on it.
@@ -691,6 +705,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                         user_input=transcribed_text,
                         history=conversation_history[-10:],
                         model=model,
+                        profile=profile,
                         timeout=120.0
                     )
                     turn_task = asyncio.create_task(speak_streaming_response(
@@ -754,6 +769,7 @@ async def main_interaction_loop(model: str = None, sink_name: Optional[str] = No
                     user_input=transcribed_text,
                     history=conversation_history[-10:], # Recent turns as role-labeled messages
                     model=model,
+                    profile=profile,
                     timeout=120.0
                 )
                 tracer.timed("chat", chat_started, model=model or endpoint_config.chat_model(),
@@ -865,7 +881,7 @@ if __name__ == "__main__":
         list_audio_devices()
         sys.exit(0)
 
-    pending_store.apply_saved()
+    settings_store.apply_to_env()
 
     panel_proc = None
     if args.panel:

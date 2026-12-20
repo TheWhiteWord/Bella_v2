@@ -10,6 +10,7 @@ import pytest
 from PySide6.QtWidgets import QApplication
 
 import voice_visualizer as vv
+import settings_store
 from audio_processor import AudioProcessor
 from bubble_widget import BubbleWidget
 from endpoint_catalog import Catalog
@@ -528,7 +529,7 @@ class TestPickers:
         box.setCurrentText(text)
         box.activated.emit(box.currentIndex())
 
-    def test_pick_creates_session_only_pending_change(self, app):
+    def test_pick_creates_pending_change(self, app):
         w = make_window()
         w.show()
         w.set_panel_open(True)
@@ -539,12 +540,31 @@ class TestPickers:
         assert w.panel._notice_box.isHidden()
         self.pick(w.panel._model, "m2")
         self.pick(w.panel._persona, "Sage")
-        assert w.panel.pending.to_dict() == {"BELLA_CHAT_MODEL": "m2", "profile": "Sage"}
+        assert w.panel.pending.chat_model == "m2"
+        assert w.panel.pending.persona == "Sage"
+        assert w.panel._model.currentText() == "m2"
+        assert w.panel._persona.currentText() == "Sage"
         pump(app, 0.1)
         assert w.panel._notice_box.isVisible()           # really on screen
-        assert "restart" in w.panel._notice.text().lower()
-        assert "m2" in w.panel._notice.text() and "Sage" in w.panel._notice.text()
+        assert "unapplied" in w.panel._notice.text().lower()
+        assert not w.panel._apply.isHidden()
         assert seen and seen[-1].chat_model == "m2"
+        w.close()
+
+    def test_apply_commits_voice_and_model(self, app, monkeypatch, tmp_path):
+        monkeypatch.setattr(settings_store, "SETTINGS", tmp_path / "settings.json")
+        w = make_window()
+        w.show()
+        w.panel.set_catalog(self.CAT)
+        self.pick(w.panel._voice, "v2")
+        self.pick(w.panel._model, "m2")
+        w.panel._apply.click()
+        pump(app, 0.1)
+        assert w.panel.pending.is_empty
+        saved = json.loads((tmp_path / "settings.json").read_text())
+        assert saved["voice"] == "v2" and saved["chat_model"] == "m2"
+        assert w.panel._voice.currentText() == "v2"
+        assert w.panel._model.currentText() == "m2"
         w.close()
 
     def test_choosing_the_current_value_clears_the_pick(self, app):

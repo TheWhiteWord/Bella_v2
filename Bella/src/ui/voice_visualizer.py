@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLayout, QMenu, QMessageBox, QWidget,
 )
 
-import pending_store
+import settings_store
 from bubble_widget import BubbleWidget
 from endpoint_catalog import CatalogLoader, read_current
 from panel_widget import PANEL_WIDTH, STATUS, PanelWidget
@@ -88,6 +88,14 @@ QMenu::item:disabled { color: #8a90a6; }
 QMenu::separator { height: 1px; background: rgba(255,255,255,0.08); margin: 5px 6px; }
 """
 
+DIALOG_QSS = """
+QMessageBox { background: #171925; color: #c9cde0; }
+QMessageBox QLabel { color: #c9cde0; }
+QMessageBox QPushButton { background: #1d1f2b; border: 1px solid rgba(255,255,255,0.12);
+  color: #c9cde0; border-radius: 10px; min-height: 30px; padding: 0 14px; }
+QMessageBox QPushButton:hover { background: #2a2d42; }
+"""
+
 
 def _is_engine_process(pid: int) -> bool:
     """True if ``pid`` looks like Bella's engine (guards the exit signal)."""
@@ -101,8 +109,8 @@ def _is_engine_process(pid: int) -> bool:
 class VoiceVisualizerWindow(QWidget):
     """Top-level window hosting the bubble and the slide-out panel."""
 
-    # Session-only model/voice/persona picks awaiting an engine restart.
-    # Payload: pending_changes.PendingChanges (``.to_dict()`` for engine names).
+    # Unsaved picks; Apply commits them to settings (persona restarts).
+    # Payload: pending_changes.PendingChanges.
     pending_changed = Signal(object)
 
     def __init__(self, size: Optional[int] = None, position=None,
@@ -154,7 +162,7 @@ class VoiceVisualizerWindow(QWidget):
             lambda pos: self._show_menu(pos.toPoint()))
         self.panel.settings_changed.connect(self.apply_settings)
         self.panel.pending_changed.connect(self.pending_changed)
-        self.panel.pending_changed.connect(self._persist_pending)
+        self.panel.apply_requested.connect(self._apply_pending)
         self.panel.collapse_requested.connect(self.toggle_panel)
         self.panel.quit_requested.connect(self.exit_all)
 
@@ -344,15 +352,36 @@ class VoiceVisualizerWindow(QWidget):
         QMessageBox.information(self, "Update Bella", f"{message}\n\nRestarting Bella…")
         _restart()
 
-    def _persist_pending(self, pending) -> None:
-        pending_store.save_pending({
+    def _apply_pending(self, pending) -> None:
+        if pending.persona and not self._confirm_new_session():
+            return
+        settings_store.apply_picks({
             "chat_model": pending.chat_model,
             "voice": pending.voice,
             "persona": pending.persona,
         })
+        if pending.persona:
+            _restart()
+        else:
+            self.panel.apply_pending()
+
+    def _confirm_new_session(self) -> bool:
+        box = QMessageBox(self)
+        box.setWindowTitle("New session")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setText("Start a new session?\nYour current chat will be reset.")
+        apply = box.addButton("Apply", QMessageBox.ButtonRole.AcceptRole)
+        cancel = box.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(cancel)
+        apply.setStyleSheet(
+            "background:#2b3a5f; border:1px solid rgba(138,164,255,0.6);"
+            "color:#e6eaf7; border-radius:10px; min-height:30px; padding:0 14px;")
+        box.setStyleSheet(DIALOG_QSS)
+        box.exec()
+        return box.clickedButton() is apply
 
     def _with_settings(self, cat):
-        saved = pending_store.load_settings()
+        saved = settings_store.load_settings()
         if saved.get("chat_model"):
             cat.chat_model = saved["chat_model"]
         if saved.get("voice"):
